@@ -10,5 +10,6 @@ CREATE TABLE run_auth(run_id INTEGER PRIMARY KEY REFERENCES run, key_hash TEXT U
 CREATE TABLE wake(event INTEGER,receiver INTEGER,subscription INTEGER REFERENCES subscription ON DELETE CASCADE,PRIMARY KEY(event,receiver));
 CREATE TABLE tracking(issue INTEGER PRIMARY KEY REFERENCES issue, reported INTEGER, escalated INTEGER DEFAULT 0);
 CREATE TABLE binding(environment INTEGER PRIMARY KEY REFERENCES environment,repo TEXT,branch TEXT);
+CREATE TABLE launching(id INTEGER PRIMARY KEY REFERENCES run);
 PRAGMA user_version=3;
 COMMIT;

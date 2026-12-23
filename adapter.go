@@ -50,7 +50,7 @@ type job struct {
 
 func (j job) args() []string {
 	p := j.Profile
-	a := []string{"run", "--rm", "--name", j.Name, "--label", "cosolve.run=" + j.Name, "--add-host", "host.docker.internal:host-gateway", "--cap-drop=ALL", "--security-opt=no-new-privileges", "--pids-limit", "256", "--memory", "2g", "--cpus", "2", "-i", "-w", "/work", "-e","GIT_CONFIG_COUNT=1","-e","GIT_CONFIG_KEY_0=safe.directory","-e","GIT_CONFIG_VALUE_0=/work","-e", "COSOLVE_TOKEN", "-e", "CODEX_HOME=/home/agent", "-e", "HOME=/home/agent", "-e", "GIT_AUTHOR_NAME=CoSolve", "-e", "GIT_AUTHOR_EMAIL=agent@example.invalid", "-e", "GIT_COMMITTER_NAME=CoSolve", "-e", "GIT_COMMITTER_EMAIL=agent@example.invalid"}
+	a := []string{"run", "--rm", "--name", j.Name, "--label", "cosolve.run=" + j.Name, "--add-host", "host.docker.internal:host-gateway", "--cap-drop=ALL", "--security-opt=no-new-privileges", "--pids-limit", "256", "--memory", "2g", "--cpus", "2", "-i", "-w", "/work", "-e", "GIT_CONFIG_COUNT=1", "-e", "GIT_CONFIG_KEY_0=safe.directory", "-e", "GIT_CONFIG_VALUE_0=/work", "-e", "COSOLVE_TOKEN", "-e", "CODEX_HOME=/home/agent", "-e", "HOME=/home/agent", "-e", "GIT_AUTHOR_NAME=CoSolve", "-e", "GIT_AUTHOR_EMAIL=agent@example.invalid", "-e", "GIT_COMMITTER_NAME=CoSolve", "-e", "GIT_COMMITTER_EMAIL=agent@example.invalid"}
 	mounts := append([]Mount{}, j.Mounts...)
 	if p.Bundle != "" {
 		mounts = append(mounts, Mount{p.Bundle, "/opt/codex", true})
