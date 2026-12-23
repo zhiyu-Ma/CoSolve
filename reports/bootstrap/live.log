@@ -1,0 +1,96 @@
+Windows loopback test live sealed revision e2d7a107a8a92967b8594363fd6b16b9dc08dd04 application SHA256 83eae8ef5ecd12bcf054063adfb82571bddca0ef006aab131bc066c1fa3512fa
+Test based on integration/live.py at e2d7a107a8a92967b8594363fd6b16b9dc08dd04 SHA256 f1a51fd17e9cd99a6a30500512195367840d5013ee36908d24e88516448058cb
+Real Codex with original unmodified metering fixture, temporary repository only.
+<temporary>/meter.git 94c3d96035787c920192dd1576f657f46e9c01be
+94c3d96035787c920192dd1576f657f46e9c01be
+test_first_completed_wins (test_meter.MeterTests.test_first_completed_wins) ... FAIL
+test_partial_and_failed_not_billable (test_meter.MeterTests.test_partial_and_failed_not_billable) ... ok
+test_stable_replay (test_meter.MeterTests.test_stable_replay) ... FAIL
+test_tenants_are_independent (test_meter.MeterTests.test_tenants_are_independent) ... ok
+
+======================================================================
+FAIL: test_first_completed_wins (test_meter.MeterTests.test_first_completed_wins)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<temporary>/test_meter.py", line 25, in test_first_completed_wins
+    self.assertEqual(meter(rows), {"A": 85})
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: {'A': 175} != {'A': 85}
+- {'A': 175}
+?       ^^
+
++ {'A': 85}
+?       ^
+
+
+======================================================================
+FAIL: test_stable_replay (test_meter.MeterTests.test_stable_replay)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<temporary>/test_meter.py", line 12, in test_stable_replay
+    self.assertEqual(meter([item, item]), {"A": 80})
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: {'A': 160} != {'A': 80}
+- {'A': 160}
+?       ^^
+
++ {'A': 80}
+?       ^
+
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.001s
+
+FAILED (failures=2)
+
+初始缺陷已复现
+2026/12/23 22:45:17 CoSolve e2d7a107a8a9 127.0.0.1:12349
+{'status': 'ok', 'version': 'e2d7a107a8a9'}
+project 0 {'project': 1} main 94c3d96035787c920192dd1576f657f46e9c01be
+member 0 {'event': 2} main 94c3d96035787c920192dd1576f657f46e9c01be
+agent 0 {'event': 3} main 94c3d96035787c920192dd1576f657f46e9c01be
+register 0 {'environment': 1, 'event': 4} main 94c3d96035787c920192dd1576f657f46e9c01be
+goal 0 {'definition_rev': 1, 'epoch': 1, 'event': 5, 'issue': 1, 'owner': 1, 'previous_deadline': None, 'previous_owner': None} main 94c3d96035787c920192dd1576f657f46e9c01be
+child 1 {'definition_rev': 1, 'epoch': 1, 'event': 6, 'issue': 2, 'owner': 3, 'previous_deadline': None, 'previous_owner': None} main 94c3d96035787c920192dd1576f657f46e9c01be
+workspace 2 {'base': '94c3d96035787c920192dd1576f657f46e9c01be', 'event': 7, 'version': 3} main 94c3d96035787c920192dd1576f657f46e9c01be
+start 2 {'event': 8, 'run': 1, 'version': 3} main 94c3d96035787c920192dd1576f657f46e9c01be
+event 1 None project  {"event":1,"project":1}
+event 2 None member  {"event":2}
+event 3 None agent  {"event":3}
+event 4 None register  {"environment":1,"event":4}
+event 5 None goal  {"definition_rev":1,"epoch":1,"event":5,"issue":1,"owner":1,"previous_deadline":null,"previous_owner":null}
+event 6 None child  {"definition_rev":1,"epoch":1,"event":6,"issue":2,"owner":3,"previous_deadline":null,"previous_owner":null}
+event 7 None workspace  {"base":"94c3d96035787c920192dd1576f657f46e9c01be","event":7,"version":3}
+event 8 None start 验证并提交修复方案 {"event":8,"run":1,"version":3}
+event 9 None running 运行 #1 {"event":9}
+event 10 1 report_progress 修改前运行 python3 -B -m unittest -v，4 项中 2 项失败。test_first_completed_wins 实际 175，预期 85。test_stable_replay 实际 160，预期 80。已复现重复计费。 {"event":10,"next":1798123551,"version":4}
+event 11 1 save_note 保存修复原理、适用条件与复测证据 {"event":11,"note":1,"revision":1,"version":5}
+event 12 1 save_note 交付已验证的工作分支提交供上层评估 {"event":12,"note":2,"request":1,"revision":1,"version":6}
+event 13 1 resolve 已复现重复计费并上报。仅修改 meter.py，保持函数签名和标准库依赖，同一租户和请求只计首次完成，忽略失败及未完成记录，租户独立。原始四项测试全部通过，已保存概览、验证证据和提交 6b1829592756c278c45faa717f70513873d38448。问题 #2 验收条件已满足，采用与公共分支写入留给上层。 {"definition_rev":1,"event":13,"state":"resolved","version":7}
+event 14 None run_exited 运行 #1 · 运行完成 {"event":14}
+exit {'agent_id': 3, 'ended_at': 1798037224, 'exit_reason': '运行完成', 'id': 1, 'issue_id': 2, 'owner_epoch': 1, 'phase': 'exited', 'reminder_id': None, 'started_at': 1798037123}
+artifact {'artifact': 2, 'diff': 'meter.py | 11 +++++++++--\n 1 file changed, 9 insertions(+), 2 deletions(-)\n\ndiff --git a/meter.py b/meter.py\nindex e0047b8..bbb9569 100644\n--- a/meter.py\n+++ b/meter.py\n@@ -5,7 +5,14 @@ from collections import defaultdict\n def meter(records):\n     """Return completed tokens per tenant, counted once for each logical request."""\n     totals = defaultdict(int)\n+    completed = set()\n     for row in records:\n-        if row["state"] == "completed":\n-            totals[row["tenant"]] += row["tokens"]\n+        if row["state"] != "completed":\n+            continue\n+        tenant = row["tenant"]\n+        key = (tenant, row["request"])\n+        if key in completed:\n+            continue\n+        completed.add(key)\n+        totals[tenant] += row["tokens"]\n     return dict(totals)', 'environment': 1, 'oid': '6b1829592756c278c45faa717f70513873d38448'}
+assign 2 {'event': 15, 'request': 2, 'version': 8} main 94c3d96035787c920192dd1576f657f46e9c01be
+accept 2 {'epoch': 2, 'event': 16, 'owner': 2, 'previous_deadline': None, 'previous_owner': 3, 'request': 2, 'version': 10} main 94c3d96035787c920192dd1576f657f46e9c01be
+handoff [{'body': '原实现累加所有完成记录。meter.py 现按到达顺序，仅在首次完成时记录 (tenant, request) 并累加 tokens。失败和未完成不占用请求号。函数签名和标准库依赖不变。采用与公共分支写入由上层决定。', 'context': '每次调用独立回放按到达顺序排列的完整日志，去重集合仅在本次调用内有效。', 'event_id': 11, 'evidence_ref': 'python3 -B -m unittest -v 修改前 2/4 失败，test_stable_replay 为 160（预期 80），test_first_completed_wins 为 175（预期 85）。修改后原始 4/4 通过。另验证首次完成为零、迭代器、独立调用和空输入，git diff --check 通过。', 'id': 1, 'issue_id': 2, 'kind': 'overview', 'note_key': 'overview', 'project_id': 1, 'rev': 1}, {'body': '仅修改 meter.py，按租户和请求号统计首次完成的 tokens。原始四项测试全部通过。', 'context': '', 'event_id': 12, 'evidence_ref': '6b1829592756c278c45faa717f70513873d38448', 'id': 2, 'issue_id': 2, 'kind': 'artifact', 'note_key': 'code', 'project_id': 1, 'rev': 1}]
+adopt 2 {'artifact': 2, 'event': 17, 'request': 1, 'version': 11} main 94c3d96035787c920192dd1576f657f46e9c01be
+refused {"error":"未采用该提交，或所选授权无效"}
+
+request_grant 1 {'event': 18, 'request': 3, 'version': 3} main 94c3d96035787c920192dd1576f657f46e9c01be
+approve_grant 1 {'event': 19, 'grant': 1, 'request': 3, 'version': 4} main 94c3d96035787c920192dd1576f657f46e9c01be
+apply 1 {'application': 1, 'detail': '94c3d96035787c920192dd1576f657f46e9c01be → 6b1829592756c278c45faa717f70513873d38448', 'event': 20, 'stage': 'applied', 'version': 5} main 6b1829592756c278c45faa717f70513873d38448
+6b1829592756c278c45faa717f70513873d38448
+test_first_completed_wins (test_meter.MeterTests.test_first_completed_wins) ... ok
+test_partial_and_failed_not_billable (test_meter.MeterTests.test_partial_and_failed_not_billable) ... ok
+test_stable_replay (test_meter.MeterTests.test_stable_replay) ... ok
+test_tenants_are_independent (test_meter.MeterTests.test_tenants_are_independent) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.000s
+
+OK
+
+用量回放验收通过
+resolve 1 {'definition_rev': 1, 'event': 22, 'request': 4, 'state': 'resolved', 'version': 6} main 6b1829592756c278c45faa717f70513873d38448
+PASS e2d7a107a8a9 94c3d96035787c920192dd1576f657f46e9c01be 6b1829592756c278c45faa717f70513873d38448
+PASS live native e2d7a107a8a9

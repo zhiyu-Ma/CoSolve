@@ -1,0 +1,12 @@
+=== RUN   TestLiveProbe
+    probe_test.go:58: run cosolve-probe-<omitted> push=false
+    probe_test.go:55: initialized
+    probe_test.go:38: authenticated MCP POST
+    probe_test.go:38: authenticated MCP POST
+    probe_test.go:38: authenticated MCP POST
+    probe_test.go:38: authenticated MCP POST
+    probe_test.go:49: read_nonce <omitted>
+    probe_test.go:69: after exit 401
+--- PASS: TestLiveProbe (17.26s)
+PASS
+ok  	cosolve	19.123s

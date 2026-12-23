@@ -1,0 +1,82 @@
+Building from f0496629911fcde1db5e1969d574ff9df593903c
+npm warn deprecated lucide-vue-next@1.0.0: Package deprecated. Please use @lucide/vue instead.
+
+added 54 packages in 2s
+
+> build
+> vue-tsc --noEmit && vite build web --outDir out
+
+vite v7.3.8 building client environment for production...
+transforming...
+✓ 1747 modules transformed.
+rendering chunks...
+computing gzip size...
+out/index.html                          0.38 kB │ gzip:  0.30 kB
+out/assets/index-zgNcydLt.css          13.94 kB │ gzip:  4.28 kB
+out/assets/RelationView-C0V0wKyM.css   14.80 kB │ gzip:  4.24 kB
+out/assets/RelationView-CA4zlkRN.js    81.78 kB │ gzip: 29.33 kB
+out/assets/index-Dbvq12Ew.js          136.10 kB │ gzip: 51.25 kB
+✓ built in 2.13s
+2026/12/23 13:38:04 CoSolve f0496629911f 127.0.0.1:52453
+register 0 branch f0496629911fcde1db5e1969d574ff9df593903c
+goal 0 branch f0496629911fcde1db5e1969d574ff9df593903c
+child 1 branch f0496629911fcde1db5e1969d574ff9df593903c
+workspace 2 branch f0496629911fcde1db5e1969d574ff9df593903c
+save_note 2 branch f0496629911fcde1db5e1969d574ff9df593903c
+resolve 2 branch f0496629911fcde1db5e1969d574ff9df593903c
+adopt 2 branch f0496629911fcde1db5e1969d574ff9df593903c
+grant 1 branch f0496629911fcde1db5e1969d574ff9df593903c
+apply 1 branch a5980e57606fb8f0c21217d8e9736fac9ad5a782
+PASS branch updated while service still runs f0496629911f
+Building from a5980e57606fb8f0c21217d8e9736fac9ad5a782
+npm warn deprecated lucide-vue-next@1.0.0: Package deprecated. Please use @lucide/vue instead.
+
+added 54 packages in 2s
+
+> build
+> vue-tsc --noEmit && vite build web --outDir out
+
+vite v7.3.8 building client environment for production...
+transforming...
+✓ 1747 modules transformed.
+rendering chunks...
+computing gzip size...
+out/index.html                          0.38 kB │ gzip:  0.30 kB
+out/assets/index-zgNcydLt.css          13.94 kB │ gzip:  4.28 kB
+out/assets/RelationView-C0V0wKyM.css   14.80 kB │ gzip:  4.24 kB
+out/assets/RelationView-BQkS0skS.js    81.78 kB │ gzip: 29.33 kB
+out/assets/index-C7GxONrE.js          136.28 kB │ gzip: 51.33 kB
+✓ built in 2.28s
+2026/12/23 13:38:14 CoSolve a5980e57606f 127.0.0.1:52453
+child 1 branch a5980e57606fb8f0c21217d8e9736fac9ad5a782
+workspace 3 branch a5980e57606fb8f0c21217d8e9736fac9ad5a782
+PASS independent transition f0496629911fcde1db5e1969d574ff9df593903c -> a5980e57606fb8f0c21217d8e9736fac9ad5a782 history preserved, next workspace at selected revision
+save_note 3 branch a5980e57606fb8f0c21217d8e9736fac9ad5a782
+resolve 3 branch a5980e57606fb8f0c21217d8e9736fac9ad5a782
+adopt 3 branch a5980e57606fb8f0c21217d8e9736fac9ad5a782
+grant 1 branch a5980e57606fb8f0c21217d8e9736fac9ad5a782
+apply 1 branch 76acefba22eb94fc5c496ba9d643f2afd4c38770
+PASS branch updated while service still runs a5980e57606f
+Building from 76acefba22eb94fc5c496ba9d643f2afd4c38770
+npm warn deprecated lucide-vue-next@1.0.0: Package deprecated. Please use @lucide/vue instead.
+
+added 54 packages in 3s
+
+> build
+> vue-tsc --noEmit && vite build web --outDir out
+
+vite v7.3.8 building client environment for production...
+transforming...
+✓ 1750 modules transformed.
+rendering chunks...
+computing gzip size...
+out/index.html                          0.38 kB │ gzip:  0.30 kB
+out/assets/RelationView-C0V0wKyM.css   14.80 kB │ gzip:  4.24 kB
+out/assets/index-7jW7B2f4.css          15.23 kB │ gzip:  4.56 kB
+out/assets/RelationView-CNFP7hPK.js    81.78 kB │ gzip: 29.32 kB
+out/assets/index-Bi-544rj.js          141.22 kB │ gzip: 52.97 kB
+✓ built in 2.02s
+2026/12/23 13:38:25 CoSolve 76acefba22eb 127.0.0.1:52453
+child 1 branch 76acefba22eb94fc5c496ba9d643f2afd4c38770
+workspace 4 branch 76acefba22eb94fc5c496ba9d643f2afd4c38770
+PASS independent transition a5980e57606fb8f0c21217d8e9736fac9ad5a782 -> 76acefba22eb94fc5c496ba9d643f2afd4c38770 history preserved, next workspace at selected revision

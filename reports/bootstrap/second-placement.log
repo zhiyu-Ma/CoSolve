@@ -1,0 +1,23 @@
+2026/12/23 22:35:29 CoSolve e2d7a107a8a9 127.0.0.1:8959
+serving e2d7a107a8a9
+sealed e2d7a107a8a92967b8594363fd6b16b9dc08dd04 base 51652ecf6aec544df3ddd2170aba5bd30dafd4c5
+screen entry [ 1440, 1440, 984, 984 ]
+screen pending [ 1440, 1440, 984, 984 ]
+screen pending-mobile [ 390, 390, 365, 365 ]
+screen grant-needed [ 1440, 1440, 984, 984 ]
+before any automated scrolling grant-needed {"text":"核对授权与应用","top":356,"bottom":395,"height":970,"allVisible":true}
+screen grant-needed-mobile [ 390, 390, 365, 365 ]
+before any automated scrolling grant-needed-mobile {"text":"核对授权与应用","top":503,"bottom":542,"height":844,"allVisible":true}
+screen application-needed [ 1440, 1440, 984, 984 ]
+before any automated scrolling application-needed {"text":"核对授权与应用","top":356,"bottom":395,"height":970,"allVisible":true}
+screen application-needed-mobile [ 390, 390, 365, 365 ]
+before any automated scrolling application-needed-mobile {"text":"核对授权与应用","top":474,"bottom":513,"height":844,"allVisible":true}
+screen applied [ 390, 390, 365, 365 ]
+screen applied-mobile [ 390, 390, 365, 365 ]
+PASS sealed -> review -> grant -> apply -> next e2d7a107a8a92967b8594363fd6b16b9dc08dd04 refs/heads/bootstrap
+errors []
+2026/12/23 22:36:32 CoSolve 51652ecf6aec 127.0.0.1:8959
+serving 51652ecf6aec
+runtime changed while the same page is open 51652ecf6aec in review: [ '服务运行版 · 51652ecf6aec' ]
+screen runtime-change [ 1440, 1440, 984, 984 ]
+PASS live service version refresh

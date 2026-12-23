@@ -1,0 +1,16 @@
+Applied main 51652ecf6aec544df3ddd2170aba5bd30dafd4c5
+Git tree 538e466a0d6973a0639d1edfa7a78a7c790a0059
+Git archive of sealed commit and applied branch SHA256 3d6ae50efd8aa5dcbee0ac8c3b3798f8f30e3d7249d22ada0a234d2dbd57f046
+Windows browser test binary and post-apply build SHA256 2420cfe80c9f77fc7a2cac38aa2a206a87f22000ec5f2f5f3086c2429627d613
+out/index.html                          0.38 kB │ gzip:  0.30 kB
+out/assets/RelationView-C0V0wKyM.css   14.80 kB │ gzip:  4.24 kB
+out/assets/index-DowNc_9U.css          16.67 kB │ gzip:  4.85 kB
+out/assets/RelationView-D9Xievl8.js    81.78 kB │ gzip: 29.33 kB
+out/assets/index-D7rhHjG3.js          146.89 kB │ gzip: 54.97 kB
+SHA256 cosolve-51652ecf6aec-linux-amd64.tar.gz 2973608f3bae6b23ae32f9661dbef8e9c279a3adcdd071b378a9f2dab0de5009
+SHA256 cosolve-51652ecf6aec-src.tar.gz 2de9474e6d2d12df5358a0386b7a8898844bd530d0a3b777a10b036b1a55d819
+SHA256 collab 07b6c1ba8ff8300c7af2f5c73fe5e621a1af2b0c790a79cfa31c44fad5c0f741
+PASS source archive 145 tracked files
+PASS verified installed package contents 51652ecf6aec
+Verified backup entries 879
+Pre-upgrade counts {"access_grant": 4, "activity": 101, "apply_operation": 4, "issue": 10, "note": 17, "pending_request": 0, "snapshot": 5, "workspace": 5}

@@ -1,0 +1,28 @@
+npm warn deprecated lucide-vue-next@1.0.0: Package deprecated. Please use @lucide/vue instead.
+
+added 54 packages in 3s
+
+> build
+> vue-tsc --noEmit && vite build web --outDir out
+
+vite v7.3.8 building client environment for production...
+transforming...
+✓ 1756 modules transformed.
+rendering chunks...
+computing gzip size...
+out/index.html                          0.38 kB │ gzip:  0.30 kB
+out/assets/RelationView-C0V0wKyM.css   14.80 kB │ gzip:  4.24 kB
+out/assets/index-ByhANPiU.css          17.53 kB │ gzip:  5.05 kB
+out/assets/RelationView-B09yTakS.js    81.78 kB │ gzip: 29.33 kB
+out/assets/index-COt3NUSB.js          153.33 kB │ gzip: 57.12 kB
+✓ built in 1.90s
+2026/12/23 14:30:42 CoSolve 1a6c02551701 127.0.0.1:37115
+screenshot return [ 1440, 1440, 984, 984 ]
+screenshot waiting-mobile [ 390, 390, 365, 365 ]
+screenshot read-mobile [ 390, 390, 365, 365 ]
+screenshot awake-mobile [ 390, 390, 365, 365 ]
+screenshot after-wake [ 1440, 1440, 984, 984 ]
+screenshot other-user [ 1440, 1440, 984, 984 ]
+PASS return 1a6c02551701 desktop, mobile, nested progress, one request, one notification, one wake 16
+PASS frozen batch 10 incoming 3 read state member 1 = 0, member 2 = 13 open request unchanged, no runs
+PASS-return-linux-1a6c02551701

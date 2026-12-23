@@ -1,0 +1,53 @@
+Building from 76acefba22eb94fc5c496ba9d643f2afd4c38770
+npm warn deprecated lucide-vue-next@1.0.0: Package deprecated. Please use @lucide/vue instead.
+
+added 54 packages in 2s
+
+> build
+> vue-tsc --noEmit && vite build web --outDir out
+
+vite v7.3.8 building client environment for production...
+transforming...
+✓ 1750 modules transformed.
+rendering chunks...
+computing gzip size...
+out/index.html                          0.38 kB │ gzip:  0.30 kB
+out/assets/RelationView-C0V0wKyM.css   14.80 kB │ gzip:  4.24 kB
+out/assets/index-7jW7B2f4.css          15.23 kB │ gzip:  4.56 kB
+out/assets/RelationView-CNFP7hPK.js    81.78 kB │ gzip: 29.32 kB
+out/assets/index-Bi-544rj.js          141.22 kB │ gzip: 52.97 kB
+✓ built in 1.60s
+2026/12/23 13:45:19 CoSolve 76acefba22eb 127.0.0.1:53929
+register 0 branch 76acefba22eb94fc5c496ba9d643f2afd4c38770
+goal 0 branch 76acefba22eb94fc5c496ba9d643f2afd4c38770
+child 1 branch 76acefba22eb94fc5c496ba9d643f2afd4c38770
+workspace 2 branch 76acefba22eb94fc5c496ba9d643f2afd4c38770
+save_note 2 branch 76acefba22eb94fc5c496ba9d643f2afd4c38770
+resolve 2 branch 76acefba22eb94fc5c496ba9d643f2afd4c38770
+adopt 2 branch 76acefba22eb94fc5c496ba9d643f2afd4c38770
+grant 1 branch 76acefba22eb94fc5c496ba9d643f2afd4c38770
+apply 1 branch 43e3a0432103c5b78ef235ced457db9239f32564
+PASS branch updated while service still runs 76acefba22eb
+Building from 43e3a0432103c5b78ef235ced457db9239f32564
+npm warn deprecated lucide-vue-next@1.0.0: Package deprecated. Please use @lucide/vue instead.
+
+added 54 packages in 2s
+
+> build
+> vue-tsc --noEmit && vite build web --outDir out
+
+vite v7.3.8 building client environment for production...
+transforming...
+✓ 1753 modules transformed.
+rendering chunks...
+computing gzip size...
+out/index.html                          0.38 kB │ gzip:  0.30 kB
+out/assets/RelationView-C0V0wKyM.css   14.80 kB │ gzip:  4.24 kB
+out/assets/index-DDqSYBuM.css          15.71 kB │ gzip:  4.65 kB
+out/assets/RelationView-DMTqgL3a.js    81.78 kB │ gzip: 29.33 kB
+out/assets/index-CX2xR2Q-.js          146.07 kB │ gzip: 54.70 kB
+✓ built in 2.71s
+2026/12/23 13:45:29 CoSolve 43e3a0432103 127.0.0.1:53929
+child 1 branch 43e3a0432103c5b78ef235ced457db9239f32564
+workspace 3 branch 43e3a0432103c5b78ef235ced457db9239f32564
+PASS independent transition 76acefba22eb94fc5c496ba9d643f2afd4c38770 -> 43e3a0432103c5b78ef235ced457db9239f32564 history preserved, next workspace at selected revision

@@ -1,0 +1,234 @@
+npm warn deprecated lucide-vue-next@1.0.0: Package deprecated. Please use @lucide/vue instead.
+
+added 54 packages in 2s
+
+> build
+> vue-tsc --noEmit && vite build web --outDir out
+
+vite v7.3.8 building client environment for production...
+transforming...
+✓ 1753 modules transformed.
+rendering chunks...
+computing gzip size...
+out/index.html                          0.38 kB │ gzip:  0.30 kB
+out/assets/RelationView-C0V0wKyM.css   14.80 kB │ gzip:  4.24 kB
+out/assets/index-DowNc_9U.css          16.67 kB │ gzip:  4.85 kB
+out/assets/RelationView-D9Xievl8.js    81.78 kB │ gzip: 29.33 kB
+out/assets/index-D7rhHjG3.js          146.89 kB │ gzip: 54.97 kB
+✓ built in 2.32s
+PASS-go-vet
+=== RUN   TestA06A13B13B14B15
+    git_test.go:41: adoption keeps H0, state and permissions
+    git_test.go:42: v4 does not replace v3
+    git_test.go:44: diff available before recycle
+    git_test.go:46: object survives recycle
+    git_test.go:48: rejected apply 未采用该提交，或所选授权无效
+    git_test.go:54: rejected apply 未采用该提交，或所选授权无效
+    git_test.go:55: revoked grant never silently replaced
+    git_test.go:60: branch moved, newer head preserved
+    git_test.go:63: non fast-forward refused
+    git_test.go:68: H0 → selected v3, verified
+    git_test.go:69: Git 0ec5d25a6c9b28c0ba980d728adb042ddc015f25 2ad06992b0aff74a6600e213d0c53e706070c8bf f39c859c6274aa46d2cdcd8b65c859426892da73
+    git_test.go:77: after ref change: reconciled by observation
+    git_test.go:81: before ref change: preserved for review, no write
+    git_test.go:82: rejected apply 有应用记录待人工核对
+--- PASS: TestA06A13B13B14B15 (0.91s)
+=== RUN   TestReviewBoundRef
+    git_test.go:111: review uses registered branch outside command gate
+    git_test.go:115: wrong artifact
+    git_test.go:115: wrong environment
+    git_test.go:115: wrong oid
+    git_test.go:115: wrong project
+    git_test.go:115: wrong issue
+    git_test.go:118: nonmember denied
+    git_test.go:121: changed configuration cannot fall back to main
+2026/12/23 14:09:46 git rev-parse: exit status 128
+    git_test.go:126: missing branch has no inferred head
+    git_test.go:127: main unchanged
+--- PASS: TestReviewBoundRef (0.37s)
+=== RUN   TestLiveProbe
+    probe_test.go:16: opt-in live Codex
+--- SKIP: TestLiveProbe (0.00s)
+=== RUN   TestB01B03
+    store_test.go:61: empty → v2 → v3, reopen, rollback, replay, changed input rejected, v88 stopped with snapshot
+--- PASS: TestB01B03 (0.35s)
+=== RUN   TestReviewVerification
+    verification_test.go:18: rejected verify_result 请核对待审核的成果和提交号
+    verification_test.go:20: rejected verify_result 此目标未配置独立复验镜像
+    verification_test.go:27: rejected verify_result 只有负责取舍的人可以发起独立复验
+    verification_test.go:29: rejected verify_result 请核对待审核的成果和提交号
+    verification_test.go:30: rejected verify_result 请核对待审核的成果和提交号
+    verification_test.go:31: rejected verify_result 请核对待审核的成果和提交号
+    verification_test.go:32: rejected verify_result 请核对待审核的成果和提交号
+    verification_test.go:34: only enabled targets offer a check
+    verification_test.go:50: accepted exactly one sealed artifact
+    verification_test.go:51: rejected verify_result 已有独立复验正在运行，请稍后再试
+    verification_test.go:52: duplicate click replays the receipt
+    verification_test.go:55: late output cannot replace the first result
+    verification_test.go:56: check does not adopt or publish
+    verification_test.go:58: rejected verify_result 请核对待审核的成果和提交号
+--- PASS: TestReviewVerification (0.41s)
+=== RUN   TestCheckLimits
+--- PASS: TestCheckLimits (0.00s)
+=== RUN   TestA01A04A05B04
+    workflow_test.go:68: text leaves root active
+    workflow_test.go:69: rejected resolve 请填写决定理由
+    workflow_test.go:72: 800 → 600 review required, v1 retained
+    workflow_test.go:74: v2 confirmed
+    workflow_test.go:77: reopened by owner
+--- PASS: TestA01A04A05B04 (0.31s)
+=== RUN   TestB02B05A11A12B06
+    workflow_test.go:87: pending invitation retains owner
+    workflow_test.go:90: private project hidden
+    workflow_test.go:91: rejected settings 请检查管理权限及反馈期限
+    workflow_test.go:92: rejected save_note 仅当前问题负责人可以操作
+    workflow_test.go:96: feedback creates no dependency and preserves deadline
+    workflow_test.go:97: rejected pause 仅上层可暂停推进中的问题
+    workflow_test.go:108: concurrent acceptance exactly once
+    workflow_test.go:109: handoff epoch 2
+    workflow_test.go:110: previous identity rejected
+    workflow_test.go:112: prior evidence retained
+    workflow_test.go:114: rejected disable 请先完成交接和待办，不能移除目标决策人
+    workflow_test.go:121: rejected settings 请检查管理权限及反馈期限
+--- PASS: TestB02B05A11A12B06 (0.68s)
+=== RUN   TestA07A09A10B07
+    workflow_test.go:135: parent resolved, child reopened, parent notified once
+    workflow_test.go:136: one-shot subscription preserves dependency
+    workflow_test.go:138: timer and external remain
+    workflow_test.go:142: pause suppresses reminders
+    workflow_test.go:150: one reminder and one escalation
+--- PASS: TestA07A09A10B07 (0.94s)
+=== RUN   TestB11B12
+    workflow_test.go:170: route past unqualified parent
+    workflow_test.go:172: decline final
+    workflow_test.go:178: pause preserves existing grants
+    workflow_test.go:180: lost eligibility rerouted to creator
+    workflow_test.go:181: independent grant survives
+--- PASS: TestB11B12 (0.97s)
+=== RUN   TestA08B09B10
+    workflow_test.go:198: notify does not start
+    workflow_test.go:201: duplicate wake starts one run
+    workflow_test.go:202: rejected start 需要 Agent 负责人，且不能重复运行
+    workflow_test.go:211: delivery and handling separate
+    workflow_test.go:213: rejected start 需要 Agent 负责人，且不能重复运行
+    workflow_test.go:214: old run key rejected
+    workflow_test.go:216: stopping reservation survives restart reconciliation
+--- PASS: TestA08B09B10 (0.61s)
+PASS
+ok  	cosolve	6.547s
+Initialized empty Git repository in /tmp/tmp51gnos9_/target.git/
+Initialized empty Git repository in /tmp/tmp51gnos9_/seed/.git/
+To /tmp/tmp51gnos9_/target.git
+ * [new branch]      main -> main
+2026/12/23 14:09:53 CoSolve a141902 127.0.0.1:52147
+{'status': 'ok', 'version': 'a141902'}
+human project 0 {'project': 1}
+human member 0 {'event': 2}
+human goal 0 {'definition_rev': 1, 'epoch': 1, 'event': 3, 'issue': 1, 'owner': 1, 'previous_deadline': None, 'previous_owner': None}
+human register 0 {'environment': 1, 'event': 4}
+human workspace 1 {'base': '799faf0b94fdbcc3daea7477064b87c76a9a8552', 'event': 5, 'version': 3}
+human save_note 1 {'event': 6, 'note': 1, 'request': 1, 'revision': 1, 'version': 4}
+rejected 409
+2026/12/23 14:09:54 CoSolve a141902 127.0.0.1:52147
+{'status': 'ok', 'version': 'a141902'}
+PASS sealed review: duplicate, crash, blocked unfinished backup, restart, failed check and retry, unchanged branch and decision
+human adopt 1 {'artifact': 1, 'event': 13, 'request': 1, 'version': 5}
+human grant 1 {'event': 14, 'grant': 1, 'version': 6}
+human assign 1 {'event': 15, 'request': 2, 'version': 7}
+human accept 1 {'epoch': 2, 'event': 16, 'owner': 2, 'previous_deadline': 1798121394, 'previous_owner': 1, 'request': 2, 'version': 9}
+rejected 409
+rejected 409
+PASS B14 stale owner and stale version refused, no queued application, public head 799faf0b94fdbcc3daea7477064b87c76a9a8552
+human assign 1 {'epoch': 3, 'event': 17, 'owner': 1, 'previous_deadline': 1798121395, 'previous_owner': 2, 'version': 11}
+2026/12/23 14:09:55 CoSolve a141902 127.0.0.1:52147
+{'status': 'ok', 'version': 'a141902'}
+recovered after actual 97ebf66993cd5d72ba9dac7962f499cfa08d6a34 {'artifact_id': 1, 'detail': '重启核对一致 · 97ebf66993cd5d72ba9dac7962f499cfa08d6a34', 'event_id': 18, 'executor_id': 1, 'expected_old': '799faf0b94fdbcc3daea7477064b87c76a9a8552', 'finished_at': 1798034995, 'grant_id': 1, 'id': 1, 'project_id': 1, 'stage': 'applied'}
+human save_note 1 {'event': 20, 'note': 2, 'request': 3, 'revision': 2, 'version': 13}
+human adopt 1 {'artifact': 2, 'event': 21, 'request': 3, 'version': 14}
+2026/12/23 14:09:56 CoSolve a141902 127.0.0.1:52147
+{'status': 'ok', 'version': 'a141902'}
+recovered before actual 97ebf66993cd5d72ba9dac7962f499cfa08d6a34 {'artifact_id': 2, 'detail': '未确认写入，请核对分支与历史 · 97ebf66993cd5d72ba9dac7962f499cfa08d6a34', 'event_id': 22, 'executor_id': 1, 'expected_old': '97ebf66993cd5d72ba9dac7962f499cfa08d6a34', 'finished_at': None, 'grant_id': 1, 'id': 2, 'project_id': 1, 'stage': 'unknown'}
+rejected 409
+PASS B15 real SIGKILL around Git update-ref
+human agent 0 {'event': 24}
+human child 1 {'definition_rev': 1, 'epoch': 1, 'event': 25, 'issue': 2, 'owner': 3, 'previous_deadline': None, 'previous_owner': None}
+human start 2 {'event': 26, 'run': 1, 'version': 2}
+2026/12/23 14:09:57 CoSolve a141902 127.0.0.1:52147
+{'status': 'ok', 'version': 'a141902'}
+rejected 409
+B09 unconfirmed startup retained
+MCP report_progress 2 {'event': 30, 'next': 1798121400, 'version': 3}
+MCP save_note 1 仅当前问题负责人可以操作
+rejected 409
+MCP save_note 2 {'event': 31, 'note': 3, 'revision': 1, 'version': 4}
+human save_note 1 {'event': 32, 'note': 4, 'revision': 1, 'version': 16}
+PASS B16 owner and non-owner parity for Web and MCP on overview v1
+MCP child 2 {'definition_rev': 1, 'event': 33, 'issue': 3, 'request': 5}
+human reject 3 {'event': 34, 'request': 5, 'version': 2}
+MCP assign 3 {'event': 35, 'request': 6, 'version': 3}
+human accept 3 {'epoch': 1, 'event': 36, 'owner': 2, 'previous_deadline': None, 'previous_owner': None, 'request': 6, 'version': 5}
+PASS A02 Agent invitation, rejection and second acceptance
+MCP subscribe 2 {'event': 37, 'subscription': 1, 'version': 5}
+MCP subscribe 2 {'event': 39, 'subscription': 2, 'version': 6}
+rejected 401
+MCP receive 2 {'event': 43, 'event_id': 38, 'version': 6}
+MCP handle 2 {'event': 44, 'event_id': 38, 'version': 6}
+MCP receive 2 {'event': 45, 'event_id': 40, 'version': 6}
+MCP handle 2 {'event': 46, 'event_id': 40, 'version': 6}
+MCP report_progress 2 {'event': 47, 'next': 1798121405, 'version': 7}
+PASS B10 deferred wake, no duplicate, receipt and handling separate
+human assign 2 {'event': 48, 'request': 7, 'version': 8}
+rejected 409
+human stop 2 {'event': 49, 'version': 8}
+2026/12/23 14:10:06 CoSolve a141902 127.0.0.1:52147
+{'status': 'ok', 'version': 'a141902'}
+rejected 409
+rejected 401
+human accept 2 {'epoch': 2, 'event': 51, 'owner': 2, 'previous_deadline': 1798121405, 'previous_owner': 3, 'request': 7, 'version': 10}
+PASS B05/B09 stopping reservation retained until confirmation, previous key rejected
+human depend 2 {'event': 52, 'version': 11}
+human subscribe 2 {'event': 53, 'subscription': 3, 'version': 12}
+human unlink 2 {'event': 55, 'version': 13}
+PASS B07 duplicate horizontal feedback, single delivery, independent subscriptions retained
+human report_progress 1 {'event': 56, 'next': 1798121409, 'version': 17}
+A03 assistance report leaves roster, issue owners and grant set unchanged 3 1
+human settings 0 {'event': 57}
+human goal 0 {'definition_rev': 1, 'epoch': 1, 'event': 58, 'issue': 4, 'owner': 1, 'previous_deadline': None, 'previous_owner': None}
+human report_progress 4 {'event': 60, 'next': 1798035015, 'version': 3}
+human evaluate 4 {'event': 63, 'request': 10, 'version': 4}
+human resolve 4 {'definition_rev': 1, 'event': 64, 'request': 11, 'state': 'resolved', 'version': 5}
+human evaluate 4 {'event': 65, 'request': 11, 'version': 6}
+PASS A10 root reminder, escalation and evaluation completed by designated human
+human pause 2 {'definition_rev': 1, 'event': 66, 'state': 'paused', 'version': 14}
+human resume 2 {'definition_rev': 1, 'event': 67, 'state': 'active', 'version': 15}
+human save_note 2 {'event': 68, 'note': 5, 'revision': 2, 'version': 16}
+human terminate 2 {'definition_rev': 1, 'event': 69, 'state': 'terminated', 'version': 17}
+human send_feedback 2 {'event': 70}
+rejected 409
+PASS A12 terminated source still visible, feedback allowed, edit denied
+human settings 0 {'event': 71}
+human goal 0 {'definition_rev': 1, 'epoch': 1, 'event': 72, 'issue': 5, 'owner': 1, 'previous_deadline': None, 'previous_owner': None}
+human child 5 {'definition_rev': 1, 'epoch': 1, 'event': 73, 'issue': 6, 'owner': 3, 'previous_deadline': None, 'previous_owner': None}
+human start 6 {'event': 74, 'run': 4, 'version': 2}
+MCP depend 6 {'event': 76, 'version': 3}
+MCP subscribe 6 {'event': 77, 'subscription': 3, 'version': 4}
+MCP report_progress 6 {'event': 78, 'next': 1798038620, 'version': 5}
+human send_feedback 6 {'event': 80}
+human start 6 {'event': 81, 'run': 5, 'version': 5}
+MCP subscribe 6 {'event': 83, 'subscription': 4, 'version': 6}
+MCP report_progress 6 {'event': 84, 'next': 1798038623, 'version': 7}
+human send_feedback 6 {'event': 86}
+human send_feedback 6 {'event': 88}
+MCP handle 6 {'event': 89, 'event_id': 88, 'version': 7}
+MCP report_progress 6 {'event': 90, 'next': 1798038626, 'version': 8}
+PASS A08 same feedback, notify persisted, wake starts only one
+human pause 6 {'definition_rev': 1, 'event': 92, 'state': 'paused', 'version': 9}
+human send_feedback 6 {'event': 93}
+human resume 6 {'definition_rev': 1, 'event': 94, 'state': 'active', 'version': 10}
+PASS A09 waiting wakes, pause retains subscription without replay on resume
+human grant 5 {'event': 95, 'grant': 2, 'version': 3}
+2026/12/23 14:10:29 internal error: constraint failed: source, issuer or scope invalid (1811)
+rejected 409
+2026/12/23 14:10:29 internal error: constraint failed: source, issuer or scope invalid (1811)
+rejected 409
+PASS B11 no extended term or broader scope

@@ -1,0 +1,9 @@
+2026/12/23 22:29:00 CoSolve f9b3a99f9aa3 127.0.0.1:7234
+screenshot return [ 1440, 1440, 984, 984 ]
+screenshot waiting-mobile [ 390, 390, 365, 365 ]
+screenshot read-mobile [ 390, 390, 365, 365 ]
+screenshot awake-mobile [ 390, 390, 365, 365 ]
+screenshot after-wake [ 1440, 1440, 984, 984 ]
+screenshot other-user [ 1440, 1440, 984, 984 ]
+PASS return f9b3a99f9aa3 desktop, mobile, nested progress, one request, one notification, one wake 16
+PASS frozen batch 10 incoming 3 read state member 1 = 0, member 2 = 13 open request unchanged, no runs

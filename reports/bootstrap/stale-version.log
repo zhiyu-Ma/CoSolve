@@ -1,0 +1,14 @@
+2026/12/23 21:52:22 CoSolve 43e3a0432103 127.0.0.1:9540
+serving 43e3a0432103
+sealed 43e3a0432103c5b78ef235ced457db9239f32564 base 76acefba22eb94fc5c496ba9d643f2afd4c38770
+screen pending [ 1440, 1440, 984, 984 ]
+screen pending-mobile [ 390, 390, 365, 365 ]
+screen grant-needed [ 1440, 1440, 984, 984 ]
+screen applied [ 1440, 1440, 984, 984 ]
+screen applied-mobile [ 390, 390, 365, 365 ]
+PASS sealed -> review -> grant -> apply -> next 43e3a0432103c5b78ef235ced457db9239f32564 refs/heads/bootstrap
+errors []
+2026/12/23 21:53:19 CoSolve ea7bdb192c1d 127.0.0.1:9540
+serving ea7bdb192c1d
+runtime changed while the same page is open ea7bdb192c1d in review: [ '服务运行版 · 43e3a0432103' ]
+screen runtime-change [ 1440, 1440, 984, 984 ]

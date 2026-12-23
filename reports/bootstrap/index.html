@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>两轮自身开发 · CoSolve 交付记录</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#132943;--muted:#566779;--blue:#334dc5;--teal:#087455;--line:#dce3eb}
+body{margin:0;background:#f5f7fa;color:var(--ink);font:16px/1.65 "Segoe UI","Microsoft YaHei UI","PingFang SC",sans-serif}
+a{color:var(--blue);text-decoration-thickness:1px;text-underline-offset:4px}
+a:hover{color:#102aa9}
+:focus-visible{outline:3px solid #af6215;outline-offset:4px}
+header,main,footer{max-width:1240px;margin:auto;padding:0 36px}
+header{display:flex;align-items:center;justify-content:space-between;height:78px}
+.brand{font-weight:750;font-size:20px;display:flex;align-items:center;gap:10px}
+.brand span{border-radius:10px;display:grid;place-items:center;width:34px;height:34px;background:#4057e5}
+header small{font-size:14px;font-weight:450;border-left:1px solid #bbc6d2;padding-left:14px;margin-left:5px}
+.jump{font-size:14px;font-weight:600;text-decoration:none}
+.hero{display:grid;grid-template-columns:1.2fr 1fr;gap:5%;align-items:center;padding:38px 42px;background:#112b45;color:#f9fbff;border-radius:18px}
+.kicker{letter-spacing:.08em;color:#91e2ce;font-size:14px;font-weight:650}
+h1,h2,h3,p,figure{margin:0}
+h1{font-size:clamp(28px,3.15vw,43px);line-height:1.3;margin:10px 0 17px}
+.hero p{max-width:36em;font-size:16px;color:#dfebfc}
+.metrics{display:flex;gap:8%;padding-top:20px;margin-top:25px;border-top:1px solid #365068}
+.metrics span{color:#d3e2ee;font-size:14px}
+.metrics b{font-size:27px;color:#fff;display:block;letter-spacing:.03em;line-height:1.4;font-variant-numeric:tabular-nums}
+.chain{position:relative;list-style:none;padding:0;margin:0}
+.chain::before{content:"";position:absolute;top:16px;bottom:30px;left:8px;border-left:2px solid #5d7d96}
+.chain li{position:relative;padding-left:34px;margin-bottom:23px}
+.chain li:last-child{margin:0}
+.chain li::before{content:"";position:absolute;left:0;top:7px;width:12px;height:12px;border:3px solid #8bb3d6;background:#112b45;border-radius:50%}
+.chain li:last-child::before{border-color:#86e1c4;background:#86e1c4;box-shadow:0 0 0 5px #234a5c}
+.chain b{display:block;color:white;font-size:17px}
+.chain span{color:#c9d9eb;font-size:14px}
+code{font-family:Consolas,monospace;overflow-wrap:anywhere}
+.chain code{color:#99e7cf;margin-right:10px;font-size:15px}
+section{margin-top:35px}
+h2{font-size:24px;letter-spacing:.02em}
+.heading{display:flex;justify-content:space-between;gap:16px;align-items:center;flex-wrap:wrap;margin-bottom:16px}
+nav{display:flex;gap:4px;padding:4px;background:#e6ebf3;border-radius:10px;flex-wrap:wrap}
+button{font:inherit;font-size:14px;font-weight:550;color:#405369;cursor:pointer;border:0;border-radius:7px;padding:7px 15px;background:transparent;min-height:39px}
+button[aria-pressed=true]{background:#fff;color:var(--blue);box-shadow:0 1px 4px #182c501a}
+button:hover{color:var(--blue)}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+[hidden]{display:none!important}
+.card,figure{background:white;border:1px solid var(--line);border-radius:14px;padding:20px}
+figcaption{display:flex;flex-direction:column;gap:4px;margin-bottom:16px}
+figcaption b{font-size:18px}
+figcaption span,.note,.card p,footer{color:var(--muted);font-size:14px}
+.frame{display:flex;align-items:flex-start;justify-content:center;background:#f1f4fa;border:1px solid #e1e8f1;border-radius:9px;overflow:hidden}
+.frame img{width:100%;height:auto;display:block}
+.phone img{width:min(100%,310px);border-radius:10px;box-shadow:0 2px 16px #112b451a}
+.phone{padding:15px}
+.note{margin-top:12px}
+.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px}
+.card h3{font-size:17px;margin-bottom:7px}
+.card p{margin:0 0 10px}
+.card a{font-size:14px;margin-right:13px;display:inline-block}
+.card strong{color:var(--teal)}
+.callout{border-left:4px solid #cb8c39;background:#fff9ed;padding:18px 22px;font-size:15px;margin-top:24px;border-radius:0 9px 9px 0}
+.callout p{margin-top:5px}
+footer{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;padding-top:26px;padding-bottom:38px}
+footer a{margin-right:12px}
+@media(max-width:930px){
+ .hero{padding:28px;grid-template-columns:1fr;gap:30px}.chain{padding-top:0}
+ .cards{grid-template-columns:1fr}.metrics{gap:12%}.heading{display:block}
+ nav{width:max-content;max-width:100%;margin-top:13px}.chain li{margin-bottom:15px}
+}
+@media(max-width:660px){
+ header,main,footer{padding-left:15px;padding-right:15px}header{height:64px}header small{display:none}
+ .hero{padding:23px 19px;border-radius:13px}.hero p{font-size:15px}.metrics{justify-content:space-between;gap:5px}
+ .metrics b{font-size:22px}.metrics span,.kicker{font-size:13px}
+ .chain b{font-size:16px}.chain code{display:block}.chain::before{bottom:60px}
+ section{margin-top:26px}h2{font-size:21px}.pair{grid-template-columns:1fr}figure,.card{padding:15px}
+ nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%}button{padding:8px}
+}
+@media print{
+ body{background:white}header a,nav{display:none}header,main,footer{padding:0}
+ .hero{print-color-adjust:exact}.pair[hidden]{display:grid!important}.pair,.card{break-inside:avoid;margin-bottom:14px}
+ .phone img{max-height:380px;width:auto}
+}
+</style>
+</head>
+<body>
+<header>
+ <div class="brand"><span><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="m2 7 10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5"/></svg></span>CoSolve<small>交付记录</small></div>
+ <a class="jump" href="http://127.0.0.1:8181/#2/1/4/0/0">打开本机自研目标 ↗</a>
+</header>
+<main>
+ <div class="hero">
+  <div>
+   <div class="kicker">2026.12.23　/　自研目标 #4</div>
+   <h1>两轮自身开发已完成</h1>
+   <p>同一个 Codex 助手先改进审核页，再用新版平台开发目标速览。两轮都由人决定是否写入。第二轮升级后，新副本已经从实际应用的提交开始。</p>
+   <div class="metrics"><span><b>2 / 2</b>计划迭代</span><span><b>31 / 31</b>验收通过</span><span><b>0</b>待决定的请求</span></div>
+  </div>
+  <ol class="chain">
+   <li><b>对齐试用版和自研分支</b><span><code>76acefba22eb</code>成果 #6、#14 依次写入</span></li>
+   <li><b>第一轮　审核与版本核对</b><span><code>51652ecf6aec</code>成果 #17　应用 #4</span></li>
+   <li><b>第二轮　目标速览与采用后续</b><span><code>e2d7a107a8a9</code>成果 #25　应用 #5</span></li>
+  </ol>
+ </div>
+ <section aria-labelledby="tour">
+  <div class="heading"><h2 id="tour">从实际页面回看</h2>
+   <nav aria-label="选择实测场景">
+    <button aria-pressed="true" aria-controls="delivery">实际交付</button>
+    <button aria-pressed="false" aria-controls="next">首屏改进</button>
+    <button aria-pressed="false" aria-controls="wake">等待与唤醒</button>
+    <button aria-pressed="false" aria-controls="graph">两种关系图</button>
+   </nav>
+  </div>
+  <div class="pair" id="delivery">
+   <figure><figcaption><b>目标 #4 的当前进展</b><span>真实项目共有 9 个问题。顶部显示负责人报告和待决定的请求。</span></figcaption>
+    <a class="frame" href="screens/second-live-goal.png"><img src="screens/second-live-goal.png" alt="目标速览，进展 155 记录了两轮交付及新副本"></a></figure>
+   <figure><figcaption><b>写入回执与实际分支</b><span>审核时分别查看封存提交、分支和运行服务。交付时另核对程序哈希。</span></figcaption>
+    <a class="frame" href="screens/second-live-receipt.png"><img src="screens/second-live-receipt.png" alt="已采用成果 25 的版本与回执"></a></figure>
+  </div>
+  <div class="pair" id="next" hidden>
+   <figure><figcaption><b>#22　确认采用后找不到下一步</b><span>九个问题，手机视口高 844 像素。按钮从第 1425 像素开始。</span></figcaption>
+    <a class="frame phone" href="screens/initial-grant-needed-mobile.png"><img src="screens/initial-grant-needed-mobile.png" alt="速览显示待我办理为零，首屏没有授权按钮"></a></figure>
+   <figure><figcaption><b>#25　首屏直接显示待授权</b><span>相同布局下按钮从第 503 像素开始。授权后还需确认写入。</span></figcaption>
+    <a class="frame phone" href="screens/second-grant-needed-mobile.png"><img src="screens/second-grant-needed-mobile.png" alt="采用后的当前步骤和核对授权与应用按钮"></a></figure>
+  </div>
+  <div class="pair" id="wake" hidden>
+   <figure><figcaption><b>等待时，原因和唤醒条件分列</b><span>三级子问题的负责人报告、订阅条件和反馈约定都能从目标页查看。</span></figcaption>
+    <a class="frame phone" href="screens/second-waiting-mobile.png"><img src="screens/second-waiting-mobile.png" alt="双端实测的一次性等待条件"></a></figure>
+   <figure><figcaption><b>唤醒后，只显示新进展</b><span>阅读期间送达的 3 条变化仍未确认，原有取舍请求也仍在。</span></figcaption>
+    <a class="frame phone" href="screens/second-awake-mobile.png"><img src="screens/second-awake-mobile.png" alt="收到双端实测证据后的报告"></a></figure>
+  </div>
+  <div class="pair" id="graph" hidden>
+   <figure><figcaption><b>管理树</b><span>沿目标、子问题和负责人查找工作。可折叠分支、缩放和筛选。</span></figcaption>
+    <a class="frame" href="screens/web-19-tree.png"><img src="screens/web-19-tree.png" alt="管理树及选中的问题"></a></figure>
+   <figure><figcaption><b>依赖网</b><span>查看跨目标依赖、提供方和使用方，检查依赖方向。</span></figcaption>
+    <a class="frame" href="screens/web-20-dependencies.png"><img src="screens/web-20-dependencies.png" alt="依赖网中的工作关系"></a></figure>
+  </div>
+  <p class="note">点击图片可看原图。“实际交付”取自本机 8181，其余场景使用同版程序或对照版本的隔离测试数据。</p>
+ </section>
+ <section aria-labelledby="check"><div class="heading"><h2 id="check">三项独立核对</h2></div>
+  <div class="cards">
+   <div class="card"><h3>旧会话结束后可以接手</h3><p>运行 #5 留下交接记录后退出。重复发送同一外部事件，<strong>只唤醒一次</strong>。位置缺陷由上层另行反馈，运行 #7 返工。</p><a href="platform.json">活动与交接</a><a href="second-return.log">双账号实测</a></div>
+   <div class="card"><h3>写入范围由人决定</h3><p>基线衔接两次、新功能两次。每次核对旧提交并撤销授权。真实计费样例完成交接，写入后<strong>原始四项全过</strong>。</p><a href="live.log">样例记录</a><a href="check-144.log">独立复验</a></div>
+   <div class="card"><h3>下一份副本可以继续开发</h3><p>新工作区与 main 同一提交，<strong>没有远端和未提交改动</strong>。Linux 安装包已通过双账号、备份、恢复和回退。</p><a href="second-upgrade.log">连续升级</a><a href="second-restore.log">恢复演练</a></div>
+  </div>
+ </section>
+ <aside class="callout"><b>仍需人介入的地方</b><p>第一轮跨目标集成时，本机工具给新副本提供过一次已复验的 Git 对象。部署也由人在平台外执行。若写入结果不明，必须先核对实际分支和回执，避免重复写入。</p></aside>
+</main>
+<footer><div><a href="README.md">完整报告</a><a href="验收清单.csv">验收清单</a><a href="SHA256SUMS">校验值</a></div><span>交付时的记录 · 阅读位置仅保存在各自浏览器</span></footer>
+<script>
+const choices=[...document.querySelectorAll('nav button')]
+function show(next){
+ for(const button of choices){
+  button.setAttribute('aria-pressed',String(button===next))
+  document.getElementById(button.getAttribute('aria-controls')).hidden=button!==next
+ }
+}
+for(const button of choices)button.addEventListener('click',()=>show(button))
+</script>
+</body></html>

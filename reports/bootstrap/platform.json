@@ -1,0 +1,1645 @@
+{
+  "project": 2,
+  "issues": [
+    {
+      "id": 4,
+      "parent_id": null,
+      "state": "active",
+      "owner_id": 3,
+      "owner_epoch": 1,
+      "definition_rev": 1,
+      "resolved_rev": null,
+      "title": "让 CoSolve 持续开发和验证自身"
+    },
+    {
+      "id": 5,
+      "parent_id": 4,
+      "state": "resolved",
+      "owner_id": 4,
+      "owner_epoch": 1,
+      "definition_rev": 1,
+      "resolved_rev": 1,
+      "title": "修复切换项目后旧提示遮挡手机面板"
+    },
+    {
+      "id": 8,
+      "parent_id": 4,
+      "state": "resolved",
+      "owner_id": 4,
+      "owner_epoch": 1,
+      "definition_rev": 1,
+      "resolved_rev": 1,
+      "title": "一页看清成果、公共分支和运行版本"
+    },
+    {
+      "id": 9,
+      "parent_id": 4,
+      "state": "resolved",
+      "owner_id": 3,
+      "owner_epoch": 1,
+      "definition_rev": 1,
+      "resolved_rev": 1,
+      "title": "把试用版的复验和升级工具单独送审"
+    },
+    {
+      "id": 10,
+      "parent_id": 4,
+      "state": "resolved",
+      "owner_id": 4,
+      "owner_epoch": 1,
+      "definition_rev": 1,
+      "resolved_rev": 1,
+      "title": "让审核人在首屏看清待决定事项和实际运行版本"
+    },
+    {
+      "id": 11,
+      "parent_id": 4,
+      "state": "resolved",
+      "owner_id": 4,
+      "owner_epoch": 3,
+      "definition_rev": 1,
+      "resolved_rev": 1,
+      "title": "回到自研目标就能看清变化、等待和待我决定的事项"
+    },
+    {
+      "id": 12,
+      "parent_id": 4,
+      "state": "resolved",
+      "owner_id": 3,
+      "owner_epoch": 1,
+      "definition_rev": 1,
+      "resolved_rev": 1,
+      "title": "验证第二轮交付后的干净开发副本"
+    }
+  ],
+  "runs": [
+    {
+      "id": 2,
+      "issue_id": 5,
+      "agent_id": 4,
+      "owner_epoch": 1,
+      "phase": "exited",
+      "started_at": 1798028510,
+      "ended_at": 1798028745,
+      "exit_reason": "运行完成"
+    },
+    {
+      "id": 3,
+      "issue_id": 8,
+      "agent_id": 4,
+      "owner_epoch": 1,
+      "phase": "exited",
+      "started_at": 1798032902,
+      "ended_at": 1798033333,
+      "exit_reason": "运行完成"
+    },
+    {
+      "id": 4,
+      "issue_id": 10,
+      "agent_id": 4,
+      "owner_epoch": 1,
+      "phase": "exited",
+      "started_at": 1798034041,
+      "ended_at": 1798034448,
+      "exit_reason": "运行完成"
+    },
+    {
+      "id": 5,
+      "issue_id": 11,
+      "agent_id": 4,
+      "owner_epoch": 1,
+      "phase": "exited",
+      "started_at": 1798034890,
+      "ended_at": 1798035018,
+      "exit_reason": "运行完成"
+    },
+    {
+      "id": 6,
+      "issue_id": 11,
+      "agent_id": 4,
+      "owner_epoch": 3,
+      "phase": "exited",
+      "started_at": 1798035123,
+      "ended_at": 1798035571,
+      "exit_reason": "运行完成"
+    },
+    {
+      "id": 7,
+      "issue_id": 11,
+      "agent_id": 4,
+      "owner_epoch": 3,
+      "phase": "exited",
+      "started_at": 1798036033,
+      "ended_at": 1798036482,
+      "exit_reason": "运行完成"
+    }
+  ],
+  "subscriptions": [
+    {
+      "id": 1,
+      "receiver_id": 11,
+      "source_kind": "external",
+      "external_ref": "return-review-51652ecf6aec",
+      "event_kind": "baseline_ready",
+      "mode": "wake",
+      "once_only": 1,
+      "disabled_at": 1798035123
+    }
+  ],
+  "deliveries": [
+    {
+      "receiver_id": 11,
+      "event_id": 112,
+      "mode": "notify",
+      "delivered_at": 1798035156,
+      "handled_at": 1798035156
+    },
+    {
+      "receiver_id": 11,
+      "event_id": 116,
+      "mode": "wake",
+      "delivered_at": 1798035150,
+      "handled_at": 1798035150
+    },
+    {
+      "receiver_id": 11,
+      "event_id": 130,
+      "mode": "notify",
+      "delivered_at": 1798036142,
+      "handled_at": 1798036142
+    }
+  ],
+  "handoff_notes": [
+    {
+      "id": 18,
+      "issue_id": 11,
+      "note_key": "return-baseline",
+      "rev": 1,
+      "kind": "detail",
+      "body": "在临时目录从 HEAD 导出 web 与 npm 清单，离线安装并用 Vite 构建。Playwright Chromium 拦截 /health 和 /api/state，模拟成员 3 查看项目 2 的目标 #4 和直接子问题 #11，给 #11 提供 report_progress 文本「等待双端记录样例」及 external 一次 wake 订阅。分别用 1440×970、390×844 打开并 reload /#2/1/4/0/0。两次 main 可见 #11，均没有样例等待文本、baseline_ready 或已读确认入口。点击 #11 等待渲染后两次均有 1 条匹配反馈，点环境与订阅均见 return-review-51652ecf6aec · baseline_ready · 唤醒 · 一次。此为前端模拟对照，尚未收到真实重进结果。",
+      "event_id": 109
+    },
+    {
+      "id": 19,
+      "issue_id": 11,
+      "note_key": "overview",
+      "rev": 1,
+      "kind": "overview",
+      "body": "本轮只读复现，未改代码、未提交，问题仍未解决。等待上层桌面和手机重进 #4 观察本次等待的实测。下次反馈 2026-12-24 14:08:06 UTC，仅为反馈约定。后续先 get_issue 核对本人、定义和最新版本，用 search 查投递与记录，按 #11 订阅 #1 匹配 external / return-review-51652ecf6aec / baseline_ready，关联实际事件与双端记录。未收到不编码，不轮询。处理时以对应事件号调用 handle，先核对是否已处理，重复投递不重复执行。每次写入用唯一 command、issue=11 和最新 version，冲突重读。\n收到后对照实测补真实回归。目标含后代，分开本人待办和反馈，保留解决版本、未决取舍及审核路径。主动确认阅读位置，刷新重进不吞变化，隔离用户、项目和目标。等待须有进展依据，分清反馈期限与唤醒条件，触发后清除旧等待，禁止从退出或订阅推定状态。测恢复、重复事件、隔离、390px、桌面与审核。遵守范围，不改依赖、凭据、历史、部署或公共服务。新增文件先跟踪，提交前 cosolve-check all，报告结果，git commit 后保存概览、证据及 kind=artifact key=code git=1 evidence=完整提交号，达标再 resolve 说明理由。上层取舍、授权和公共写入。",
+      "event_id": 110
+    },
+    {
+      "id": 20,
+      "issue_id": 11,
+      "note_key": "return-baseline",
+      "rev": 2,
+      "kind": "detail",
+      "body": "在 8181 试用版 51652ecf6aec 实测。运行 #5 已退出且问题仍为推进中。1440×970 与 390×844 分别重进并刷新目标 #4，#11 行都只见标题、负责人和推进中，找不到等待说明、继续条件、下次反馈。进入 #11 后两端可见进展 #108 和下次反馈，手机需下滚才看到报告。刷新没有启动新运行，也没有增加人的待办。",
+      "event_id": 114
+    },
+    {
+      "id": 21,
+      "issue_id": 11,
+      "note_key": "return-verification",
+      "rev": 1,
+      "kind": "detail",
+      "body": "复现 #18 和双端实测 #20 见外部事件 #116，已 handle #118。先只补 integration/browser.mjs，在原版 cosolve-check browser 真实临时项目打开目标 #1，等待 .recap 8 秒超时。修复后用真实 API 建孙问题与一次性外部 wake；分别观察订阅、进展、反馈约定，同一命令重放仍为事件 18。刷新时已展开批次不吞新事件，主动确认后重进，第二个用户沿用本机阅读记录仍能看到变化。390×844 不横溢，触发后旧报告归历史。integration/graphs.mjs 实测同条反馈两目标各自确认、项目切换、v1 已解决而 v2 待复核。目标页点击待办进入精确提交审核，1440×970 服务及采用按钮均在首屏，临时 Git 授权和应用通过。\n中途重叠检查遇到 Chromium 崩溃和 Git 进程异常。最终单独执行 cosolve-check all 退出 0。构建、5/5 关系测试、SQLite baseline、Go ok cosolve 2.043s、PASS Git review, grant, apply、PASS cross-goal read isolation and project switch、PASS graphs、PASS delegation、PASS browser、PASS CoSolve all。日志中的 git rev-parse 128 来自刻意删除临时引用的不可读分支用例。git diff --cached --check 通过，提交后工作区干净。未改运行服务，未对原 8181 实例部署验证。",
+      "event_id": 123
+    },
+    {
+      "id": 23,
+      "issue_id": 11,
+      "note_key": "overview",
+      "rev": 2,
+      "kind": "overview",
+      "body": "进入目标与问题 → 根目标 → 当前进展。目标速览在历史回执前，先列本人可办理请求，原审核页处理取舍。按问题列出未决请求、已解决版本及复核提示，可进证据、进展和接收记录。只展示负责人原文、有效唤醒条件与反馈约定，保留业务状态，不从退出或订阅猜测等待。晚于报告的唤醒将旧进展折入历史，未处理与已处理分开。变化与反馈按事件去重，展开固定最多 10 条，主动确认仅记这批 ID。本浏览器按成员、项目、目标隔离，清除本地存储会重显，不跨设备同步。无需新依赖或迁移。全量通过；成果 #22、请求 #6 等上层独立复验、取舍及后续授权应用。尚未部署。",
+      "event_id": 125
+    },
+    {
+      "id": 24,
+      "issue_id": 11,
+      "note_key": "return-verification",
+      "rev": 2,
+      "kind": "detail",
+      "body": "#22 原页仅增加位置断言，cosolve-check browser 失败。采用后待我办理 0，按钮桌面 y=1233–1272，手机 1516–1555。改进版 integration/browser.mjs 在点击前测量上下边界、scrollY=0、状态与按钮中心命中及横向宽度。1440×970 和 390×844 采用后及重进分别 356–395、478–517，授权后 356–395、449–488，多版本 401–440、494–533。检查授权未写入、写入中提示、单次写入与已应用回执、历史版无操作按钮、切回新版表单预选并取消后引用未变。\n最终 cosolve-check all 退出 0。构建、关系测试 5/5、SQLite、Go、等待恢复、重复事件、双账号、项目与目标隔离、Git 审核授权应用、关系图和委派均通过。PASS adopted version switch, previous receipt and exact apply form。不可读分支用例按预期产生 rev-parse 128。git diff --cached --check 通过。",
+      "event_id": 138
+    },
+    {
+      "id": 26,
+      "issue_id": 11,
+      "note_key": "overview",
+      "rev": 3,
+      "kind": "overview",
+      "body": "反馈 #130 已处理。采用后进入执行问题，速览前显示已采用后续、成果编号、版本、授权和应用步骤。待我决定的请求只计本人未决请求，子层后续可进入对应执行问题。按分支有效授权和精确成果回执判断，写入仍需人工确认。历史回执详情在速览后，切换版本可核对原审核页。保留 #23 的进展与唤醒依据、主动分批确认和本浏览器按成员项目目标隔离。上层请独立复验 #25，在桌面和手机从待办采用后观察首屏及切换版本。原 #22 独立复验不继承。请求 #6、#7 均留上层处理。",
+      "event_id": 140
+    }
+  ],
+  "workspaces": [
+    {
+      "issue": 5,
+      "environment": 2,
+      "mode": "write",
+      "base": "f0496629911fcde1db5e1969d574ff9df593903c"
+    },
+    {
+      "issue": 8,
+      "environment": 3,
+      "mode": "write",
+      "base": "76acefba22eb94fc5c496ba9d643f2afd4c38770"
+    },
+    {
+      "issue": 9,
+      "environment": 2,
+      "mode": "write",
+      "base": "a5980e57606fb8f0c21217d8e9736fac9ad5a782"
+    },
+    {
+      "issue": 10,
+      "environment": 2,
+      "mode": "write",
+      "base": "76acefba22eb94fc5c496ba9d643f2afd4c38770"
+    },
+    {
+      "issue": 11,
+      "environment": 2,
+      "mode": "write",
+      "base": "51652ecf6aec544df3ddd2170aba5bd30dafd4c5"
+    },
+    {
+      "issue": 12,
+      "environment": 2,
+      "mode": "write",
+      "base": "e2d7a107a8a92967b8594363fd6b16b9dc08dd04"
+    }
+  ],
+  "artifacts": [
+    {
+      "issue_id": 5,
+      "artifact": 6,
+      "rev": 1,
+      "oid": "a5980e57606fb8f0c21217d8e9736fac9ad5a782",
+      "environment": 2,
+      "event_id": 37
+    },
+    {
+      "issue_id": 8,
+      "artifact": 12,
+      "rev": 1,
+      "oid": "43e3a0432103c5b78ef235ced457db9239f32564",
+      "environment": 3,
+      "event_id": 64
+    },
+    {
+      "issue_id": 9,
+      "artifact": 14,
+      "rev": 1,
+      "oid": "76acefba22eb94fc5c496ba9d643f2afd4c38770",
+      "environment": 2,
+      "event_id": 66
+    },
+    {
+      "issue_id": 10,
+      "artifact": 17,
+      "rev": 1,
+      "oid": "51652ecf6aec544df3ddd2170aba5bd30dafd4c5",
+      "environment": 2,
+      "event_id": 90
+    },
+    {
+      "issue_id": 11,
+      "artifact": 22,
+      "rev": 1,
+      "oid": "f9b3a99f9aa355f9e637bf4a7de45faec026f53c",
+      "environment": 2,
+      "event_id": 124
+    },
+    {
+      "issue_id": 11,
+      "artifact": 25,
+      "rev": 2,
+      "oid": "e2d7a107a8a92967b8594363fd6b16b9dc08dd04",
+      "environment": 2,
+      "event_id": 139
+    }
+  ],
+  "requests": [
+    {
+      "id": 2,
+      "kind": "adoption",
+      "issue_id": 5,
+      "to_issue_id": 4,
+      "stage": "closed",
+      "source_event_id": 37,
+      "close_event_id": 54
+    },
+    {
+      "id": 3,
+      "kind": "adoption",
+      "issue_id": 8,
+      "to_issue_id": 4,
+      "stage": "closed",
+      "source_event_id": 64,
+      "close_event_id": 96
+    },
+    {
+      "id": 4,
+      "kind": "adoption",
+      "issue_id": 9,
+      "to_issue_id": 4,
+      "stage": "closed",
+      "source_event_id": 66,
+      "close_event_id": 74
+    },
+    {
+      "id": 5,
+      "kind": "adoption",
+      "issue_id": 10,
+      "to_issue_id": 4,
+      "stage": "closed",
+      "source_event_id": 90,
+      "close_event_id": 97
+    },
+    {
+      "id": 6,
+      "kind": "adoption",
+      "issue_id": 11,
+      "to_issue_id": 4,
+      "stage": "closed",
+      "source_event_id": 124,
+      "close_event_id": 145
+    },
+    {
+      "id": 7,
+      "kind": "adoption",
+      "issue_id": 11,
+      "to_issue_id": 4,
+      "stage": "closed",
+      "source_event_id": 139,
+      "close_event_id": 146
+    }
+  ],
+  "decisions": [
+    {
+      "artifact": 6,
+      "decision": "adopt",
+      "event": 54
+    },
+    {
+      "artifact": 14,
+      "decision": "adopt",
+      "event": 74
+    },
+    {
+      "artifact": 12,
+      "decision": "decline_result",
+      "event": 96
+    },
+    {
+      "artifact": 17,
+      "decision": "adopt",
+      "event": 97
+    },
+    {
+      "artifact": 22,
+      "decision": "decline_result",
+      "event": 145
+    },
+    {
+      "artifact": 25,
+      "decision": "adopt",
+      "event": 146
+    }
+  ],
+  "authorizations": [
+    {
+      "id": 2,
+      "issue_id": 4,
+      "environment_id": 2,
+      "operation": "apply",
+      "resource": "refs/heads/main",
+      "granted_at": 1798033209,
+      "expires_at": 1798033809,
+      "can_delegate": 0,
+      "revoked_at": 1798033212
+    },
+    {
+      "id": 3,
+      "issue_id": 4,
+      "environment_id": 2,
+      "operation": "apply",
+      "resource": "refs/heads/main",
+      "granted_at": 1798033801,
+      "expires_at": 1798034401,
+      "can_delegate": 0,
+      "revoked_at": 1798033804
+    },
+    {
+      "id": 4,
+      "issue_id": 4,
+      "environment_id": 2,
+      "operation": "apply",
+      "resource": "refs/heads/main",
+      "granted_at": 1798034683,
+      "expires_at": 1798035283,
+      "can_delegate": 0,
+      "revoked_at": 1798034687
+    },
+    {
+      "id": 5,
+      "issue_id": 4,
+      "environment_id": 2,
+      "operation": "apply",
+      "resource": "refs/heads/main",
+      "granted_at": 1798037478,
+      "expires_at": 1798038078,
+      "can_delegate": 0,
+      "revoked_at": 1798037485
+    }
+  ],
+  "applications": [
+    {
+      "id": 2,
+      "executor_id": 4,
+      "artifact_id": 6,
+      "grant_id": 2,
+      "event_id": 56,
+      "stage": "applied",
+      "expected_old": "f0496629911fcde1db5e1969d574ff9df593903c",
+      "detail": "f0496629911fcde1db5e1969d574ff9df593903c → a5980e57606fb8f0c21217d8e9736fac9ad5a782",
+      "finished_at": 1798033212
+    },
+    {
+      "id": 3,
+      "executor_id": 4,
+      "artifact_id": 14,
+      "grant_id": 3,
+      "event_id": 76,
+      "stage": "applied",
+      "expected_old": "a5980e57606fb8f0c21217d8e9736fac9ad5a782",
+      "detail": "a5980e57606fb8f0c21217d8e9736fac9ad5a782 → 76acefba22eb94fc5c496ba9d643f2afd4c38770",
+      "finished_at": 1798033804
+    },
+    {
+      "id": 4,
+      "executor_id": 4,
+      "artifact_id": 17,
+      "grant_id": 4,
+      "event_id": 99,
+      "stage": "applied",
+      "expected_old": "76acefba22eb94fc5c496ba9d643f2afd4c38770",
+      "detail": "76acefba22eb94fc5c496ba9d643f2afd4c38770 → 51652ecf6aec544df3ddd2170aba5bd30dafd4c5",
+      "finished_at": 1798034686
+    },
+    {
+      "id": 5,
+      "executor_id": 4,
+      "artifact_id": 25,
+      "grant_id": 5,
+      "event_id": 148,
+      "stage": "applied",
+      "expected_old": "51652ecf6aec544df3ddd2170aba5bd30dafd4c5",
+      "detail": "51652ecf6aec544df3ddd2170aba5bd30dafd4c5 → e2d7a107a8a92967b8594363fd6b16b9dc08dd04",
+      "finished_at": 1798037485
+    }
+  ],
+  "checks": [
+    {
+      "id": 45,
+      "issue_id": 5,
+      "reply_to_id": 44,
+      "artifact": 6,
+      "oid": "a5980e57606fb8f0c21217d8e9736fac9ad5a782",
+      "image": "sha256:221de23b0c3e63e8025a7f0d73263b0bd8318b23797fb33a3053303be22d7bd2",
+      "stage": "passed",
+      "detail": "独立复验通过",
+      "log": "check-45.log"
+    },
+    {
+      "id": 70,
+      "issue_id": 9,
+      "reply_to_id": 67,
+      "artifact": 14,
+      "oid": "76acefba22eb94fc5c496ba9d643f2afd4c38770",
+      "image": "sha256:221de23b0c3e63e8025a7f0d73263b0bd8318b23797fb33a3053303be22d7bd2",
+      "stage": "passed",
+      "detail": "独立复验通过",
+      "log": "check-70.log"
+    },
+    {
+      "id": 73,
+      "issue_id": 8,
+      "reply_to_id": 72,
+      "artifact": 12,
+      "oid": "43e3a0432103c5b78ef235ced457db9239f32564",
+      "image": "sha256:221de23b0c3e63e8025a7f0d73263b0bd8318b23797fb33a3053303be22d7bd2",
+      "stage": "passed",
+      "detail": "独立复验通过",
+      "log": "check-73.log"
+    },
+    {
+      "id": 95,
+      "issue_id": 10,
+      "reply_to_id": 94,
+      "artifact": 17,
+      "oid": "51652ecf6aec544df3ddd2170aba5bd30dafd4c5",
+      "image": "sha256:221de23b0c3e63e8025a7f0d73263b0bd8318b23797fb33a3053303be22d7bd2",
+      "stage": "passed",
+      "detail": "独立复验通过",
+      "log": "check-95.log"
+    },
+    {
+      "id": 129,
+      "issue_id": 11,
+      "reply_to_id": 128,
+      "artifact": 22,
+      "oid": "f9b3a99f9aa355f9e637bf4a7de45faec026f53c",
+      "image": "sha256:221de23b0c3e63e8025a7f0d73263b0bd8318b23797fb33a3053303be22d7bd2",
+      "stage": "passed",
+      "detail": "独立复验通过",
+      "log": "check-129.log"
+    },
+    {
+      "id": 144,
+      "issue_id": 11,
+      "reply_to_id": 143,
+      "artifact": 25,
+      "oid": "e2d7a107a8a92967b8594363fd6b16b9dc08dd04",
+      "image": "sha256:221de23b0c3e63e8025a7f0d73263b0bd8318b23797fb33a3053303be22d7bd2",
+      "stage": "passed",
+      "detail": "独立复验通过",
+      "log": "check-144.log"
+    }
+  ],
+  "events": [
+    {
+      "id": 49,
+      "issue_id": 8,
+      "origin_issue_id": 4,
+      "actor_id": 3,
+      "run_id": null,
+      "kind": "child",
+      "reason": "自举第一轮。以试用版同树的隔离目标验证审核体验，正式自研分支和待办 #2 保持原状。",
+      "created_at": 1798032835
+    },
+    {
+      "id": 50,
+      "issue_id": 8,
+      "origin_issue_id": null,
+      "actor_id": 3,
+      "run_id": null,
+      "kind": "workspace",
+      "reason": "从独立的自举目标创建无远端副本",
+      "created_at": 1798032902
+    },
+    {
+      "id": 51,
+      "issue_id": 8,
+      "origin_issue_id": null,
+      "actor_id": 3,
+      "run_id": null,
+      "kind": "start",
+      "reason": "先复现并记录误判，再改进审核和核对流程，测试后提交给上层审查。",
+      "created_at": 1798032902
+    },
+    {
+      "id": 52,
+      "issue_id": 8,
+      "origin_issue_id": null,
+      "actor_id": null,
+      "run_id": null,
+      "kind": "running",
+      "reason": "运行 #3",
+      "created_at": 1798032912
+    },
+    {
+      "id": 53,
+      "issue_id": 8,
+      "origin_issue_id": 8,
+      "actor_id": 4,
+      "run_id": 3,
+      "kind": "report_progress",
+      "reason": "基线 76acefba 的 cosolve-check browser 临时裸仓库中，原审核、授权、应用均通过。让 main 再前进一次并刷新，回执仍为 96d73ed51a59783c8b9b4e0128a091d1f810ec27，实际 main 为 823e4462a2d6d6232df4a60c60d50615d08852eb，新增断言“审核页缺少当前分支提交”失败。页面容易把历史回执当作现状，准备在原流程按成果独立只读核对。",
+      "created_at": 1798033035
+    },
+    {
+      "id": 54,
+      "issue_id": 5,
+      "origin_issue_id": 4,
+      "actor_id": 3,
+      "run_id": null,
+      "kind": "adopt",
+      "reason": "经项目负责人明确确认，采用成果 #6。已复验手机端切换项目时旧提示不再遮挡详情，改动限页面和对应回归。后续版本另审。",
+      "created_at": 1798033209
+    },
+    {
+      "id": 55,
+      "issue_id": 4,
+      "origin_issue_id": 4,
+      "actor_id": 3,
+      "run_id": null,
+      "kind": "grant",
+      "reason": "仅供 #4 执行本次成果 #6 快进，限 cosolve main 从 f0496629911fcde1db5e1969d574ff9df593903c 到 a5980e57606fb8f0c21217d8e9736fac9ad5a782，完成后撤销。",
+      "created_at": 1798033209
+    },
+    {
+      "id": 56,
+      "issue_id": 4,
+      "origin_issue_id": 4,
+      "actor_id": 3,
+      "run_id": null,
+      "kind": "apply",
+      "reason": "按明确授权写入已复验成果 #6，期望新提交 a5980e57606fb8f0c21217d8e9736fac9ad5a782。其他成果和运行服务不在本次操作内。",
+      "created_at": 1798033209
+    },
+    {
+      "id": 57,
+      "issue_id": 4,
+      "origin_issue_id": null,
+      "actor_id": null,
+      "run_id": null,
+      "kind": "apply_applied",
+      "reason": "应用 #2 · f0496629911fcde1db5e1969d574ff9df593903c → a5980e57606fb8f0c21217d8e9736fac9ad5a782",
+      "created_at": 1798033212
+    },
+    {
+      "id": 58,
+      "issue_id": 4,
+      "origin_issue_id": 4,
+      "actor_id": 3,
+      "run_id": null,
+      "kind": "revoke",
+      "reason": "本次成果 #6 的单次操作已结束。后续版本需重新审核及授权。",
+      "created_at": 1798033212
+    },
+    {
+      "id": 59,
+      "issue_id": 8,
+      "origin_issue_id": 8,
+      "actor_id": 4,
+      "run_id": 3,
+      "kind": "report_progress",
+      "reason": "cosolve-check all 退出 0，PASS CoSolve all。构建、5 项关系图单测、SQLite、Go、双账号浏览器、临时 Git、390px 和委派流程均通过。已在隔离副本提交 43e3a0432103c5b78ef235ced457db9239f32564，工作区干净。",
+      "created_at": 1798033297
+    },
+    {
+      "id": 60,
+      "issue_id": 8,
+      "origin_issue_id": 8,
+      "actor_id": 4,
+      "run_id": 3,
+      "kind": "save_note",
+      "reason": "记录审核路径、边界和交接判断",
+      "created_at": 1798033304
+    },
+    {
+      "id": 61,
+      "issue_id": 8,
+      "origin_issue_id": 8,
+      "actor_id": 4,
+      "run_id": 3,
+      "kind": "save_note",
+      "reason": "归档误判复现及同场景回归证据",
+      "created_at": 1798033313
+    },
+    {
+      "id": 62,
+      "issue_id": 9,
+      "origin_issue_id": 4,
+      "actor_id": 3,
+      "run_id": null,
+      "kind": "child",
+      "reason": "基线衔接。把既有试用版改动从成果 #6 中分开，作为单独的审查项。",
+      "created_at": 1798033315
+    },
+    {
+      "id": 63,
+      "issue_id": 9,
+      "origin_issue_id": 9,
+      "actor_id": 3,
+      "run_id": null,
+      "kind": "workspace",
+      "reason": "在独立副本中核对已应用的 #6 和后续试用改动",
+      "created_at": 1798033318
+    },
+    {
+      "id": 64,
+      "issue_id": 8,
+      "origin_issue_id": 8,
+      "actor_id": 4,
+      "run_id": 3,
+      "kind": "save_note",
+      "reason": "封存已通过全量检查的隔离提交供上层审核",
+      "created_at": 1798033322
+    },
+    {
+      "id": 65,
+      "issue_id": 9,
+      "origin_issue_id": 9,
+      "actor_id": 3,
+      "run_id": null,
+      "kind": "save_note",
+      "reason": "",
+      "created_at": 1798033323
+    },
+    {
+      "id": 66,
+      "issue_id": 9,
+      "origin_issue_id": 9,
+      "actor_id": 3,
+      "run_id": null,
+      "kind": "save_note",
+      "reason": "",
+      "created_at": 1798033326
+    },
+    {
+      "id": 67,
+      "issue_id": 9,
+      "origin_issue_id": 4,
+      "actor_id": 3,
+      "run_id": null,
+      "kind": "verify_result",
+      "reason": "独立复验已封存的试用版衔接提交，仍由人审核。",
+      "created_at": 1798033326
+    },
+    {
+      "id": 68,
+      "issue_id": 8,
+      "origin_issue_id": 8,
+      "actor_id": 4,
+      "run_id": 3,
+      "kind": "resolve",
+      "reason": "已解决。原误判在隔离仓库复现，修复后同页区分回执、实测分支和服务自报，无法证明部署时明确尚未核实。精确版本复验隔离、权限、390px 与分支异常等回归及 cosolve-check all 通过。成果 #12 已封存，取舍、授权和公共写入交上层。",
+      "created_at": 1798033326
+    },
+    {
+      "id": 69,
+      "issue_id": 8,
+      "origin_issue_id": null,
+      "actor_id": null,
+      "run_id": null,
+      "kind": "run_exited",
+      "reason": "运行 #3 · 运行完成",
+      "created_at": 1798033333
+    },
+    {
+      "id": 70,
+      "issue_id": 9,
+      "origin_issue_id": null,
+      "actor_id": null,
+      "run_id": null,
+      "kind": "verify_finished",
+      "reason": "成果 #14 · 76acefba22eb · 独立复验通过",
+      "created_at": 1798033397
+    },
+    {
+      "id": 71,
+      "issue_id": 9,
+      "origin_issue_id": 9,
+      "actor_id": 3,
+      "run_id": null,
+      "kind": "resolve",
+      "reason": "已核对基线、完整补丁、Git 树和封存提交，独立复验通过。完成送审，尚未采用、授权或应用。",
+      "created_at": 1798033418
+    },
+    {
+      "id": 72,
+      "issue_id": 8,
+      "origin_issue_id": 4,
+      "actor_id": 3,
+      "run_id": null,
+      "kind": "verify_result",
+      "reason": "从封存提交独立构建并回归，不改变取舍或公共分支。",
+      "created_at": 1798033418
+    },
+    {
+      "id": 73,
+      "issue_id": 8,
+      "origin_issue_id": null,
+      "actor_id": null,
+      "run_id": null,
+      "kind": "verify_finished",
+      "reason": "成果 #12 · 43e3a0432103 · 独立复验通过",
+      "created_at": 1798033491
+    },
+    {
+      "id": 74,
+      "issue_id": 9,
+      "origin_issue_id": 4,
+      "actor_id": 3,
+      "run_id": null,
+      "kind": "adopt",
+      "reason": "经明确批准，仅处理成果 #14。refs/heads/main 限从 a5980e57606fb8f0c21217d8e9736fac9ad5a782 快进至 76acefba22eb94fc5c496ba9d643f2afd4c38770。本次是试用版已发布的复验和升级工具，新功能另审。",
+      "created_at": 1798033801
+    },
+    {
+      "id": 75,
+      "issue_id": 4,
+      "origin_issue_id": 4,
+      "actor_id": 3,
+      "run_id": null,
+      "kind": "grant",
+      "reason": "经明确批准，仅处理成果 #14。refs/heads/main 限从 a5980e57606fb8f0c21217d8e9736fac9ad5a782 快进至 76acefba22eb94fc5c496ba9d643f2afd4c38770。使用后立即撤销。",
+      "created_at": 1798033801
+    },
+    {
+      "id": 76,
+      "issue_id": 4,
+      "origin_issue_id": 4,
+      "actor_id": 3,
+      "run_id": null,
+      "kind": "apply",
+      "reason": "经明确批准，仅处理成果 #14。refs/heads/main 限从 a5980e57606fb8f0c21217d8e9736fac9ad5a782 快进至 76acefba22eb94fc5c496ba9d643f2afd4c38770。不替换当前服务。",
+      "created_at": 1798033801
+    },
+    {
+      "id": 77,
+      "issue_id": 4,
+      "origin_issue_id": null,
+      "actor_id": null,
+      "run_id": null,
+      "kind": "apply_applied",
+      "reason": "应用 #3 · a5980e57606fb8f0c21217d8e9736fac9ad5a782 → 76acefba22eb94fc5c496ba9d643f2afd4c38770",
+      "created_at": 1798033804
+    },
+    {
+      "id": 78,
+      "issue_id": 4,
+      "origin_issue_id": 4,
+      "actor_id": 3,
+      "run_id": null,
+      "kind": "revoke",
+      "reason": "本次成果 #14 的单次操作已结束。后续版本另审。",
+      "created_at": 1798033804
+    },
+    {
+      "id": 79,
+      "issue_id": 10,
+      "origin_issue_id": 4,
+      "actor_id": 3,
+      "run_id": null,
+      "kind": "child",
+      "reason": "#8 在独立目标试制。正式自研 main 现已确认，需单独的新环境和无旧会话的交接，沿用同一 Codex 配置。",
+      "created_at": 1798034002
+    },
+    {
+      "id": 80,
+      "issue_id": 10,
+      "origin_issue_id": null,
+      "actor_id": 3,
+      "run_id": null,
+      "kind": "workspace",
+      "reason": "从刚确认写入的自研 main 取得正式基线，创建独立无远端工作区。",
+      "created_at": 1798034005
+    },
+    {
+      "id": 81,
+      "issue_id": 8,
+      "origin_issue_id": 4,
+      "actor_id": 3,
+      "run_id": null,
+      "kind": "send_feedback",
+      "reason": "隔离成果 #12 已复验。首屏可读性及服务版本刷新需继续验证，新的自研副本由 #10 接手。#12 只供核对历史，请勿作为正式写入候选。",
+      "created_at": 1798034041
+    },
+    {
+      "id": 82,
+      "issue_id": 10,
+      "origin_issue_id": 4,
+      "actor_id": 3,
+      "run_id": null,
+      "kind": "send_feedback",
+      "reason": "已核对 #8 基线与 #14 正式回执。平台暂无跨目标选取输入的入口，本次由本机工具仅向全新副本提供已复验 #12 对象，未改 HEAD、分支或文件。请在副本独立核对、集成，并按新标准验证。",
+      "created_at": 1798034041
+    },
+    {
+      "id": 83,
+      "issue_id": 10,
+      "origin_issue_id": null,
+      "actor_id": 3,
+      "run_id": null,
+      "kind": "start",
+      "reason": "从 #8 的平台记录接手，先报告已知、待核实和下一步，再修复并验证，提交面向正式自研目标的独立候选。",
+      "created_at": 1798034041
+    },
+    {
+      "id": 84,
+      "issue_id": 10,
+      "origin_issue_id": null,
+      "actor_id": null,
+      "run_id": null,
+      "kind": "running",
+      "reason": "运行 #4",
+      "created_at": 1798034043
+    },
+    {
+      "id": 85,
+      "issue_id": 10,
+      "origin_issue_id": 10,
+      "actor_id": 4,
+      "run_id": 4,
+      "kind": "report_progress",
+      "reason": "已读 #8 概览、证据和待审请求 #3。可沿用 #12 的精确复验、绑定分支只读核对与回执分离，旧成果仍待上层取舍。#14 已应用。待核对本地父链、差异、桌面首屏和服务切换时效。下一步保留历史集成，在临时浏览器流程复现两项后报告，再修改、全测并独立封存。",
+      "created_at": 1798034064
+    },
+    {
+      "id": 86,
+      "issue_id": 10,
+      "origin_issue_id": 10,
+      "actor_id": 4,
+      "run_id": 4,
+      "kind": "report_progress",
+      "reason": "核对无远端 work 基线 76acefba，#12 直接父提交与其完全一致，检查 8 文件差异后快进至 43e3a043。cosolve-check browser 加探针复现失败，1440×970 短内容默认折叠时服务在 y882–899 靠近底部，采用按钮 y972–1011 完全在首屏外。模拟 state 依次返回 switch-10、rollback-10，审核页两次仍显示 dev，期间无 Git 重查。将压缩版面，服务只取有效 state，补迟到响应和可见性回归。",
+      "created_at": 1798034167
+    },
+    {
+      "id": 87,
+      "issue_id": 10,
+      "origin_issue_id": 10,
+      "actor_id": 4,
+      "run_id": 4,
+      "kind": "report_progress",
+      "reason": "首轮 cosolve-check all 通过，桌面服务 y516–532，采用按钮 y691–730。切换与回退、迟到的 Git 响应、实际临时分支写入和 390px 验证通过。继续收紧断言，分别覆盖已缓存与延迟的 review，并折叠根目标长说明，正在重跑全量。",
+      "created_at": 1798034335
+    },
+    {
+      "id": 88,
+      "issue_id": 10,
+      "origin_issue_id": 10,
+      "actor_id": 4,
+      "run_id": 4,
+      "kind": "save_note",
+      "reason": "保存 #10 自研候选交接",
+      "created_at": 1798034427
+    },
+    {
+      "id": 89,
+      "issue_id": 10,
+      "origin_issue_id": 10,
+      "actor_id": 4,
+      "run_id": 4,
+      "kind": "save_note",
+      "reason": "记录复现及最终候选全量实测",
+      "created_at": 1798034427
+    },
+    {
+      "id": 90,
+      "issue_id": 10,
+      "origin_issue_id": 10,
+      "actor_id": 4,
+      "run_id": 4,
+      "kind": "save_note",
+      "reason": "封存 #10 自研目标新提交，提交上层独立审查",
+      "created_at": 1798034434
+    },
+    {
+      "id": 91,
+      "issue_id": 10,
+      "origin_issue_id": 10,
+      "actor_id": 4,
+      "run_id": 4,
+      "kind": "report_progress",
+      "reason": "最终 51652ecf6aec544df3ddd2170aba5bd30dafd4c5 全量通过，工作区干净。已保存交接 #15、证据 #16、新成果 #17，待上层处理请求 #5。",
+      "created_at": 1798034441
+    },
+    {
+      "id": 92,
+      "issue_id": 10,
+      "origin_issue_id": 10,
+      "actor_id": 4,
+      "run_id": 4,
+      "kind": "resolve",
+      "reason": "已解决 #10。短内容桌面首屏可核对提交、复验、实际分支、服务和责任人并操作，390px 无横溢。服务跟随状态切换与回退，迟到的 Git 响应不会覆盖或推断部署。全量检查通过，保留 #12 历史和独立授权，正式候选 #17 已送审。真实部署未操作，取舍、授权和公共写入留给上层。",
+      "created_at": 1798034441
+    },
+    {
+      "id": 93,
+      "issue_id": 10,
+      "origin_issue_id": null,
+      "actor_id": null,
+      "run_id": null,
+      "kind": "run_exited",
+      "reason": "运行 #4 · 运行完成",
+      "created_at": 1798034448
+    },
+    {
+      "id": 94,
+      "issue_id": 10,
+      "origin_issue_id": 4,
+      "actor_id": 3,
+      "run_id": null,
+      "kind": "verify_result",
+      "reason": "从封存提交独立构建并回归，不改变取舍或公共分支。",
+      "created_at": 1798034482
+    },
+    {
+      "id": 95,
+      "issue_id": 10,
+      "origin_issue_id": null,
+      "actor_id": null,
+      "run_id": null,
+      "kind": "verify_finished",
+      "reason": "成果 #17 · 51652ecf6aec · 独立复验通过",
+      "created_at": 1798034580
+    },
+    {
+      "id": 96,
+      "issue_id": 8,
+      "origin_issue_id": 4,
+      "actor_id": 3,
+      "run_id": null,
+      "kind": "decline_result",
+      "reason": "经项目负责人决定，关闭隔离成果 #12。其提交和证据完整保留在 #17 历史中，旧版存在服务状态过期问题，不再写入隔离分支。",
+      "created_at": 1798034681
+    },
+    {
+      "id": 97,
+      "issue_id": 10,
+      "origin_issue_id": 4,
+      "actor_id": 3,
+      "run_id": null,
+      "kind": "adopt",
+      "reason": "经明确批准，仅处理成果 #17。refs/heads/main 限从 76acefba22eb94fc5c496ba9d643f2afd4c38770 快进至 51652ecf6aec544df3ddd2170aba5bd30dafd4c5。已复验封存提交、桌面和移动审核页、Git 实际写入、服务切换及历史回执。",
+      "created_at": 1798034683
+    },
+    {
+      "id": 98,
+      "issue_id": 4,
+      "origin_issue_id": 4,
+      "actor_id": 3,
+      "run_id": null,
+      "kind": "grant",
+      "reason": "经明确批准，仅处理成果 #17。refs/heads/main 限从 76acefba22eb94fc5c496ba9d643f2afd4c38770 快进至 51652ecf6aec544df3ddd2170aba5bd30dafd4c5。使用后立即撤销。",
+      "created_at": 1798034683
+    },
+    {
+      "id": 99,
+      "issue_id": 4,
+      "origin_issue_id": 4,
+      "actor_id": 3,
+      "run_id": null,
+      "kind": "apply",
+      "reason": "经明确批准，仅处理成果 #17。refs/heads/main 限从 76acefba22eb94fc5c496ba9d643f2afd4c38770 快进至 51652ecf6aec544df3ddd2170aba5bd30dafd4c5。本次操作只更新分支。停机备份与升级是单独的运维步骤。",
+      "created_at": 1798034683
+    },
+    {
+      "id": 100,
+      "issue_id": 4,
+      "origin_issue_id": null,
+      "actor_id": null,
+      "run_id": null,
+      "kind": "apply_applied",
+      "reason": "应用 #4 · 76acefba22eb94fc5c496ba9d643f2afd4c38770 → 51652ecf6aec544df3ddd2170aba5bd30dafd4c5",
+      "created_at": 1798034686
+    },
+    {
+      "id": 101,
+      "issue_id": 4,
+      "origin_issue_id": 4,
+      "actor_id": 3,
+      "run_id": null,
+      "kind": "revoke",
+      "reason": "本次成果 #17 的单次操作已结束。后续版本另审。",
+      "created_at": 1798034687
+    },
+    {
+      "id": 102,
+      "issue_id": 4,
+      "origin_issue_id": 4,
+      "actor_id": 3,
+      "run_id": null,
+      "kind": "report_progress",
+      "reason": "第一轮已完成。成果 #17 通过独立复验，应用 #4 写入 51652ecf6aec544df3ddd2170aba5bd30dafd4c5。停机备份后原端口运行 51652ecf6aec，从已应用分支重建的程序与浏览器测试程序哈希一致。已用新页面核实实际分支、旧版回执和移动布局。第二轮从此提交出发。",
+      "created_at": 1798034886
+    },
+    {
+      "id": 103,
+      "issue_id": 11,
+      "origin_issue_id": 4,
+      "actor_id": 3,
+      "run_id": null,
+      "kind": "child",
+      "reason": "在第一轮实际升级后，验证离开、等待、接手、继续开发和人工取舍。按问题自主推进。",
+      "created_at": 1798034886
+    },
+    {
+      "id": 104,
+      "issue_id": 11,
+      "origin_issue_id": null,
+      "actor_id": 3,
+      "run_id": null,
+      "kind": "workspace",
+      "reason": "从刚确认写入的自研 main 取得正式基线，创建独立无远端工作区。",
+      "created_at": 1798034890
+    },
+    {
+      "id": 105,
+      "issue_id": 11,
+      "origin_issue_id": null,
+      "actor_id": 3,
+      "run_id": null,
+      "kind": "start",
+      "reason": "本次是第二轮的实际等待。请读取标准并核对 #17 基线，复现当前页面的信息缺口，先不要修改源码。请针对即将提供的桌面与手机重进实测，设置一次外部订阅 subscribe，source=external、ref=return-review-51652ecf6aec、event_kind=baseline_ready、mode=wake、once=1。无需虚构问题依赖。用 report_progress 说明等待什么、继续条件、下一步和下一次反馈时间，并用 save_note 保存足以独立接手的 overview 和复现证据，说明如何查收事件。此时不要解决、不要提交代码，不要留在容器内轮询，结束本次运行让上层实际观察。等外部实测就绪后，后续运行根据 get_issue、search 中的投递和记录继续，在处理对应投递时用 handle 标记，完成开发验证并交接。",
+      "created_at": 1798034890
+    },
+    {
+      "id": 106,
+      "issue_id": 11,
+      "origin_issue_id": null,
+      "actor_id": null,
+      "run_id": null,
+      "kind": "running",
+      "reason": "运行 #5",
+      "created_at": 1798034894
+    },
+    {
+      "id": 107,
+      "issue_id": 11,
+      "origin_issue_id": 11,
+      "actor_id": 4,
+      "run_id": 5,
+      "kind": "subscribe",
+      "reason": "等待上层完成桌面和手机重新进入目标的实测，记录就绪后唤醒 #11 一次。",
+      "created_at": 1798034973
+    },
+    {
+      "id": 108,
+      "issue_id": 11,
+      "origin_issue_id": 11,
+      "actor_id": 4,
+      "run_id": 5,
+      "kind": "report_progress",
+      "reason": "已核对 #17 基线。隔离 Chromium 模拟重进 #4，桌面和手机均只见 #11 条目，等待说明与唤醒条件需分别进入子问题和订阅页查看。现在等待上层提供桌面和手机实际重进记录。仅收到 external / return-review-51652ecf6aec / baseline_ready 投递后继续，订阅 #1 一次唤醒。下一步核对投递与实测，标记处理后补回归、实现并验证。下次反馈约定为 2026-12-24 14:08:06 UTC，届时若未收到仍待实测，时间本身不触发开发。本轮未编码。",
+      "created_at": 1798034980
+    },
+    {
+      "id": 109,
+      "issue_id": 11,
+      "origin_issue_id": 11,
+      "actor_id": 4,
+      "run_id": 5,
+      "kind": "save_note",
+      "reason": "保留可重复的基线对照，区分模拟复现和待收的外部实测。",
+      "created_at": 1798034992
+    },
+    {
+      "id": 110,
+      "issue_id": 11,
+      "origin_issue_id": 11,
+      "actor_id": 4,
+      "run_id": 5,
+      "kind": "save_note",
+      "reason": "交接真实等待状态、恢复条件和验证范围。",
+      "created_at": 1798035007
+    },
+    {
+      "id": 111,
+      "issue_id": 11,
+      "origin_issue_id": null,
+      "actor_id": null,
+      "run_id": null,
+      "kind": "run_exited",
+      "reason": "运行 #5 · 运行完成",
+      "created_at": 1798035018
+    },
+    {
+      "id": 112,
+      "issue_id": 11,
+      "origin_issue_id": 4,
+      "actor_id": 3,
+      "run_id": null,
+      "kind": "send_feedback",
+      "reason": "已核对两种宽度的页面。普通反馈只供知悉，请以订阅 #1 的外部实测就绪事件为继续条件。",
+      "created_at": 1798035118
+    },
+    {
+      "id": 113,
+      "issue_id": 11,
+      "origin_issue_id": null,
+      "actor_id": 3,
+      "run_id": null,
+      "kind": "assign",
+      "reason": "前一实例已退出。由自研目标负责人短暂接手，在本问题中归档双端重进记录，验证交接后原订阅仍在。",
+      "created_at": 1798035122
+    },
+    {
+      "id": 114,
+      "issue_id": 11,
+      "origin_issue_id": 11,
+      "actor_id": 3,
+      "run_id": null,
+      "kind": "save_note",
+      "reason": "附上本机浏览器实际观测，保留接手者的概要。",
+      "created_at": 1798035122
+    },
+    {
+      "id": 115,
+      "issue_id": 11,
+      "origin_issue_id": 11,
+      "actor_id": 3,
+      "run_id": null,
+      "kind": "assign",
+      "reason": "实测已交接，交回同一通用 Codex 配置。新会话根据公开记录与订阅条件继续。",
+      "created_at": 1798035122
+    },
+    {
+      "id": 116,
+      "issue_id": null,
+      "origin_issue_id": null,
+      "actor_id": 3,
+      "run_id": null,
+      "kind": "external",
+      "reason": "外部双端观察完成，原始实测见问题 #11 记录 #20。在 8181 试用版 51652ecf6aec 实测。运行 #5 已退出且问题仍为推进中。1440×970 与 390×844 分别重进并刷新目标 #4，#11 行都只见标题、负责人和推进中，找不到等待说明、继续条件、下次反馈。进入 #11 后两端可见进展 #108 和下次反馈，手机需下滚才看到报告。刷新没有启动新运行，也没有增加人的待办。 请在 #11 处理此投递，并依据现行标准继续开发、测试和交接。",
+      "created_at": 1798035122
+    },
+    {
+      "id": 117,
+      "issue_id": 11,
+      "origin_issue_id": null,
+      "actor_id": null,
+      "run_id": null,
+      "kind": "running",
+      "reason": "运行 #6",
+      "created_at": 1798035126
+    },
+    {
+      "id": 118,
+      "issue_id": 11,
+      "origin_issue_id": 11,
+      "actor_id": 4,
+      "run_id": 6,
+      "kind": "handle",
+      "reason": "已核对订阅 #1 的唤醒 #116、外部实测 #20 和交接 #19，继续处理双端重进问题。",
+      "created_at": 1798035150
+    },
+    {
+      "id": 119,
+      "issue_id": 11,
+      "origin_issue_id": 11,
+      "actor_id": 4,
+      "run_id": 6,
+      "kind": "handle",
+      "reason": "已知悉普通反馈 #112，仅以 #116 为继续条件。",
+      "created_at": 1798035156
+    },
+    {
+      "id": 120,
+      "issue_id": 11,
+      "origin_issue_id": 11,
+      "actor_id": 4,
+      "run_id": 6,
+      "kind": "report_progress",
+      "reason": "#116 已处理，双端实测 #20 与复现 #18 一致，基线 51652ecf6aec 的目标页缺失 #108 和继续条件。等待结束，正在补目标页回归和实现，沿用现有数据与审核路径，完成全量检查后反馈。",
+      "created_at": 1798035162
+    },
+    {
+      "id": 121,
+      "issue_id": 11,
+      "origin_issue_id": 11,
+      "actor_id": 4,
+      "run_id": 6,
+      "kind": "report_progress",
+      "reason": "已补嵌套问题与一次性外部唤醒的真实浏览器回归，基线缺少目标速览，新增页面后已跑通双用户、390px、重复事件及从目标进入精确提交审核。补充跨目标与旧版复核断言后，两轮检查重叠期间出现 Chromium 崩溃和 Git 进程启动异常，现单独运行 cosolve-check all，尚未提交。",
+      "created_at": 1798035426
+    },
+    {
+      "id": 122,
+      "issue_id": 11,
+      "origin_issue_id": 11,
+      "actor_id": 4,
+      "run_id": 6,
+      "kind": "report_progress",
+      "reason": "单独执行 cosolve-check all 退出 0。构建、5 项关系测试、SQLite、Go、双账号浏览器、390px、唤醒与阅读隔离、精确审核及隔离 Git 流程通过。提交 f9b3a99f9aa355f9e637bf4a7de45faec026f53c，工作区干净，正在保存证据与交接。",
+      "created_at": 1798035526
+    },
+    {
+      "id": 123,
+      "issue_id": 11,
+      "origin_issue_id": 11,
+      "actor_id": 4,
+      "run_id": 6,
+      "kind": "save_note",
+      "reason": "保存原版失败和最终完整回归结果。",
+      "created_at": 1798035539
+    },
+    {
+      "id": 124,
+      "issue_id": 11,
+      "origin_issue_id": 11,
+      "actor_id": 4,
+      "run_id": 6,
+      "kind": "save_note",
+      "reason": "保存本问题独立 Git 成果供上层取舍。",
+      "created_at": 1798035548
+    },
+    {
+      "id": 125,
+      "issue_id": 11,
+      "origin_issue_id": 11,
+      "actor_id": 4,
+      "run_id": 6,
+      "kind": "save_note",
+      "reason": "更新接手概览，标明继续依据、阅读范围和上层待办。",
+      "created_at": 1798035558
+    },
+    {
+      "id": 126,
+      "issue_id": 11,
+      "origin_issue_id": 11,
+      "actor_id": 4,
+      "run_id": 6,
+      "kind": "resolve",
+      "reason": "#11 定义 v1 已满足。双端目标页可查后代进展、唤醒和反馈约定，触发后旧报告转历史。本人待办可直达原审核页，保留未决取舍及旧版复核语义。主动确认隔离和重复事件已用真实浏览器验证，cosolve-check all 通过。证据 #21、成果 #22、交接 #23。请求 #6 留上层决定，未授权或写入公共目标。",
+      "created_at": 1798035564
+    },
+    {
+      "id": 127,
+      "issue_id": 11,
+      "origin_issue_id": null,
+      "actor_id": null,
+      "run_id": null,
+      "kind": "run_exited",
+      "reason": "运行 #6 · 运行完成",
+      "created_at": 1798035571
+    },
+    {
+      "id": 128,
+      "issue_id": 11,
+      "origin_issue_id": 4,
+      "actor_id": 3,
+      "run_id": null,
+      "kind": "verify_result",
+      "reason": "从封存提交独立构建并回归，不改变取舍或公共分支。",
+      "created_at": 1798035715
+    },
+    {
+      "id": 129,
+      "issue_id": 11,
+      "origin_issue_id": null,
+      "actor_id": null,
+      "run_id": null,
+      "kind": "verify_finished",
+      "reason": "成果 #22 · f9b3a99f9aa3 · 独立复验通过",
+      "created_at": 1798035814
+    },
+    {
+      "id": 130,
+      "issue_id": 11,
+      "origin_issue_id": 4,
+      "actor_id": 3,
+      "run_id": null,
+      "kind": "send_feedback",
+      "reason": "复核 #22 后发现需要修正的交互问题。Windows 1440×970 临时实例，从两行问题的目标速览进入待办并点确认采用，回到根目标时显示「待我办理 0」，但本人仍需核对授权与应用。唯一按钮靠近屏幕底部且被截断。目标含更多后代或手机端更难找到，容易误以为卡住或已经完成。采用、授权、应用是不同的动作。保留已解决问题的取舍和之前复验记录。",
+      "created_at": 1798036033
+    },
+    {
+      "id": 131,
+      "issue_id": 11,
+      "origin_issue_id": null,
+      "actor_id": 3,
+      "run_id": null,
+      "kind": "start",
+      "reason": "请在 #11 原副本继续，根据本次反馈实际复现，确认问题后自行 reopen 并报告进展，修正后另交可复验的成果。承接 #22 提交历史，不重写提交。用户从待办确认采用后，应能直接看到当前步骤及操作入口，待授权、已授权待应用、正在写入和写入结果有清晰反馈。回到目标后，尚需人继续的事项明确可见，不因请求已关闭误导为所有事办完。待决请求与已采用后的操作含义分开，普通反馈不挤占待办。历史回执仍应放在重要信息后面。尽量小改，沿用现有权限和版本判断，不新增自动动作或后台写入。兼顾多个问题和历史版本，保证 1440×970 桌面和 390px 手机上找得到入口，操作无需去速览长列表下寻找。保留对等待、阅读和隔离的验证。补真实浏览器回归，检查可见内容和位置，确保不依赖 Playwright 自动滚动掩盖问题。执行 cosolve-check all 后保存证据和概览、封存改进版、按标准决定是否解决。原请求 #6 限上层决定，不做取舍、授权、应用，不改公共目标与部署。",
+      "created_at": 1798036033
+    },
+    {
+      "id": 132,
+      "issue_id": 11,
+      "origin_issue_id": null,
+      "actor_id": null,
+      "run_id": null,
+      "kind": "running",
+      "reason": "运行 #7",
+      "created_at": 1798036036
+    },
+    {
+      "id": 133,
+      "issue_id": 11,
+      "origin_issue_id": 11,
+      "actor_id": 4,
+      "run_id": 7,
+      "kind": "reopen",
+      "reason": "真实 Chromium 复现 #130。#22 采用后四问题目标显示待我办理 0，桌面和手机操作按钮均在首屏外，重新打开修正。",
+      "created_at": 1798036135
+    },
+    {
+      "id": 134,
+      "issue_id": 11,
+      "origin_issue_id": 11,
+      "actor_id": 4,
+      "run_id": 7,
+      "kind": "report_progress",
+      "reason": "#22 原版加位置断言执行 cosolve-check browser 失败。采用后 scrollY=0，1440×970 按钮 y=1233–1272，390×844 为 1516–1555，均显示待我办理 0。将把已采用后续步骤与待决请求分开，入口提前，复用原授权和版本逻辑，补可见性回归。",
+      "created_at": 1798036139
+    },
+    {
+      "id": 135,
+      "issue_id": 11,
+      "origin_issue_id": 11,
+      "actor_id": 4,
+      "run_id": 7,
+      "kind": "handle",
+      "reason": "已复现并重开处理 #130，不改变请求 #6。",
+      "created_at": 1798036142
+    },
+    {
+      "id": 136,
+      "issue_id": 11,
+      "origin_issue_id": 11,
+      "actor_id": 4,
+      "run_id": 7,
+      "kind": "report_progress",
+      "reason": "位置回归已通过，采用后与重进目标时入口桌面 y=356–395，手机 y=478–517，授权后手机 y=449–488。检查 scrollY=0、中心点无遮挡和可见文案。已补多版本回执切换与应用表单精确版本校验，正对最终文件再跑全量。",
+      "created_at": 1798036312
+    },
+    {
+      "id": 137,
+      "issue_id": 11,
+      "origin_issue_id": 11,
+      "actor_id": 4,
+      "run_id": 7,
+      "kind": "report_progress",
+      "reason": "最终 cosolve-check all 退出 0。版本切换、旧回执无写入按钮、应用表单精确预选、双端位置与原回归均通过。已提交 e2d7a107a8a92967b8594363fd6b16b9dc08dd04，直接承接 #22，工作区干净。",
+      "created_at": 1798036412
+    },
+    {
+      "id": 138,
+      "issue_id": 11,
+      "origin_issue_id": 11,
+      "actor_id": 4,
+      "run_id": 7,
+      "kind": "save_note",
+      "reason": "记录 #130 复现坐标和改进版实测。",
+      "created_at": 1798036423
+    },
+    {
+      "id": 139,
+      "issue_id": 11,
+      "origin_issue_id": 11,
+      "actor_id": 4,
+      "run_id": 7,
+      "kind": "save_note",
+      "reason": "封存承接 #22 的改进版，交上层独立复验。",
+      "created_at": 1798036462
+    },
+    {
+      "id": 140,
+      "issue_id": 11,
+      "origin_issue_id": 11,
+      "actor_id": 4,
+      "run_id": 7,
+      "kind": "save_note",
+      "reason": "交接改进版、复验步骤及未决事项。",
+      "created_at": 1798036470
+    },
+    {
+      "id": 141,
+      "issue_id": 11,
+      "origin_issue_id": 11,
+      "actor_id": 4,
+      "run_id": 7,
+      "kind": "resolve",
+      "reason": "#130 已修正。采用后及重进目标均可在桌面、手机首屏看见当前步骤和入口，区分请求、待授权、待应用、写入及回执，多版本切换和原等待隔离回归通过。cosolve-check all 退出 0，证据 #24，改进成果 #25，概览 #26。取舍、授权及公共写入留上层。",
+      "created_at": 1798036474
+    },
+    {
+      "id": 142,
+      "issue_id": 11,
+      "origin_issue_id": null,
+      "actor_id": null,
+      "run_id": null,
+      "kind": "run_exited",
+      "reason": "运行 #7 · 运行完成",
+      "created_at": 1798036482
+    },
+    {
+      "id": 143,
+      "issue_id": 11,
+      "origin_issue_id": 4,
+      "actor_id": 3,
+      "run_id": null,
+      "kind": "verify_result",
+      "reason": "从封存提交独立构建并回归，不改变取舍或公共分支。",
+      "created_at": 1798036490
+    },
+    {
+      "id": 144,
+      "issue_id": 11,
+      "origin_issue_id": null,
+      "actor_id": null,
+      "run_id": null,
+      "kind": "verify_finished",
+      "reason": "成果 #25 · e2d7a107a8a9 · 独立复验通过",
+      "created_at": 1798036588
+    },
+    {
+      "id": 145,
+      "issue_id": 11,
+      "origin_issue_id": 4,
+      "actor_id": 3,
+      "run_id": null,
+      "kind": "decline_result",
+      "reason": "依项目负责人决定，关闭 #22 旧待办。速览初版会让人找不到采用后的操作。其提交、验证与历史均已保留，改进版 #25 另审。",
+      "created_at": 1798037445
+    },
+    {
+      "id": 146,
+      "issue_id": 11,
+      "origin_issue_id": 4,
+      "actor_id": 3,
+      "run_id": null,
+      "kind": "adopt",
+      "reason": "经明确批准，仅处理成果 #25。refs/heads/main 限从 51652ecf6aec544df3ddd2170aba5bd30dafd4c5 快进至 e2d7a107a8a92967b8594363fd6b16b9dc08dd04。已复验目标速览、真实等待与继续、换人阅读隔离、首屏位置、多版本精确选择和两轮升级。",
+      "created_at": 1798037478
+    },
+    {
+      "id": 147,
+      "issue_id": 4,
+      "origin_issue_id": 4,
+      "actor_id": 3,
+      "run_id": null,
+      "kind": "grant",
+      "reason": "经明确批准，仅处理成果 #25。refs/heads/main 限从 51652ecf6aec544df3ddd2170aba5bd30dafd4c5 快进至 e2d7a107a8a92967b8594363fd6b16b9dc08dd04。使用后立即撤销。",
+      "created_at": 1798037478
+    },
+    {
+      "id": 148,
+      "issue_id": 4,
+      "origin_issue_id": 4,
+      "actor_id": 3,
+      "run_id": null,
+      "kind": "apply",
+      "reason": "经明确批准，仅处理成果 #25。refs/heads/main 限从 51652ecf6aec544df3ddd2170aba5bd30dafd4c5 快进至 e2d7a107a8a92967b8594363fd6b16b9dc08dd04。本次操作只更新分支。停机备份与升级是单独的运维步骤。",
+      "created_at": 1798037478
+    },
+    {
+      "id": 149,
+      "issue_id": 4,
+      "origin_issue_id": null,
+      "actor_id": null,
+      "run_id": null,
+      "kind": "apply_applied",
+      "reason": "应用 #5 · 51652ecf6aec544df3ddd2170aba5bd30dafd4c5 → e2d7a107a8a92967b8594363fd6b16b9dc08dd04",
+      "created_at": 1798037485
+    },
+    {
+      "id": 150,
+      "issue_id": 4,
+      "origin_issue_id": 4,
+      "actor_id": 3,
+      "run_id": null,
+      "kind": "revoke",
+      "reason": "本次成果 #25 的单次操作已结束。后续版本另审。",
+      "created_at": 1798037485
+    },
+    {
+      "id": 151,
+      "issue_id": 12,
+      "origin_issue_id": 4,
+      "actor_id": 3,
+      "run_id": null,
+      "kind": "child",
+      "reason": "自举第二轮升级后验收。核对真实下一份副本，不产生待审成果。",
+      "created_at": 1798037607
+    },
+    {
+      "id": 152,
+      "issue_id": 12,
+      "origin_issue_id": 12,
+      "actor_id": 3,
+      "run_id": null,
+      "kind": "workspace",
+      "reason": "从刚确认写入的自研 main 取得正式基线，创建独立无远端工作区。",
+      "created_at": 1798037616
+    },
+    {
+      "id": 153,
+      "issue_id": 12,
+      "origin_issue_id": 12,
+      "actor_id": 3,
+      "run_id": null,
+      "kind": "save_note",
+      "reason": "",
+      "created_at": 1798037618
+    },
+    {
+      "id": 154,
+      "issue_id": 12,
+      "origin_issue_id": 12,
+      "actor_id": 3,
+      "run_id": null,
+      "kind": "resolve",
+      "reason": "从应用 #5 的实际分支建立独立副本。服务运行版 e2d7a107a8a9，本次构建与封存版本的 Windows 实测程序 SHA-256 一致。基线、实际 HEAD 与正式 main 均为 e2d7a107a8a92967b8594363fd6b16b9dc08dd04，Git 树 bd20d25a4900b7d2386eb33bb0f1cfcdb433d560。工作树干净、无远端、未启动助手。",
+      "created_at": 1798037618
+    },
+    {
+      "id": 155,
+      "issue_id": 4,
+      "origin_issue_id": 4,
+      "actor_id": 3,
+      "run_id": null,
+      "kind": "report_progress",
+      "reason": "自举两轮已交付。#17 审核页用于第二轮取舍，#25 增加目标速览、等待和变化，采用后可在首屏继续操作。应用 #5 写入 e2d7a107a8a92967b8594363fd6b16b9dc08dd04，临时授权已撤销。已备份升级并核对原端口，问题 #12 的新副本已从该提交开始。两轮使用同一个通用 Codex。第一轮跨目标提供过一次封存 Git 对象，后续可优先改进这一步。",
+      "created_at": 1798037618
+    }
+  ]
+}

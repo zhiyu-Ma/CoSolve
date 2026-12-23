@@ -1,0 +1,57 @@
+Building from 76acefba22eb94fc5c496ba9d643f2afd4c38770
+npm warn deprecated lucide-vue-next@1.0.0: Package deprecated. Please use @lucide/vue instead.
+
+added 54 packages in 3s
+
+> build
+> vue-tsc --noEmit && vite build web --outDir out
+
+vite v7.3.8 building client environment for production...
+transforming...
+✓ 1750 modules transformed.
+rendering chunks...
+computing gzip size...
+out/index.html                          0.38 kB │ gzip:  0.30 kB
+out/assets/RelationView-C0V0wKyM.css   14.80 kB │ gzip:  4.24 kB
+out/assets/index-7jW7B2f4.css          15.23 kB │ gzip:  4.56 kB
+out/assets/RelationView-CNFP7hPK.js    81.78 kB │ gzip: 29.32 kB
+out/assets/index-Bi-544rj.js          141.22 kB │ gzip: 52.97 kB
+✓ built in 3.17s
+2026/12/23 14:01:43 CoSolve 76acefba22eb 127.0.0.1:46593
+register 0 branch 76acefba22eb94fc5c496ba9d643f2afd4c38770
+goal 0 branch 76acefba22eb94fc5c496ba9d643f2afd4c38770
+child 1 branch 76acefba22eb94fc5c496ba9d643f2afd4c38770
+workspace 2 branch 76acefba22eb94fc5c496ba9d643f2afd4c38770
+save_note 2 branch 76acefba22eb94fc5c496ba9d643f2afd4c38770
+resolve 2 branch 76acefba22eb94fc5c496ba9d643f2afd4c38770
+adopt 2 branch 76acefba22eb94fc5c496ba9d643f2afd4c38770
+grant 1 branch 76acefba22eb94fc5c496ba9d643f2afd4c38770
+apply 1 branch 51652ecf6aec544df3ddd2170aba5bd30dafd4c5
+PASS branch updated while service still runs 76acefba22eb
+Building from 51652ecf6aec544df3ddd2170aba5bd30dafd4c5
+npm warn deprecated lucide-vue-next@1.0.0: Package deprecated. Please use @lucide/vue instead.
+
+added 54 packages in 7s
+
+> build
+> vue-tsc --noEmit && vite build web --outDir out
+
+vite v7.3.8 building client environment for production...
+transforming...
+✓ 1753 modules transformed.
+rendering chunks...
+computing gzip size...
+out/index.html                          0.38 kB │ gzip:  0.30 kB
+out/assets/RelationView-C0V0wKyM.css   14.80 kB │ gzip:  4.24 kB
+out/assets/index-DowNc_9U.css          16.67 kB │ gzip:  4.85 kB
+out/assets/RelationView-D9Xievl8.js    81.78 kB │ gzip: 29.33 kB
+out/assets/index-D7rhHjG3.js          146.89 kB │ gzip: 54.97 kB
+✓ built in 4.21s
+2026/12/23 14:02:02 CoSolve 51652ecf6aec 127.0.0.1:46593
+child 1 branch 51652ecf6aec544df3ddd2170aba5bd30dafd4c5
+workspace 3 branch 51652ecf6aec544df3ddd2170aba5bd30dafd4c5
+PASS independent transition 76acefba22eb94fc5c496ba9d643f2afd4c38770 -> 51652ecf6aec544df3ddd2170aba5bd30dafd4c5 history preserved, next workspace at selected revision
+2026/12/23 14:02:03 CoSolve 51652ecf6aec 127.0.0.1:46593
+2026/12/23 14:02:03 CoSolve 76acefba22eb 127.0.0.1:46593
+Service reports 76acefba22eb after change, selected commit 51652ecf6aec544df3ddd2170aba5bd30dafd4c5
+PASS same-page service change with the original receipt intact

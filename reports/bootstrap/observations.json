@@ -1,0 +1,32 @@
+{
+  "project": 2,
+  "issue": 11,
+  "run": 5,
+  "report": 108,
+  "overview": 19,
+  "subscription": 1,
+  "next": 1798121286,
+  "waiting": "已核对 #17 基线。隔离 Chromium 模拟重进 #4，桌面和手机均只见 #11 条目，等待说明与唤醒条件需分别进入子问题和订阅页查看。现在等待上层提供桌面和手机实际重进记录。仅收到 external / return-review-51652ecf6aec / baseline_ready 投递后继续，订阅 #1 一次唤醒。下一步核对投递与实测，标记处理后补回归、实现并验证。下次反馈约定为 2026-12-24 14:08:06 UTC，届时若未收到仍待实测，时间本身不触发开发。本轮未编码。",
+  "version": "51652ecf6aec",
+  "pending": 0,
+  "views": [
+    {
+      "width": 1440,
+      "rootHasReport": false,
+      "rootHasCondition": false,
+      "childRow": "#11　\n回到自研目标就能看清变化、等待和待我决定的事项\nCodex 开发助手\n推进中",
+      "childHasReport": true,
+      "reportBelowFold": false,
+      "childHasDeadline": true
+    },
+    {
+      "width": 390,
+      "rootHasReport": false,
+      "rootHasCondition": false,
+      "childRow": "#11　\n回到自研目标就能看清变化、等待和待我决定的事项\nCodex 开发助手\n推进中",
+      "childHasReport": true,
+      "reportBelowFold": true,
+      "childHasDeadline": true
+    }
+  ]
+}

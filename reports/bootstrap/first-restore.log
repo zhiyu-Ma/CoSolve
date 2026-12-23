@@ -1,0 +1,30 @@
+cosolve-51652ecf6aec-linux-amd64.tar.gz: OK
+cosolve-51652ecf6aec-src.tar.gz: OK
+collab: OK
+Initialized empty Git repository in /tmp/tmpi2w8q8wt/sandbox.git/
+Initialized empty Git repository in /tmp/tmpi2w8q8wt/seed/.git/
+[main (root-commit) b4d8aac] original
+ 1 file changed, 1 insertion(+)
+ create mode 100644 report.txt
+To /tmp/tmpi2w8q8wt/sandbox.git
+ * [new branch]      main -> main
+2026/12/23 14:14:41 CoSolve ea7bdb192c1d 127.0.0.1:49165
+health {'status': 'ok', 'version': 'ea7bdb192c1d'}
+[work 89918f3] verified
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+{'issue': 1, 'activity': 6, 'pending_request': 2, 'snapshot': 1, 'apply_operation': 0}
+PASS backup 54 entries
+PASS verify 54 entries
+{'issue': 1, 'activity': 6, 'pending_request': 2, 'snapshot': 1, 'apply_operation': 0}
+PASS restore 54 entries
+2026/12/23 14:14:42 CoSolve 51652ecf6aec 127.0.0.1:49165
+health {'status': 'ok', 'version': '51652ecf6aec'}
+unchanged public main b4d8aacc5e44d8705d397a3f617e42bc92b9073e retained artifact 89918f36da00a0e5611dce8b2af407eab560a00a
+PASS restored 51652ecf6aec report, pending adoption, activity and people retained
+{'issue': 1, 'activity': 6, 'pending_request': 2, 'snapshot': 1, 'apply_operation': 0}
+PASS restore 54 entries
+2026/12/23 14:14:42 CoSolve ea7bdb192c1d 127.0.0.1:49165
+health {'status': 'ok', 'version': 'ea7bdb192c1d'}
+unchanged public main b4d8aacc5e44d8705d397a3f617e42bc92b9073e retained artifact 89918f36da00a0e5611dce8b2af407eab560a00a
+PASS rollback ea7bdb192c1d report, pending adoption, activity and people retained
+PASS-release-51652ecf6aec
