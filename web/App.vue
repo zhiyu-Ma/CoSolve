@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import {ref,computed,onMounted,nextTick,watch,defineAsyncComponent} from 'vue'
 import DiffView from "./DiffView.vue"
+import DevelopDialog from './DevelopDialog.vue'
 import Dependencies from './Dependencies.vue'
 import {indexProject,matches as matchesIssue,pathTo,providerOptions,treeRows} from './relations'
 import {Bot,GitCommitHorizontal,ArrowRight,ChevronDown,Target,Waypoints,PanelLeft,ClipboardCheck,Inbox,Network,Search,Settings2,Layers,ChevronRight,UserRound,Clock3,Plus,LogOut,CheckCircle2,ArrowUpRight,X,History,BookOpen,FolderGit2,Activity} from 'lucide-vue-next'
@@ -23,6 +24,14 @@ const mine=computed(()=>all('issues').filter(i=>i.owner_id===me.value))
 const current=computed(()=>issue(req.value?.issue_id||sel.value)||(page.value===0?mine.value[0]:all('issues')[0]))
 const i=computed<Item>(()=>current.value||{})
 const owner=computed(()=>i.value.owner_id===me.value&&['active','resolved'].includes(i.value.state))
+const canDevelop=computed(()=>owner.value&&all('members').some(m=>m.kind==='agent'&&m.enabled)&&all('environments').some(e=>!e.retired_at))
+async function followDevelopment(id:number,run:number){
+ op.value=''
+ const project=form.value.project
+ if(pid.value!==project)return
+ try{await refresh();goFromGraph(id,run?2:0);if(run)msg.value='子问题 #'+id+' · 已登记运行 #'+run}
+ catch{err.value='已创建子问题 #'+id+'，请刷新核对。'}
+}
 const upper=computed(()=>i.value.parent_id?issue(i.value.parent_id)?.owner_id===me.value:i.value.decision_person_id===me.value)
 const manage=computed(()=>i.value.parent_id?upper.value:can('manage_goals'))
 const related=(k:string)=>recent(all(k).filter(r=>r.issue_id===i.value.id))
@@ -276,6 +285,7 @@ const info:Record<string,string>={child:'选择 Codex 等智能助手后，可�
  <div class="heading"><h1>{{i.title}}</h1>
  <div v-if="!req" class="buttons actions">
  <button v-for="k in shortcuts" :class="{primary:k===primary}" @click="show(k)"><Plus v-if="k==='child'"/>{{k==='start'?'启动 '+who(i.owner_id):label(k)}}</button>
+ <button v-if="canDevelop" @click="show('develop')"><Bot/>委派开发</button>
  <button v-if="extra.length" @click="moreOpen=!moreOpen" :aria-expanded="moreOpen">更多<ChevronDown/></button>
  <div v-if="moreOpen" class="dismiss" @click="moreOpen=false"></div><div v-if="moreOpen" class="menu"><button v-for="k in extra" :class="{danger:k==='terminate'}" @click="show(k)">{{label(k)}}</button></div>
  </div></div>
@@ -353,7 +363,8 @@ const info:Record<string,string>={child:'选择 Codex 等智能助手后，可�
 <div class="buttons" v-if="can('manage_settings')"><button v-for="k in ['settings','register','external']" @click="show(k)">{{label(k)}}</button></div>
 </main>
 </div>
-<div v-if="op" class="overlay" @keydown.esc="op=''">
+<DevelopDialog v-if="op==='develop'" :state="s" :issue="i" @close="op=''" @done="followDevelopment"/>
+<div v-else-if="op" class="overlay" @keydown.esc="op=''">
 <dialog open aria-modal="true" :aria-label="label(op)"><form @submit.prevent="submit"><div class="line"><h2>{{label(op)}}</h2><span class="spacer"/><button type="button" class="icon" @click="op=''" aria-label="关闭"><X/></button></div>
  <div v-if="op==='depend'||op==='unlink'" class="link-preview">
    <div><small>依赖方 · #{{form.issue}}</small><b>{{issue(form.issue)?.title}}</b></div>

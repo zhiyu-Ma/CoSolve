@@ -140,6 +140,9 @@ export async function verifyGraphs({a,b,api,url,shot,confirm}) {
    await b.setViewportSize({width:390,height:844})
    await b.goto(path(target,1))
    await b.locator('[data-node="'+target+'"][aria-pressed=true]').waitFor()
+   // A previous project may have just revoked this user's membership.
+   // Its stale notification must not obscure the new project's mobile sheet.
+   await b.locator('.toast.error').waitFor({state:'hidden',timeout:5000})
    await b.locator('.panel-handle').click()
    await b.locator('.map-inspector .incoming').getByText('重试前确认幂等').waitFor()
    assert.equal(await b.locator('.map-inspector .incoming .unlink').count(),0)
