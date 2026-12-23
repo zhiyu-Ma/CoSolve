@@ -1,0 +1,13 @@
+BEGIN;
+CREATE TABLE account(name TEXT PRIMARY KEY, hash TEXT NOT NULL);
+CREATE TABLE login(token TEXT PRIMARY KEY, name TEXT NOT NULL REFERENCES account, expires INTEGER NOT NULL);
+CREATE TABLE outbox(event INTEGER PRIMARY KEY REFERENCES activity, project_id INTEGER NOT NULL REFERENCES project);
+CREATE TABLE creation(name TEXT REFERENCES account, command TEXT, input TEXT, project_id INTEGER REFERENCES project, PRIMARY KEY(name,command));
+CREATE TABLE selection(project_id INTEGER REFERENCES project, artifact INTEGER PRIMARY KEY REFERENCES note, decision TEXT, event INTEGER UNIQUE REFERENCES activity);
+CREATE TABLE snapshot(artifact INTEGER PRIMARY KEY REFERENCES note, environment INTEGER REFERENCES environment, oid TEXT, diff TEXT);
+CREATE TABLE workspace(issue INTEGER PRIMARY KEY REFERENCES issue, environment INTEGER REFERENCES environment, base TEXT, mode TEXT, folder TEXT);
+CREATE TABLE run_auth(run_id INTEGER PRIMARY KEY REFERENCES run, key_hash TEXT UNIQUE);
+CREATE TABLE wake(event INTEGER,receiver INTEGER,subscription INTEGER REFERENCES subscription ON DELETE CASCADE,PRIMARY KEY(event,receiver));
+CREATE TABLE tracking(issue INTEGER PRIMARY KEY REFERENCES issue, reported INTEGER, escalated INTEGER DEFAULT 0);
+PRAGMA user_version=3;
+COMMIT;
