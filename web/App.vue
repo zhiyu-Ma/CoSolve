@@ -29,7 +29,7 @@ async function followDevelopment(id:number,run:number){
  op.value=''
  const project=form.value.project
  if(pid.value!==project)return
- try{await refresh();goFromGraph(id,run?2:0);if(run)msg.value='子问题 #'+id+' · 已登记运行 #'+run}
+ try{if(!await refresh())return;goFromGraph(id,run?2:0);if(run)msg.value='子问题 #'+id+' · 已登记运行 #'+run}
  catch{err.value='已创建子问题 #'+id+'，请刷新核对。'}
 }
 const upper=computed(()=>i.value.parent_id?issue(i.value.parent_id)?.owner_id===me.value:i.value.decision_person_id===me.value)
@@ -46,7 +46,13 @@ const providerSearch=ref('')
 const candidates=computed(()=>selectedNode.value?providerOptions(model.value,selectedNode.value):[])
 const folded=ref(new Set<number>())
 const tree=computed(()=>treeRows(model.value,folded.value,term.value).rows)
-watch(pid,()=>{folded.value.clear();term.value=''})
+// 即使切回同一项目，也忽略上一次访问时发出的刷新。
+let projectEpoch=0
+watch(pid,()=>{
+ projectEpoch++
+ err.value=msg.value=''
+ folded.value.clear();term.value=''
+},{flush:'sync'})
 watch(()=>i.value.id,id=>{
  for(const n of pathTo(model.value,id).slice(0,-1))folded.value.delete(n.id)
 })
@@ -105,21 +111,32 @@ function route(){
  document.querySelector('main')?.scrollTo(0,0)
  const [project,p,id,t,r]=location.hash.slice(1).split('/').map(Number)
  page.value=p||0;sel.value=id||0;tab.value=t||0;rid.value=r||0
- if(project!==pid.value&&project){pid.value=project;refresh()}
+ if(project!==pid.value&&project){pid.value=project;refreshInBackground()}
 }
 window.addEventListener('hashchange',route)
 async function refresh(){
- const data=await api('state',{project:pid.value})
- s.value=data;pid.value=data.project?.id||0
+ const epoch=projectEpoch
+ try{
+   const data=await api('state',{project:pid.value})
+   if(epoch!==projectEpoch)return false
+   s.value=data;pid.value=data.project?.id||0
+   return true
+ }catch(e){
+   if(epoch!==projectEpoch)return false
+   throw e
+ }
+}
+function refreshInBackground(){
+ return refresh().catch(e=>{err.value=e.message})
 }
 onMounted(async()=>{
  version.value=(await (await fetch('/health')).json()).version
- try{await refresh();route()}catch{}finally{loading.value=false}
- setInterval(()=>{if(s.value.user&&!op.value&&!busy.value)refresh().catch(e=>{err.value=e.message})},6000)
+ try{if(await refresh())route()}catch{}finally{loading.value=false}
+ setInterval(()=>{if(s.value.user&&!op.value&&!busy.value)refreshInBackground()},6000)
 })
 async function login(){
  busy.value=true;err.value=''
- try{await api('login',auth.value);auth.value.password='';await refresh();route()}catch(e:any){err.value=e.message}finally{busy.value=false}
+ try{await api('login',auth.value);auth.value.password='';if(await refresh())route()}catch(e:any){err.value=e.message}finally{busy.value=false}
 }
 async function logout(){await api('logout');pid.value=0;location.hash='';s.value={};msg.value='';err.value=''}
 const admin=['project','member','disable','permission','agent','default','settings','preaccept','register','external','goal']
@@ -221,13 +238,13 @@ async function submit(){
  if(op.value==='project')pid.value=result.project
  msg.value=result.detail||label(op.value)+' · 已记录'
  if(result.stage&&result.stage!=='applied'){err.value=msg.value;msg.value=''}
- op.value='';await refresh()
+ op.value='';if(!await refresh())return
  const decision=f.action==='adopt'?find(all('requests'),f.request):undefined
  if(decision&&decision.to_issue_id&&snap(artifact(decision)?.id))go(1,decision.to_issue_id)
  else if(result.issue&&page.value===4)graph(result.issue)
  else if(result.issue)go(1,result.issue)
  if(f.action==='project')go(1)
- }catch(e:any){err.value=e.message;await refresh()}finally{busy.value=false}
+ }catch(e:any){err.value=e.message;await refreshInBackground()}finally{busy.value=false}
 }
 const answer:Record<string,string[]>={invite:['accept','reject'],adoption:['adopt','decline_result'],grant:['approve_grant','decline_grant'],reminder:['report_progress'],evaluation:['evaluate'],escalation:['evaluate']}
 const placeholders:Record<string,string>={title:'例如，修复回放中的重复计费',criteria:'怎样判断已解决？写下可验证的结果',scope:'限定可修改的文件、资源或处理范围',reason:'简要说明判断依据或操作原因',context:'在哪些条件下可以复用这个结论？',description:'说明擅长的任务和使用限制'}
