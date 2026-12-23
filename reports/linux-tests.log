@@ -1,0 +1,67 @@
+=== RUN   TestA06A13B13B14B15
+    git_test.go:41: adoption keeps H0, state and permissions
+    git_test.go:42: v4 does not replace v3
+    git_test.go:44: diff available before recycle
+    git_test.go:46: object survives recycle
+    git_test.go:48: rejected apply 未采用该提交，或所选授权无效
+    git_test.go:54: rejected apply 未采用该提交，或所选授权无效
+    git_test.go:55: revoked grant never silently replaced
+    git_test.go:60: branch moved, newer head preserved
+    git_test.go:63: non fast-forward refused
+    git_test.go:68: H0 → selected v3, verified
+    git_test.go:69: Git 63599f0fcd4565da05893a694feb231841446bc2 021f23c37fb0a7bedf8fc9ed832462c15b1d14ff e625b3e2969162eda3ddd69c2f20ec08294b5191
+    git_test.go:77: after ref change: reconciled by observation
+    git_test.go:81: before ref change: preserved for review, no write
+    git_test.go:82: rejected apply 有应用记录待人工核对
+--- PASS: TestA06A13B13B14B15 (0.50s)
+=== RUN   TestLiveProbe
+    probe_test.go:16: opt-in live Codex
+--- SKIP: TestLiveProbe (0.00s)
+=== RUN   TestB01B03
+    store_test.go:61: empty → v2 → v3, reopen, rollback, replay, changed input rejected, v88 stopped with snapshot
+--- PASS: TestB01B03 (0.04s)
+=== RUN   TestA01A04A05B04
+    workflow_test.go:68: text leaves root active
+    workflow_test.go:69: rejected resolve 请填写决定理由
+    workflow_test.go:72: 800 → 600 review required, v1 retained
+    workflow_test.go:74: v2 confirmed
+    workflow_test.go:77: reopened by owner
+--- PASS: TestA01A04A05B04 (0.04s)
+=== RUN   TestB02B05A11A12B06
+    workflow_test.go:87: pending invitation retains owner
+    workflow_test.go:90: private project hidden
+    workflow_test.go:91: rejected settings 请检查管理权限及反馈期限
+    workflow_test.go:92: rejected save_note 仅当前问题负责人可以操作
+    workflow_test.go:96: feedback creates no dependency and preserves deadline
+    workflow_test.go:97: rejected pause 仅上层可暂停推进中的问题
+    workflow_test.go:108: concurrent acceptance exactly once
+    workflow_test.go:109: handoff epoch 2
+    workflow_test.go:110: previous identity rejected
+    workflow_test.go:112: prior evidence retained
+    workflow_test.go:114: rejected disable 请先完成交接和待办，不能移除目标决策人
+    workflow_test.go:121: rejected settings 请检查管理权限及反馈期限
+--- PASS: TestB02B05A11A12B06 (0.06s)
+=== RUN   TestA07A09A10B07
+    workflow_test.go:135: parent resolved, child reopened, parent notified once
+    workflow_test.go:136: one-shot subscription preserves dependency
+    workflow_test.go:138: timer and external remain
+    workflow_test.go:142: pause suppresses reminders
+    workflow_test.go:150: one reminder and one escalation
+--- PASS: TestA07A09A10B07 (0.07s)
+=== RUN   TestB11B12
+    workflow_test.go:170: route past unqualified parent
+    workflow_test.go:172: decline final
+    workflow_test.go:178: pause preserves existing grants
+    workflow_test.go:180: lost eligibility rerouted to creator
+    workflow_test.go:181: independent grant survives
+--- PASS: TestB11B12 (0.06s)
+=== RUN   TestA08B09B10
+    workflow_test.go:198: notify does not start
+    workflow_test.go:201: duplicate wake starts one run
+    workflow_test.go:202: rejected start 需要 Agent 负责人，且不能重复运行
+    workflow_test.go:211: delivery and handling separate
+    workflow_test.go:213: rejected start 需要 Agent 负责人，且不能重复运行
+    workflow_test.go:214: old run key rejected
+    workflow_test.go:216: stopping reservation survives restart reconciliation
+--- PASS: TestA08B09B10 (0.06s)
+PASS

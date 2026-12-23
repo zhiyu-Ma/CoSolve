@@ -1,0 +1,32 @@
+Linux x86_64
+git version 2.39.5
+Python 3.11.2
+cosolve-93b5b3c16c75-linux-amd64.tar.gz: OK
+cosolve-93b5b3c16c75-src.tar.gz: OK
+collab: OK
+Initialized empty Git repository in /tmp/tmp7teldr3k/sandbox.git/
+Initialized empty Git repository in /tmp/tmp7teldr3k/seed/.git/
+[main (root-commit) ba8ad34] original
+ 1 file changed, 1 insertion(+)
+ create mode 100644 report.txt
+To /tmp/tmp7teldr3k/sandbox.git
+ * [new branch]      main -> main
+2026/12/23 11:05:56 CoSolve ee9b464 127.0.0.1:36861
+health {'status': 'ok', 'version': 'ee9b464'}
+[work c7f0c22] verified
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+{'issue': 1, 'activity': 6, 'pending_request': 2, 'snapshot': 1, 'apply_operation': 0}
+PASS backup 54 entries
+PASS verify 54 entries
+{'issue': 1, 'activity': 6, 'pending_request': 2, 'snapshot': 1, 'apply_operation': 0}
+PASS restore 54 entries
+2026/12/23 11:05:57 CoSolve 93b5b3c16c75 127.0.0.1:36861
+health {'status': 'ok', 'version': '93b5b3c16c75'}
+unchanged public main ba8ad34f26ebb64d4a995eb00b8369a2a2d139a6 retained artifact c7f0c22cb58828e33f4663bdaef2a8e529c9cac0
+PASS restored 93b5b3c16c75 report, pending adoption, activity and people retained
+{'issue': 1, 'activity': 6, 'pending_request': 2, 'snapshot': 1, 'apply_operation': 0}
+PASS restore 54 entries
+2026/12/23 11:05:57 CoSolve ee9b464 127.0.0.1:36861
+health {'status': 'ok', 'version': 'ee9b464'}
+unchanged public main ba8ad34f26ebb64d4a995eb00b8369a2a2d139a6 retained artifact c7f0c22cb58828e33f4663bdaef2a8e529c9cac0
+PASS rollback ee9b464 report, pending adoption, activity and people retained

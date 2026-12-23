@@ -1,0 +1,92 @@
+C:\Users\16440\AppData\Local\Temp\cosolve-live-d0ixqbrm\meter.git d81db3b93e9abe80c1555c66648e3f1742f660a2
+d81db3b93e9abe80c1555c66648e3f1742f660a2
+test_first_completed_wins (test_meter.MeterTests.test_first_completed_wins) ... FAIL
+test_partial_and_failed_not_billable (test_meter.MeterTests.test_partial_and_failed_not_billable) ... ok
+test_stable_replay (test_meter.MeterTests.test_stable_replay) ... FAIL
+test_tenants_are_independent (test_meter.MeterTests.test_tenants_are_independent) ... ok
+
+======================================================================
+FAIL: test_first_completed_wins (test_meter.MeterTests.test_first_completed_wins)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\16440\AppData\Local\Temp\tmpkx8y7c8z\test_meter.py", line 25, in test_first_completed_wins
+    self.assertEqual(meter(rows), {"A": 85})
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: {'A': 175} != {'A': 85}
+- {'A': 175}
+?       ^^
+
++ {'A': 85}
+?       ^
+
+
+======================================================================
+FAIL: test_stable_replay (test_meter.MeterTests.test_stable_replay)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\16440\AppData\Local\Temp\tmpkx8y7c8z\test_meter.py", line 12, in test_stable_replay
+    self.assertEqual(meter([item, item]), {"A": 80})
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: {'A': 160} != {'A': 80}
+- {'A': 160}
+?       ^^
+
++ {'A': 80}
+?       ^
+
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.002s
+
+FAILED (failures=2)
+
+初始缺陷已复现
+2026/12/23 19:04:33 CoSolve 93b5b3c16c75 0.0.0.0:7180
+{'status': 'ok', 'version': '93b5b3c16c75'}
+project 0 {'project': 1} main d81db3b93e9abe80c1555c66648e3f1742f660a2
+member 0 {'event': 2} main d81db3b93e9abe80c1555c66648e3f1742f660a2
+agent 0 {'event': 3} main d81db3b93e9abe80c1555c66648e3f1742f660a2
+register 0 {'environment': 1, 'event': 4} main d81db3b93e9abe80c1555c66648e3f1742f660a2
+goal 0 {'definition_rev': 1, 'epoch': 1, 'event': 5, 'issue': 1, 'owner': 1} main d81db3b93e9abe80c1555c66648e3f1742f660a2
+child 1 {'definition_rev': 1, 'epoch': 1, 'event': 6, 'issue': 2, 'owner': 3} main d81db3b93e9abe80c1555c66648e3f1742f660a2
+workspace 2 {'base': 'd81db3b93e9abe80c1555c66648e3f1742f660a2', 'event': 7, 'version': 3} main d81db3b93e9abe80c1555c66648e3f1742f660a2
+start 2 {'event': 8, 'run': 1, 'version': 3} main d81db3b93e9abe80c1555c66648e3f1742f660a2
+event 1 None project  {"event":1,"project":1}
+event 2 None member  {"event":2}
+event 3 None agent  {"event":3}
+event 4 None register  {"environment":1,"event":4}
+event 5 None goal  {"definition_rev":1,"epoch":1,"event":5,"issue":1,"owner":1}
+event 6 None child  {"definition_rev":1,"epoch":1,"event":6,"issue":2,"owner":3}
+event 7 None workspace  {"base":"d81db3b93e9abe80c1555c66648e3f1742f660a2","event":7,"version":3}
+event 8 None start 验证并提交修复方案 {"event":8,"run":1,"version":3}
+event 9 None running 运行 #1 {"event":9}
+event 10 1 report_progress 修改前运行 python3 -B -m unittest -v，4 项中 2 项失败。test_first_completed_wins 得到 175，预期 85。test_stable_replay 得到 160，预期 80。将按租户和请求去重后复测。 {"event":10,"next":1798110318,"version":4}
+event 11 1 save_note 保存复现、修复和复测证据供上层评审。 {"event":11,"note":1,"revision":1,"version":5}
+event 12 1 save_note 提交已通过原始四项测试的 Git 成果供上层采用。 {"event":12,"note":2,"request":1,"revision":1,"version":6}
+event 13 1 resolve 已先复现并报告重复计费，再仅修改 meter.py，保持函数签名并使用内置集合。每个租户内同一请求只累计首次完成用量，失败和未完成记录跳过，租户独立。原始四项测试全部通过，已保存交接证据和 Git 成果，满足问题 #2 的验收标准。采用及公共分支写入留给上层。 {"definition_rev":1,"event":13,"state":"resolved","version":7}
+event 14 None run_exited 运行 #1 · 运行完成 {"event":14}
+exit {'agent_id': 3, 'ended_at': 1798023953, 'exit_reason': '运行完成', 'id': 1, 'issue_id': 2, 'owner_epoch': 1, 'phase': 'exited', 'reminder_id': None, 'started_at': 1798023885}
+artifact {'artifact': 2, 'diff': 'meter.py | 10 ++++++++--\n 1 file changed, 8 insertions(+), 2 deletions(-)\n\ndiff --git a/meter.py b/meter.py\nindex e0047b8..603b391 100644\n--- a/meter.py\n+++ b/meter.py\n@@ -5,7 +5,13 @@ from collections import defaultdict\n def meter(records):\n     """Return completed tokens per tenant, counted once for each logical request."""\n     totals = defaultdict(int)\n+    seen = set()\n     for row in records:\n-        if row["state"] == "completed":\n-            totals[row["tenant"]] += row["tokens"]\n+        if row["state"] != "completed":\n+            continue\n+        key = (row["tenant"], row["request"])\n+        if key in seen:\n+            continue\n+        seen.add(key)\n+        totals[row["tenant"]] += row["tokens"]\n     return dict(totals)', 'environment': 1, 'oid': '3ce702d107e8fe00012da16edfd5a6b7b863ab9d'}
+assign 2 {'event': 15, 'request': 2, 'version': 8} main d81db3b93e9abe80c1555c66648e3f1742f660a2
+accept 2 {'epoch': 2, 'event': 16, 'owner': 2, 'request': 2, 'version': 10} main d81db3b93e9abe80c1555c66648e3f1742f660a2
+handoff [{'body': '原逻辑累加每条 completed 记录，导致回放重复计费。meter(records) 现按输入顺序跳过非完成记录，用本次调用内的集合记录 (tenant, request)，只累计首次完成的 tokens。不同租户互不影响。仅改 meter.py，签名不变，无新增依赖。采用与公共分支操作由上层决定。', 'context': '问题 #2，基线 d81db3b93e9abe80c1555c66648e3f1742f660a2', 'event_id': 11, 'evidence_ref': '修复前后均运行 python3 -B -m unittest -v。修复前 test_first_completed_wins 为 175（预期 85），test_stable_replay 为 160（预期 80），其余两项通过。修复后原始 4 项全部通过，git diff --check 通过，提交后 git status --short 为空。', 'id': 1, 'issue_id': 2, 'kind': 'overview', 'note_key': 'overview', 'project_id': 1, 'rev': 1}, {'body': '仅修改 meter.py，按租户和请求去重，保留首次完成的用量。', 'context': '', 'event_id': 12, 'evidence_ref': '3ce702d107e8fe00012da16edfd5a6b7b863ab9d', 'id': 2, 'issue_id': 2, 'kind': 'artifact', 'note_key': 'code', 'project_id': 1, 'rev': 1}]
+adopt 2 {'artifact': 2, 'event': 17, 'request': 1, 'version': 11} main d81db3b93e9abe80c1555c66648e3f1742f660a2
+refused {"error":"未采用该提交，或所选授权无效"}
+
+request_grant 1 {'event': 18, 'request': 3, 'version': 3} main d81db3b93e9abe80c1555c66648e3f1742f660a2
+approve_grant 1 {'event': 19, 'grant': 1, 'request': 3, 'version': 4} main d81db3b93e9abe80c1555c66648e3f1742f660a2
+apply 1 {'application': 1, 'detail': 'd81db3b93e9abe80c1555c66648e3f1742f660a2 → 3ce702d107e8fe00012da16edfd5a6b7b863ab9d', 'event': 20, 'stage': 'applied', 'version': 5} main 3ce702d107e8fe00012da16edfd5a6b7b863ab9d
+3ce702d107e8fe00012da16edfd5a6b7b863ab9d
+test_first_completed_wins (test_meter.MeterTests.test_first_completed_wins) ... ok
+test_partial_and_failed_not_billable (test_meter.MeterTests.test_partial_and_failed_not_billable) ... ok
+test_stable_replay (test_meter.MeterTests.test_stable_replay) ... ok
+test_tenants_are_independent (test_meter.MeterTests.test_tenants_are_independent) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.000s
+
+OK
+
+用量回放验收通过
+resolve 1 {'definition_rev': 1, 'event': 22, 'request': 4, 'state': 'resolved', 'version': 6} main 3ce702d107e8fe00012da16edfd5a6b7b863ab9d
+PASS 93b5b3c16c75 d81db3b93e9abe80c1555c66648e3f1742f660a2 3ce702d107e8fe00012da16edfd5a6b7b863ab9d

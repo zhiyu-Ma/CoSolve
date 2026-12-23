@@ -1,0 +1,102 @@
+Initialized empty Git repository in /tmp/tmp6tug1mrj/target.git/
+Initialized empty Git repository in /tmp/tmp6tug1mrj/seed/.git/
+To /tmp/tmp6tug1mrj/target.git
+ * [new branch]      main -> main
+2026/12/23 11:11:22 CoSolve 93b5b3c16c75 127.0.0.1:34187
+{'status': 'ok', 'version': '93b5b3c16c75'}
+human project 0 {'project': 1}
+human member 0 {'event': 2}
+human goal 0 {'definition_rev': 1, 'epoch': 1, 'event': 3, 'issue': 1, 'owner': 1}
+human register 0 {'environment': 1, 'event': 4}
+human workspace 1 {'base': 'b4915d9af572f6637eaedf01f09c03ef009d4db7', 'event': 5, 'version': 3}
+human save_note 1 {'event': 6, 'note': 1, 'request': 1, 'revision': 1, 'version': 4}
+human adopt 1 {'artifact': 1, 'event': 7, 'request': 1, 'version': 5}
+human grant 1 {'event': 8, 'grant': 1, 'version': 6}
+2026/12/23 11:11:23 CoSolve 93b5b3c16c75 127.0.0.1:34187
+{'status': 'ok', 'version': '93b5b3c16c75'}
+recovered after actual ece150ed67414b6d328c4750d8dec297c4e85ede {'artifact_id': 1, 'detail': '重启核对一致 · ece150ed67414b6d328c4750d8dec297c4e85ede', 'event_id': 9, 'executor_id': 1, 'expected_old': 'b4915d9af572f6637eaedf01f09c03ef009d4db7', 'finished_at': 1798024283, 'grant_id': 1, 'id': 1, 'project_id': 1, 'stage': 'applied'}
+human save_note 1 {'event': 11, 'note': 2, 'request': 2, 'revision': 2, 'version': 8}
+human adopt 1 {'artifact': 2, 'event': 12, 'request': 2, 'version': 9}
+2026/12/23 11:11:23 CoSolve 93b5b3c16c75 127.0.0.1:34187
+{'status': 'ok', 'version': '93b5b3c16c75'}
+recovered before actual ece150ed67414b6d328c4750d8dec297c4e85ede {'artifact_id': 2, 'detail': '未确认写入，请核对分支与历史 · ece150ed67414b6d328c4750d8dec297c4e85ede', 'event_id': 13, 'executor_id': 1, 'expected_old': 'ece150ed67414b6d328c4750d8dec297c4e85ede', 'finished_at': None, 'grant_id': 1, 'id': 2, 'project_id': 1, 'stage': 'unknown'}
+rejected 409
+PASS B15 real SIGKILL around Git update-ref
+human agent 0 {'event': 15}
+human child 1 {'definition_rev': 1, 'epoch': 1, 'event': 16, 'issue': 2, 'owner': 3}
+human start 2 {'event': 17, 'run': 1, 'version': 2}
+2026/12/23 11:11:25 CoSolve 93b5b3c16c75 127.0.0.1:34187
+{'status': 'ok', 'version': '93b5b3c16c75'}
+rejected 409
+B09 unconfirmed startup retained
+MCP report_progress 2 {'event': 21, 'next': 1798110688, 'version': 3}
+MCP save_note 1 仅当前问题负责人可以操作
+MCP child 2 {'definition_rev': 1, 'event': 22, 'issue': 3, 'request': 4}
+human reject 3 {'event': 23, 'request': 4, 'version': 2}
+MCP assign 3 {'event': 24, 'request': 5, 'version': 3}
+human accept 3 {'epoch': 1, 'event': 25, 'owner': 2, 'request': 5, 'version': 5}
+PASS A02 Agent invitation, rejection and second acceptance
+MCP subscribe 2 {'event': 26, 'subscription': 1, 'version': 4}
+MCP subscribe 2 {'event': 28, 'subscription': 2, 'version': 5}
+rejected 401
+MCP receive 2 {'event': 32, 'event_id': 27, 'version': 5}
+MCP handle 2 {'event': 33, 'event_id': 27, 'version': 5}
+MCP receive 2 {'event': 34, 'event_id': 29, 'version': 5}
+MCP handle 2 {'event': 35, 'event_id': 29, 'version': 5}
+MCP report_progress 2 {'event': 36, 'next': 1798110693, 'version': 6}
+PASS B10 deferred wake, no duplicate, receipt and handling separate
+human assign 2 {'event': 37, 'request': 6, 'version': 7}
+rejected 409
+human stop 2 {'event': 38, 'version': 7}
+2026/12/23 11:11:33 CoSolve 93b5b3c16c75 127.0.0.1:34187
+{'status': 'ok', 'version': '93b5b3c16c75'}
+rejected 409
+rejected 401
+human accept 2 {'epoch': 2, 'event': 40, 'owner': 2, 'request': 6, 'version': 9}
+PASS B05/B09 stopping reservation retained until confirmation, previous key rejected
+human depend 2 {'event': 41, 'version': 10}
+human subscribe 2 {'event': 42, 'subscription': 3, 'version': 11}
+human unlink 2 {'event': 44, 'version': 12}
+PASS B07 duplicate horizontal feedback, single delivery, independent subscriptions retained
+human report_progress 1 {'event': 45, 'next': 1798110697, 'version': 11}
+A03 assistance report leaves roster, issue owners and grant set unchanged 3 1
+human settings 0 {'event': 46}
+human goal 0 {'definition_rev': 1, 'epoch': 1, 'event': 47, 'issue': 4, 'owner': 1}
+human report_progress 4 {'event': 49, 'next': 1798024304, 'version': 3}
+human evaluate 4 {'event': 52, 'request': 9, 'version': 4}
+human resolve 4 {'definition_rev': 1, 'event': 53, 'request': 10, 'state': 'resolved', 'version': 5}
+human evaluate 4 {'event': 54, 'request': 10, 'version': 6}
+PASS A10 root reminder, escalation and evaluation completed by designated human
+human pause 2 {'definition_rev': 1, 'event': 55, 'state': 'paused', 'version': 13}
+human resume 2 {'definition_rev': 1, 'event': 56, 'state': 'active', 'version': 14}
+human save_note 2 {'event': 57, 'note': 3, 'revision': 1, 'version': 15}
+human terminate 2 {'definition_rev': 1, 'event': 58, 'state': 'terminated', 'version': 16}
+human send_feedback 2 {'event': 59}
+rejected 409
+PASS A12 terminated source still visible, feedback allowed, edit denied
+human settings 0 {'event': 60}
+human goal 0 {'definition_rev': 1, 'epoch': 1, 'event': 61, 'issue': 5, 'owner': 1}
+human child 5 {'definition_rev': 1, 'epoch': 1, 'event': 62, 'issue': 6, 'owner': 3}
+human start 6 {'event': 63, 'run': 4, 'version': 2}
+MCP depend 6 {'event': 65, 'version': 3}
+MCP subscribe 6 {'event': 66, 'subscription': 3, 'version': 4}
+MCP report_progress 6 {'event': 67, 'next': 1798027909, 'version': 5}
+human send_feedback 6 {'event': 69}
+human start 6 {'event': 70, 'run': 5, 'version': 5}
+MCP subscribe 6 {'event': 72, 'subscription': 4, 'version': 6}
+MCP report_progress 6 {'event': 73, 'next': 1798027912, 'version': 7}
+human send_feedback 6 {'event': 75}
+human send_feedback 6 {'event': 77}
+MCP handle 6 {'event': 78, 'event_id': 77, 'version': 7}
+MCP report_progress 6 {'event': 79, 'next': 1798027915, 'version': 8}
+PASS A08 same feedback, notify persisted, wake starts only one
+human pause 6 {'definition_rev': 1, 'event': 81, 'state': 'paused', 'version': 9}
+human send_feedback 6 {'event': 82}
+human resume 6 {'definition_rev': 1, 'event': 83, 'state': 'active', 'version': 10}
+PASS A09 waiting wakes, pause retains subscription without replay on resume
+human grant 5 {'event': 84, 'grant': 2, 'version': 3}
+2026/12/23 11:11:58 internal error: constraint failed: source, issuer or scope invalid (1811)
+rejected 409
+2026/12/23 11:11:58 internal error: constraint failed: source, issuer or scope invalid (1811)
+rejected 409
+PASS B11 no extended term or broader scope
