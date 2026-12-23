@@ -1,0 +1,129 @@
+Verifying HEAD f9f566f3ce6b147ff20a10962e3699cf7ed9a82e
+npm warn deprecated lucide-vue-next@1.0.0: Package deprecated. Please use @lucide/vue instead.
+
+added 54 packages in 2s
+
+> build
+> vue-tsc --noEmit && vite build web --outDir out
+
+vite v7.3.8 building client environment for production...
+transforming...
+✓ 1743 modules transformed.
+rendering chunks...
+computing gzip size...
+out/index.html                          0.38 kB │ gzip:  0.30 kB
+out/assets/index-Bth9YP1W.css          13.17 kB │ gzip:  4.11 kB
+out/assets/RelationView-C0V0wKyM.css   14.80 kB │ gzip:  4.24 kB
+out/assets/RelationView-C29JtaQZ.js    81.84 kB │ gzip: 29.34 kB
+out/assets/index-DuafX7Fq.js          130.14 kB │ gzip: 49.33 kB
+✓ built in 1.47s
+✔ tree filtering retains only matching issues and their ancestors (1.192638ms)
+✔ reciprocal and cyclic dependencies preserve direction and do not change the tree (12.509596ms)
+✔ leaf stacking separates cards and keeps all visible parent edges in two orientations (3.249488ms)
+✔ overlay preserves the tree and omits hidden endpoints (0.612498ms)
+✔ empty, isolated, and deep branches stay navigable (32.639211ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 134.596714
+PASS  SQLite baseline v2 · 15 tables · 5 views · 17 triggers · review query
+ok  	cosolve	0.559s
+2026/12/23 12:16:41 CoSolve dev 127.0.0.1:37997
+{ status: 'ok', version: 'dev' }
+screen 00-empty http://127.0.0.1:37997/
+screen 03-goal http://127.0.0.1:37997/#1/1/0/0/0
+screen 02-tree http://127.0.0.1:37997/#1/1/1/0/0
+screen 04-feedback http://127.0.0.1:37997/#1/1/1/0/0
+screen 01-invite http://127.0.0.1:37997/
+screen 05-adoption http://127.0.0.1:37997/#1/0/0/0/0
+screen 06-grant http://127.0.0.1:37997/#1/0/0/0/0
+screen 07-search http://127.0.0.1:37997/#1/2/0/0/0
+screen 08-knowledge http://127.0.0.1:37997/#1/1/1/1/0
+screen 09-subscription http://127.0.0.1:37997/#1/1/1/3/0
+screen 10-settings http://127.0.0.1:37997/#1/3/0/0/0
+screen mobile http://127.0.0.1:37997/#1/1/0/0/0
+screen 11-reminder http://127.0.0.1:37997/#1/0/0/0/0
+processed 待反馈
+screen 12-escalation http://127.0.0.1:37997/#1/0/0/0/0
+processed 上层取舍
+screen 13-evaluation http://127.0.0.1:37997/#1/0/0/0/0
+processed 根问题评价
+screen 14-error http://127.0.0.1:37997/#1/1/0/0/0
+screen 15-review http://127.0.0.1:37997/#1/0/2/0/8
+screen 16-apply http://127.0.0.1:37997/#1/1/1/0/0
+screen 17-writing http://127.0.0.1:37997/#1/1/1/0/0
+screen 18-applied http://127.0.0.1:37997/#1/1/1/0/0
+PASS Git review, grant, apply
+screen 19-tree http://127.0.0.1:37997/#3/4/6/0/0
+screen 20-dependencies http://127.0.0.1:37997/#3/4/6/1/0
+screen 21-edge http://127.0.0.1:37997/#3/4/6/1/0
+screen 22-overlay http://127.0.0.1:37997/#3/4/6/0/0
+screen graphs-failure http://127.0.0.1:37997/#3/1/9/0/0
+node:internal/modules/run_main:107
+    triggerUncaughtException(
+    ^
+
+locator.click: Timeout 90000ms exceeded.
+Call log:
+  - waiting for locator('.panel-handle')
+    - locator resolved to <button class="panel-handle" aria-expanded="false">…</button>
+  - attempting click action
+    2 × waiting for element to be visible, enabled and stable
+      - element is visible, enabled and stable
+      - scrolling into view if needed
+      - done scrolling
+      - <div role="status" class="toast error">…</div> intercepts pointer events
+    - retrying click action
+    - waiting 20ms
+    2 × waiting for element to be visible, enabled and stable
+      - element is visible, enabled and stable
+      - scrolling into view if needed
+      - done scrolling
+      - <div role="status" class="toast error">…</div> intercepts pointer events
+    - retrying click action
+      - waiting 100ms
+    169 × waiting for element to be visible, enabled and stable
+        - element is visible, enabled and stable
+        - scrolling into view if needed
+        - done scrolling
+        - <div role="status" class="toast error">…</div> intercepts pointer events
+      - retrying click action
+        - waiting 500ms
+
+    at verifyGraphs (/tmp/cosolve-check-0iw4BtNI/integration/graphs.mjs:143:37)
+    at async file:///tmp/cosolve-check-0iw4BtNI/integration/browser.mjs:227:2 {
+  log: [
+    "  - waiting for locator('.panel-handle')",
+    '    - locator resolved to <button class="panel-handle" aria-expanded="false">…</button>',
+    '  - attempting click action',
+    '    2 × waiting for element to be visible, enabled and stable',
+    '      - element is visible, enabled and stable',
+    '      - scrolling into view if needed',
+    '      - done scrolling',
+    '      - <div role="status" class="toast error">…</div> intercepts pointer events',
+    '    - retrying click action',
+    '    - waiting 20ms',
+    '    2 × waiting for element to be visible, enabled and stable',
+    '      - element is visible, enabled and stable',
+    '      - scrolling into view if needed',
+    '      - done scrolling',
+    '      - <div role="status" class="toast error">…</div> intercepts pointer events',
+    '    - retrying click action',
+    '      - waiting 100ms',
+    '    169 × waiting for element to be visible, enabled and stable',
+    '        - element is visible, enabled and stable',
+    '        - scrolling into view if needed',
+    '        - done scrolling',
+    '        - <div role="status" class="toast error">…</div> intercepts pointer events',
+    '      - retrying click action',
+    '        - waiting 500ms'
+  ],
+  name: 'TimeoutError'
+}
+
+Node.js v24.24.0
+Verification failed. No refs changed.

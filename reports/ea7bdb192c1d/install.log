@@ -1,0 +1,6 @@
+cosolve-ea7bdb192c1d-linux-amd64.tar.gz: OK
+cosolve-ea7bdb192c1d-src.tar.gz: OK
+collab: OK
+RelationView-CNFP7hPK.js 80285
+RelationView-C0V0wKyM.css 14802
+PASS Linux ea7bdb192c1d isolated install, embedded graph assets, login, goals, dependency direction

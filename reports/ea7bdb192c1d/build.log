@@ -1,0 +1,9 @@
+source ea7bdb192c1dc7af6fa1a247501edf0f0697174f
+tree f9144089efd2e6c58877d23ee9d1a1aa8fdd3266
+Windows compiler go version go1.27.5 windows/amd64
+Windows Node v26.14.0
+Windows trial health ok ea7bdb192c1d
+Linux test and development runtime sha256:221de23b0c3e63e8025a7f0d73263b0bd8318b23797fb33a3053303be22d7bd2
+Linux runtime codex-cli 0.180.0
+Development main f0496629911fcde1db5e1969d574ff9df593903c
+QA regression overlay integration/faults.py 6f4845cd6710

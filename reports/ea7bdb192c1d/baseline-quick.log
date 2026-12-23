@@ -1,0 +1,36 @@
+Verifying refs/heads/main f0496629911fcde1db5e1969d574ff9df593903c
+npm warn deprecated lucide-vue-next@1.0.0: Package deprecated. Please use @lucide/vue instead.
+
+added 54 packages in 3s
+
+> build
+> vue-tsc --noEmit && vite build web --outDir out
+
+vite v7.3.8 building client environment for production...
+transforming...
+✓ 1747 modules transformed.
+rendering chunks...
+computing gzip size...
+out/index.html                          0.38 kB │ gzip:  0.30 kB
+out/assets/index-zgNcydLt.css          13.94 kB │ gzip:  4.28 kB
+out/assets/RelationView-C0V0wKyM.css   14.80 kB │ gzip:  4.24 kB
+out/assets/RelationView-CA4zlkRN.js    81.78 kB │ gzip: 29.33 kB
+out/assets/index-Dbvq12Ew.js          136.10 kB │ gzip: 51.25 kB
+✓ built in 2.28s
+✔ tree filtering retains only matching issues and their ancestors (1.452773ms)
+✔ reciprocal and cyclic dependencies preserve direction and do not change the tree (13.200955ms)
+✔ leaf stacking separates cards and keeps all visible parent edges in two orientations (4.39801ms)
+✔ overlay preserves the tree and omits hidden endpoints (0.860677ms)
+✔ empty, isolated, and deep branches stay navigable (35.308254ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 142.139467
+PASS  SQLite baseline v2 · 15 tables · 5 views · 17 triggers · review query
+ok  	cosolve	0.871s
+PASS CoSolve quick
+VERIFIED f0496629911fcde1db5e1969d574ff9df593903c

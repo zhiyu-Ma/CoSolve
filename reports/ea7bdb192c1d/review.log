@@ -1,0 +1,11 @@
+PASS verification started, state survived page reload
+review result 独立复验通过
+2026/12/23 20:39:51 · 构建、关系图、SQLite、Go 与浏览器测试 ependencies http://127.0.0.1:40911/#3/4/6/1/0
+screen 21-edge http://127.0.0.1:40911/#3/4/6/1/0
+screen 22-overlay http://127.0.0.1:40911/#3/4/6/0/0
+screen 23-mobile http://127.0.0.1:40911/#3/4/9/1/0
+screen 24-example http://127.0.0.1:40911/#3/4/6/1/3
+PASS graphs: tree paths, filtering, folding, pan, zoom, cross-goal links, direction, read-only example and mobile
+PASS browser, two isolated sessions, narrow viewport, invite, adoption, project isolation
+PASS CoSolve all
+PASS review a5980e57606fb8f0c21217d8e9736fac9ad5a782 immutable approval state, mobile, logs and evidence

@@ -1,0 +1,262 @@
+{
+  "version": "ea7bdb192c1d",
+  "project": 2,
+  "goal": 4,
+  "head": "f0496629911fcde1db5e1969d574ff9df593903c",
+  "tasks": [
+    {
+      "id": 4,
+      "parent_id": null,
+      "title": "让 CoSolve 持续开发和验证自身",
+      "state": "active",
+      "owner_id": 3
+    },
+    {
+      "id": 5,
+      "parent_id": 4,
+      "title": "修复切换项目后旧提示遮挡手机面板",
+      "state": "resolved",
+      "owner_id": 4
+    },
+    {
+      "id": 6,
+      "parent_id": 4,
+      "title": "独立复验提交与手机操作",
+      "state": "resolved",
+      "owner_id": 3
+    },
+    {
+      "id": 7,
+      "parent_id": 4,
+      "title": "验证新版本能继续开发",
+      "state": "resolved",
+      "owner_id": 3
+    }
+  ],
+  "runs": [
+    {
+      "id": 2,
+      "issue_id": 5,
+      "started_at": 1798028510,
+      "ended_at": 1798028745,
+      "phase": "exited",
+      "exit_reason": "运行完成"
+    }
+  ],
+  "workspaces": [
+    {
+      "issue": 5,
+      "environment": 2,
+      "base": "f0496629911fcde1db5e1969d574ff9df593903c",
+      "mode": "write"
+    }
+  ],
+  "dependencies": [
+    {
+      "consumer_id": 6,
+      "provider_id": 5,
+      "reason": "需要具体修复提交"
+    },
+    {
+      "consumer_id": 7,
+      "provider_id": 6,
+      "reason": "复验通过再构建"
+    }
+  ],
+  "archives": [
+    {
+      "environment": 2,
+      "artifact": 6,
+      "oid": "a5980e57606fb8f0c21217d8e9736fac9ad5a782"
+    }
+  ],
+  "events": [
+    {
+      "id": 34,
+      "issue_id": 5,
+      "actor_id": 4,
+      "run_id": 2,
+      "kind": "report_progress",
+      "created_at": 1798028621,
+      "reason": "基线 f0496629911f 运行 cosolve-check browser 复现，退出 1。失去项目 1 权限后进入项目 3，390×844 下 integration/graphs.mjs:145 等待 5 秒仍有 .toast.error，14 次检查均可见。将清理切换时的旧提示并隔离迟到的刷新响应，保留当前项目错误和权限检查。"
+    },
+    {
+      "id": 35,
+      "issue_id": 5,
+      "actor_id": 4,
+      "run_id": 2,
+      "kind": "save_note",
+      "created_at": 1798028724,
+      "reason": "交接修复原理及审查范围"
+    },
+    {
+      "id": 36,
+      "issue_id": 5,
+      "actor_id": 4,
+      "run_id": 2,
+      "kind": "save_note",
+      "created_at": 1798028733,
+      "reason": "记录原用例复现和修复后的全量验证"
+    },
+    {
+      "id": 37,
+      "issue_id": 5,
+      "actor_id": 4,
+      "run_id": 2,
+      "kind": "save_note",
+      "created_at": 1798028736,
+      "reason": "提交独立 work 分支的已验证 Git 成果供审查"
+    },
+    {
+      "id": 38,
+      "issue_id": 5,
+      "actor_id": 4,
+      "run_id": 2,
+      "kind": "resolve",
+      "created_at": 1798028740,
+      "reason": "已复现并修复旧项目提示遮挡移动端详情的问题。当前项目 409 仍显示，切换后旧提示与迟到刷新均不再生效。cosolve-check all 全项通过，概览 #4、证据 #5、Git 成果 #6 已交接。采用及公共写入交由上层人工决定。"
+    },
+    {
+      "id": 39,
+      "issue_id": 5,
+      "actor_id": null,
+      "run_id": null,
+      "kind": "run_exited",
+      "created_at": 1798028745,
+      "reason": "运行 #2 · 运行完成"
+    },
+    {
+      "id": 40,
+      "issue_id": 6,
+      "actor_id": 3,
+      "run_id": null,
+      "kind": "save_note",
+      "created_at": 1798028887,
+      "reason": "记录封存成果的独立复验"
+    },
+    {
+      "id": 41,
+      "issue_id": 6,
+      "actor_id": 3,
+      "run_id": null,
+      "kind": "resolve",
+      "created_at": 1798028887,
+      "reason": "开发前能复现，封存版本的原始用例和新增权限用例均已独立通过。"
+    },
+    {
+      "id": 42,
+      "issue_id": 7,
+      "actor_id": 3,
+      "run_id": null,
+      "kind": "save_note",
+      "created_at": 1798028887,
+      "reason": "记录新版本可继续开发的实测结果"
+    },
+    {
+      "id": 43,
+      "issue_id": 7,
+      "actor_id": 3,
+      "run_id": null,
+      "kind": "resolve",
+      "created_at": 1798028887,
+      "reason": "完整演练通过，已有历史保留，下一项任务可从刚应用的新版本继续开发。"
+    },
+    {
+      "id": 44,
+      "issue_id": 5,
+      "actor_id": 3,
+      "run_id": null,
+      "kind": "verify_result",
+      "created_at": 1798029517,
+      "reason": "独立复验封存的 Git 成果"
+    },
+    {
+      "id": 45,
+      "issue_id": 5,
+      "actor_id": null,
+      "run_id": null,
+      "kind": "verify_finished",
+      "created_at": 1798029591,
+      "reason": "成果 #6 · a5980e57606f · 独立复验通过"
+    },
+    {
+      "id": 46,
+      "issue_id": 4,
+      "actor_id": 3,
+      "run_id": null,
+      "kind": "save_note",
+      "created_at": 1798029900,
+      "reason": "归档第一轮自身开发交接"
+    },
+    {
+      "id": 47,
+      "issue_id": 4,
+      "actor_id": 3,
+      "run_id": null,
+      "kind": "report_progress",
+      "created_at": 1798029900,
+      "reason": "首轮完成。待我处理里有 1 项 Codex 成果可审查，已通过独立复验。要开始下一轮，点右上方的「委派开发」，填写任务、标准和范围。若下一项依赖这次修改，请先审核并应用成果，再创建新副本。"
+    }
+  ],
+  "notes": [
+    {
+      "id": 4,
+      "issue_id": 5,
+      "note_key": "overview",
+      "kind": "overview",
+      "body": "旧项目被停用后，轮询错误一直留在共享提示中，切换前发出的请求也能改写新项目。web/App.vue 在项目改变时同步清空提示并递增访问序号，忽略旧访问返回的数据和异常，路由与轮询显示当前项目自己的错误。权限逻辑未改。integration/graphs.mjs 保留原移动端断言，追加重访无权项目、再切回的验证。全量通过，交上层人工审查、采用及授权写入。",
+      "evidence_ref": "a5980e57606fb8f0c21217d8e9736fac9ad5a782"
+    },
+    {
+      "id": 5,
+      "issue_id": 5,
+      "note_key": "tests",
+      "kind": "detail",
+      "body": "基线 f0496629911fcde1db5e1969d574ff9df593903c 执行 cosolve-check browser 退出 1，integration/graphs.mjs:145 在 390×844 下等待 .toast.error 隐藏超时 5000ms，14 次可见。修复后 cosolve-check all 退出 0。原用例成功打开手机面板并看到依赖，新增用例确认重访项目 1 返回 409 并显示错误，切回项目 3 错误消失。另用临时 Node 模拟乱序响应，验证迟到错误不覆盖当前错误、切回原项目不接受上次访问的数据。",
+      "evidence_ref": "a5980e57606fb8f0c21217d8e9736fac9ad5a782 | vue-tsc + Vite ✓，关系图 5/5，SQLite baseline v2 PASS，Go ok cosolve，PASS Git review, grant, apply，screen 23-mobile，PASS graphs，PASS browser, two isolated sessions，PASS CoSolve all，git diff --check 通过。"
+    },
+    {
+      "id": 6,
+      "issue_id": 5,
+      "note_key": "code",
+      "kind": "artifact",
+      "body": "项目切换时清理旧提示、隔离迟到刷新并补充当前项目权限错误回归。仅修改 web/App.vue 和 integration/graphs.mjs。",
+      "evidence_ref": "a5980e57606fb8f0c21217d8e9736fac9ad5a782"
+    },
+    {
+      "id": 7,
+      "issue_id": 6,
+      "note_key": "overview",
+      "kind": "overview",
+      "body": "独立复验已通过。封存成果 #6 只变更 web/App.vue 和 integration/graphs.mjs，未修改权限逻辑。以 Git 归档为唯一源码输入，隔离容器内全量构建、5 项关系图测试、SQLite、Go、双账号浏览器、Git 写入和 390×844 手机回归均通过。重访无权限项目仍返回 409。",
+      "evidence_ref": "a5980e57606fb8f0c21217d8e9736fac9ad5a782"
+    },
+    {
+      "id": 8,
+      "issue_id": 7,
+      "note_key": "overview",
+      "kind": "overview",
+      "body": "已在一次性容器用独立账号和裸仓库完成升级演练。采用与授权后 main 仍为 f0496629911f。显式应用后快进至 a5980e57606f，从该分支重新构建并启动。登录可读旧应用记录和同一成果，下一项开发的可写副本基线等于新提交。",
+      "evidence_ref": "a5980e57606fb8f0c21217d8e9736fac9ad5a782"
+    },
+    {
+      "id": 9,
+      "issue_id": 4,
+      "note_key": "overview",
+      "kind": "overview",
+      "body": "第一轮自身开发已跑通。#5 由平台启动的 Codex 修复手机上跨项目错误遮挡，成果 #6 的 Git 提交为 a5980e57606f。#6 独立复验通过。#7 在临时实例完成采用、授权、写入、重建和新副本检查。网页复验也已通过，可在 #5 的「认知与证据」展开查看。",
+      "evidence_ref": "a5980e57606fb8f0c21217d8e9736fac9ad5a782 · 运行 #2，事件 #34–39、#44–45"
+    }
+  ],
+  "decision": [
+    {
+      "id": 2,
+      "kind": "adoption",
+      "issue_id": 5,
+      "to_issue_id": 4,
+      "stage": "open"
+    }
+  ],
+  "selected": 0,
+  "applications": 0
+}

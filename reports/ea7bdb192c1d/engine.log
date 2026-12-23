@@ -1,0 +1,19 @@
+2026/12/23 12:51:41 CoSolve ea7bdb192c1d 0.0.0.0:56515
+{'status': 'ok', 'version': 'ea7bdb192c1d'}
+first run [{'agent_id': 2, 'ended_at': 1798030304, 'exit_reason': '运行完成', 'id': 1, 'issue_id': 1, 'owner_epoch': 1, 'phase': 'exited', 'reminder_id': None, 'started_at': 1798030302}]
+PASS A03 two parallel internal reviewers, same instance, issues=1, owner=2, grants=0
+wakes [10, 9] active ['cosolve-42e9a28271e658db6247bbd2'] starting
+2026/12/23 12:51:45 CoSolve ea7bdb192c1d 0.0.0.0:56515
+{'status': 'ok', 'version': 'ea7bdb192c1d'}
+restart unknown start denied ['cosolve-42e9a28271e658db6247bbd2']
+2026/12/23 12:51:46 CoSolve ea7bdb192c1d 0.0.0.0:56515
+{'status': 'ok', 'version': 'ea7bdb192c1d'}
+2026/12/23 12:51:49 CoSolve ea7bdb192c1d 0.0.0.0:56515
+{'status': 'ok', 'version': 'ea7bdb192c1d'}
+restart stopping start denied ['cosolve-2679ffeb34558ca68d6489f5']
+2026/12/23 12:51:49 CoSolve ea7bdb192c1d 0.0.0.0:56515
+{'status': 'ok', 'version': 'ea7bdb192c1d'}
+timeline [(1, 'exited', '运行完成'), (2, 'failed', '重新核查退出'), (3, 'exited', '已确认停止')]
+PASS B09 simultaneous wakes, actual containers, two interrupted phases, both events retained
+first launch failed {'agent_id': 3, 'ended_at': 1798030311, 'exit_reason': 'Codex disconnected during initialize', 'id': 4, 'issue_id': 1, 'owner_epoch': 2, 'phase': 'failed', 'reminder_id': None, 'started_at': 1798030310} restored {'created_at': 1798030301, 'criteria': 'no public writes', 'decision_person_id': 1, 'definition_rev': 1, 'id': 1, 'next_feedback_at': 1798116708, 'owner_epoch': 3, 'owner_id': 2, 'parent_id': None, 'project_id': 1, 'resolved_rev': None, 'scope': 'test only', 'state': 'active', 'title': 'bounded work', 'version': 8}
+PASS B05 first launch failed, restored previous owner at a new epoch

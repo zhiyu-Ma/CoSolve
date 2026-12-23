@@ -1,0 +1,105 @@
+npm warn deprecated lucide-vue-next@1.0.0: Package deprecated. Please use @lucide/vue instead.
+
+added 54 packages in 2s
+
+> build
+> vue-tsc --noEmit && vite build web --outDir out
+
+vite v7.3.8 building client environment for production...
+transforming...
+✓ 1750 modules transformed.
+rendering chunks...
+computing gzip size...
+out/index.html                          0.38 kB │ gzip:  0.30 kB
+out/assets/RelationView-C0V0wKyM.css   14.80 kB │ gzip:  4.24 kB
+out/assets/index-7jW7B2f4.css          15.23 kB │ gzip:  4.56 kB
+out/assets/RelationView-CNFP7hPK.js    81.78 kB │ gzip: 29.32 kB
+out/assets/index-Bi-544rj.js          141.22 kB │ gzip: 52.97 kB
+✓ built in 1.81s
+=== RUN   TestA06A13B13B14B15
+    git_test.go:41: adoption keeps H0, state and permissions
+    git_test.go:42: v4 does not replace v3
+    git_test.go:44: diff available before recycle
+    git_test.go:46: object survives recycle
+    git_test.go:48: rejected apply 未采用该提交，或所选授权无效
+    git_test.go:54: rejected apply 未采用该提交，或所选授权无效
+    git_test.go:55: revoked grant never silently replaced
+    git_test.go:60: branch moved, newer head preserved
+    git_test.go:63: non fast-forward refused
+    git_test.go:68: H0 → selected v3, verified
+    git_test.go:69: Git 629a5e14312a4b6b0169cde02e84ff1c7bf623d6 20ce8e4ef72403edec9bdc62f2cc6573bcfde035 ff21482bbcdf2a1f98b49366bb695f412f02f417
+    git_test.go:77: after ref change: reconciled by observation
+    git_test.go:81: before ref change: preserved for review, no write
+    git_test.go:82: rejected apply 有应用记录待人工核对
+--- PASS: TestA06A13B13B14B15 (0.91s)
+=== RUN   TestLiveProbe
+    probe_test.go:16: opt-in live Codex
+--- SKIP: TestLiveProbe (0.00s)
+=== RUN   TestB01B03
+    store_test.go:61: empty → v2 → v3, reopen, rollback, replay, changed input rejected, v88 stopped with snapshot
+--- PASS: TestB01B03 (0.41s)
+=== RUN   TestReviewVerification
+    verification_test.go:18: rejected verify_result 请核对待审核的成果和提交号
+    verification_test.go:20: rejected verify_result 此目标未配置独立复验镜像
+    verification_test.go:27: rejected verify_result 只有负责取舍的人可以发起独立复验
+    verification_test.go:29: rejected verify_result 请核对待审核的成果和提交号
+    verification_test.go:30: rejected verify_result 请核对待审核的成果和提交号
+    verification_test.go:31: rejected verify_result 请核对待审核的成果和提交号
+    verification_test.go:32: rejected verify_result 请核对待审核的成果和提交号
+    verification_test.go:34: only enabled targets offer a check
+    verification_test.go:50: accepted exactly one sealed artifact
+    verification_test.go:51: rejected verify_result 已有独立复验正在运行，请稍后再试
+    verification_test.go:52: duplicate click replays the receipt
+    verification_test.go:55: late output cannot replace the first result
+    verification_test.go:56: check does not adopt or publish
+    verification_test.go:58: rejected verify_result 请核对待审核的成果和提交号
+--- PASS: TestReviewVerification (0.52s)
+=== RUN   TestCheckLimits
+--- PASS: TestCheckLimits (0.00s)
+=== RUN   TestA01A04A05B04
+    workflow_test.go:68: text leaves root active
+    workflow_test.go:69: rejected resolve 请填写决定理由
+    workflow_test.go:72: 800 → 600 review required, v1 retained
+    workflow_test.go:74: v2 confirmed
+    workflow_test.go:77: reopened by owner
+--- PASS: TestA01A04A05B04 (0.47s)
+=== RUN   TestB02B05A11A12B06
+    workflow_test.go:87: pending invitation retains owner
+    workflow_test.go:90: private project hidden
+    workflow_test.go:91: rejected settings 请检查管理权限及反馈期限
+    workflow_test.go:92: rejected save_note 仅当前问题负责人可以操作
+    workflow_test.go:96: feedback creates no dependency and preserves deadline
+    workflow_test.go:97: rejected pause 仅上层可暂停推进中的问题
+    workflow_test.go:108: concurrent acceptance exactly once
+    workflow_test.go:109: handoff epoch 2
+    workflow_test.go:110: previous identity rejected
+    workflow_test.go:112: prior evidence retained
+    workflow_test.go:114: rejected disable 请先完成交接和待办，不能移除目标决策人
+    workflow_test.go:121: rejected settings 请检查管理权限及反馈期限
+--- PASS: TestB02B05A11A12B06 (0.95s)
+=== RUN   TestA07A09A10B07
+    workflow_test.go:135: parent resolved, child reopened, parent notified once
+    workflow_test.go:136: one-shot subscription preserves dependency
+    workflow_test.go:138: timer and external remain
+    workflow_test.go:142: pause suppresses reminders
+    workflow_test.go:150: one reminder and one escalation
+--- PASS: TestA07A09A10B07 (1.06s)
+=== RUN   TestB11B12
+    workflow_test.go:170: route past unqualified parent
+    workflow_test.go:172: decline final
+    workflow_test.go:178: pause preserves existing grants
+    workflow_test.go:180: lost eligibility rerouted to creator
+    workflow_test.go:181: independent grant survives
+--- PASS: TestB11B12 (0.95s)
+=== RUN   TestA08B09B10
+    workflow_test.go:198: notify does not start
+    workflow_test.go:201: duplicate wake starts one run
+    workflow_test.go:202: rejected start 需要 Agent 负责人，且不能重复运行
+    workflow_test.go:211: delivery and handling separate
+    workflow_test.go:213: rejected start 需要 Agent 负责人，且不能重复运行
+    workflow_test.go:214: old run key rejected
+    workflow_test.go:216: stopping reservation survives restart reconciliation
+--- PASS: TestA08B09B10 (0.38s)
+PASS
+ok  	cosolve	6.660s
+PASS race and vet on ea7bdb192c1d
