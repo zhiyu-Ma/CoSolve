@@ -81,3 +81,48 @@ func TestA06A13B13B14B15(t *testing.T) {
 	s.assert(s.one("select stage from apply_operation where id=?", success.n("application")).s("stage") == "unknown" && d.head() == h0, "before ref change: preserved for review, no write")
 	s.deny("apply", 1, apply)
 }
+
+func TestReviewBoundRef(t *testing.T) {
+	s := setup(t)
+	repo := s.repo()
+	bare(repo)
+	seed := filepath.Join(s.dir, "seed")
+	git(s.dir, "init", "-b", "main", seed)
+	main := commitFile(seed, "main")
+	git(seed, "push", repo, "main")
+	git(seed, "checkout", "-b", "release")
+	base := commitFile(seed, "release")
+	git(seed, "push", repo, "release")
+	cfg := config()
+	d := Target{Project: 1, Repo: repo, Branch: "refs/heads/release"}
+	cfg.Targets["release"] = d
+	save := func() { check(os.WriteFile(os.Getenv("COLLAB_CONFIG"), []byte(jsonText(cfg)), 0600)) }
+	save()
+	s.do("register", 0, Row{"ref": "release"})
+	s.do("workspace", 1, Row{"environment": 2, "mode": "write"})
+	path := s.work(s.one("select folder from workspace where issue=1").s("folder"))
+	oid := commitFile(path, "change")
+	n := s.do("save_note", 1, Row{"kind": "artifact", "key": "code", "body": "test", "git": 1, "evidence": oid})
+	c := Row{"project": 1, "issue": 1, "artifact": n.n("note"), "environment": 2, "oid": oid}
+	read := func() Row { return s.review(Identity{User: "lead"}, c) }
+	s.gate.Lock()
+	r := read()
+	s.gate.Unlock()
+	s.assert(r.s("head") == base && r.s("branch") == d.Branch && r.n("checked") > 0 && r.s("repo") == "", "review uses registered branch outside command gate")
+	for key, bad := range (Row{"project": 2, "issue": 2, "artifact": 0, "environment": 1, "oid": main}) {
+		old := c[key]
+		c[key] = bad
+		s.assert(protect(func() { read() }) != nil, "wrong "+key)
+		c[key] = old
+	}
+	s.assert(protect(func() { s.review(Identity{User: "outsider"}, c) }) != nil, "nonmember denied")
+	cfg.Targets["release"] = cfg.Targets["sample"]
+	save()
+	s.assert(read()["head"] == nil, "changed configuration cannot fall back to main")
+	cfg.Targets["release"] = d
+	save()
+	git(repo, "update-ref", "-d", d.Branch, base)
+	r = read()
+	s.assert(r["head"] == nil && r.s("error") != "" && r.n("checked") > 0, "missing branch has no inferred head")
+	s.assert(git(repo, "rev-parse", "refs/heads/main") == main, "main unchanged")
+}

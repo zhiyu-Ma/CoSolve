@@ -7,6 +7,7 @@ const props=defineProps<{state:Item,issue:Item,snapshot:Item,request?:Item}>()
 const emit=defineEmits<{refresh:[]}>()
 const latest=computed(()=>{
  for(const e of recent(props.state.events||[])){
+   if(e.issue_id!==props.issue.id)continue
    if(e.kind!=='verify_result'&&e.kind!=='verify_finished')continue
    const r=parse(e.result)
    if(r.artifact===props.snapshot.artifact&&r.oid===props.snapshot.oid)
@@ -37,6 +38,7 @@ async function launch(){
 </script>
 
 <template>
+<small v-if="!latest">此提交暂无独立复验记录</small>
 <section v-if="enabled||latest" class="verify" :class="stage" aria-label="独立复验">
  <div class="check-row">
   <span v-if="running" class="spin"/>

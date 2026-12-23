@@ -1,8 +1,7 @@
 <script setup lang="ts">
 import {ref,computed,onMounted,nextTick,watch,defineAsyncComponent} from 'vue'
-import DiffView from "./DiffView.vue"
+import ReviewPanel from "./ReviewPanel.vue"
 import DevelopDialog from './DevelopDialog.vue'
-import VerificationPanel from './VerificationPanel.vue'
 import Dependencies from './Dependencies.vue'
 import {indexProject,matches as matchesIssue,pathTo,providerOptions,treeRows} from './relations'
 import {Bot,GitCommitHorizontal,ArrowRight,ChevronDown,Target,Waypoints,PanelLeft,ClipboardCheck,Inbox,Network,Search,Settings2,Layers,ChevronRight,UserRound,Clock3,Plus,LogOut,CheckCircle2,ArrowUpRight,X,History,BookOpen,FolderGit2,Activity} from 'lucide-vue-next'
@@ -85,7 +84,7 @@ function go(p:number,id=0,t=0,r=0){
 const expanded=ref(false),moreOpen=ref(false)
 const checking=ref(false),applying=ref(false),elapsed=ref(0)
 const pendingWrite=computed(()=>all('applications').some(a=>a.stage==='pending'))
-const receipt=computed(()=>recent(all('applications')).find(a=>a.executor_id===i.value.id))
+
 const blocked=computed(()=>applying.value||pendingWrite.value)
 let previewId=0
 let timer:number
@@ -94,6 +93,7 @@ const children=computed(()=>all('issues').filter(r=>r.parent_id===i.value.id))
 const feedback=computed(()=>related('events').filter(e=>['report_progress','send_feedback'].includes(e.kind)).slice(0,4))
 const requests=computed(()=>recent(all('requests')).filter(r=>r.issue_id===i.value.id||r.to_issue_id===i.value.id))
 const review=computed(()=>req.value&&artifact(req.value))
+const reviewSnapshot=computed(()=>review.value&&snap(review.value.id))
 const agent=computed(()=>find(all('members'),i.value.owner_id)?.kind==='agent')
 const primary=computed(()=>{
  const order=agent.value?['stop',...(!ws.value&&all('environments').length&&!run.value?['workspace']:[]),'start','send_feedback']:['confirm_resolution','resume','report_progress','assign','send_feedback']
@@ -101,10 +101,20 @@ const primary=computed(()=>{
 })
 const shortcuts=computed(()=>[primary.value,...(owner.value?['child']:[])])
 const extra=computed(()=>actions.value.filter(k=>!shortcuts.value.includes(k)))
-const chosenCode=computed(()=>requests.value.filter(r=>r.decision==='adopt'&&(r.to_issue_id||r.issue_id)===i.value.id).map(artifact).filter(n=>n&&snap(n.id)&&!all('applications').some(a=>a.artifact_id===n.id&&a.stage==='applied')))
+const selectedCode=ref(0)
+watch([pid,()=>i.value.id,()=>req.value?.id],()=>selectedCode.value=0)
+const results=computed(()=>{
+ const ids=all('requests').filter(r=>r.decision==='adopt'&&(r.to_issue_id||r.issue_id)===i.value.id)
+   .map(r=>({id:artifact(r)?.id,event:r.close_event_id}))
+ for(const a of all('applications'))if(a.executor_id===i.value.id)ids.push({id:a.artifact_id,event:a.event_id})
+ return [...new Set(ids.sort((a,b)=>b.event-a.event).map(r=>r.id))].filter(snap).map(id=>find(all('notes'),id)!)
+})
+const chosen=computed(()=>find(results.value,selectedCode.value)||results.value[0])
+const receipt=computed(()=>recent(all('applications')).find(a=>a.executor_id===i.value.id&&a.artifact_id===chosen.value?.id))
 function applyStep(n:Item){
  const environment=snap(n.id).environment
- const grants=related('grants').filter(g=>g.valid&&g.operation==='apply'&&g.environment_id===environment)
+ const resource=find(all('environments'),environment)?.branch
+ const grants=related('grants').filter(g=>g.valid&&g.operation==='apply'&&g.environment_id===environment&&g.resource===resource)
  if(grants.length)show('apply',{environment,artifact:n.id,grant:grants.length===1?grants[0].id:undefined})
  else show(can('grant_resources')?'grant':'request_grant',{environment})
 }
@@ -117,17 +127,21 @@ function route(){
  if(project!==pid.value&&project){op.value='';pid.value=project;refreshInBackground()}
 }
 window.addEventListener('hashchange',route)
+let refreshSequence=0,acceptedSequence=0
 async function refresh(){
- const epoch=projectEpoch
+ const epoch=projectEpoch,sequence=++refreshSequence
  try{
    const data=await api('state',{project:pid.value})
-   if(epoch!==projectEpoch)return false
+   if(epoch!==projectEpoch||sequence<acceptedSequence)return false
+   acceptedSequence=sequence
    if(projectFailure.value===err.value)err.value=''
    projectFailure.value=''
+   data.receivedAt=Math.floor(Date.now()/1000)
    s.value=data;pid.value=data.project?.id||0
    return true
  }catch(e:any){
-   if(epoch!==projectEpoch)return false
+   if(epoch!==projectEpoch||sequence<acceptedSequence)return false
+   acceptedSequence=sequence
    if(e.status===401&&s.value.user){
      op.value='';pid.value=0;s.value={};err.value='登录已过期，请重新登录。'
      return false
@@ -177,7 +191,7 @@ function show(k:string,more:Item={}){
  if(k==='workspace')f.mode='write'
  if(['grant','approve_grant'].includes(k))f.delegate=0
  if(k==='settings')f.seconds=s.value.project.feedback_seconds
- if(k==='grant'||k==='request_grant'){f.operation='apply';f.resource='refs/heads/main'}
+ if(k==='grant'||k==='request_grant'){f.operation='apply';f.resource=find(all('environments'),more.environment??all('environments')[0]?.id)?.branch||''}
  if(k==='apply'||k==='preview'||k==='workspace'||k==='grant'||k==='request_grant')f.environment=more.environment??all('environments')[0]?.id
  if(k==='grant'&&can('grant_resources'))f.grant=0
  if(k==='send_feedback')f.origin=0
@@ -219,11 +233,12 @@ const opts=(k:string):any[][]|undefined=>{
  case 'source':return codes(['issue','timer','external'])
  case 'environment':return all('environments').map(r=>[r.id,r.location])
  case 'artifact':return all('notes').filter(r=>adopted.value.includes(r.id)&&snap(r.id)?.environment===form.value.environment).map(r=>[r.id,'#'+r.id+' '+r.note_key+' v'+r.rev+' · '+r.evidence_ref])
- case 'grant':return [...(op.value==='grant'?[[0,'直接授予']]:[]),...all('grants').filter(g=>g.valid&&(op.value==='grant'?g.can_delegate:g.issue_id===i.value.id)).map(g=>[g.id,'#'+g.id+' · '+g.operation+' '+g.resource])]
+ case 'grant':return [...(op.value==='grant'?[[0,'直接授予']]:[]),...all('grants').filter(g=>g.valid&&(op.value==='grant'?g.can_delegate:g.issue_id===i.value.id&&(op.value!=='apply'||g.operation==='apply'&&g.environment_id===form.value.environment&&g.resource===find(all('environments'),form.value.environment)?.branch))).map(g=>[g.id,'#'+g.id+' · '+g.operation+' '+g.resource])]
  }
 }
 function change(k:string){
  if(k==='kind')form.value.key=form.value.kind==='overview'?'overview':''
+ if(k==='environment'&&form.value.operation==='apply')form.value.resource=find(all('environments'),form.value.environment)?.branch||''
  if(k==='environment'&&op.value==='apply'){delete form.value.grant;delete form.value.artifact;delete form.value.expected;preview()}
  if(k==='source')for(const key of ['provider','ref','next','period'])delete form.value[key]
 }
@@ -234,6 +249,7 @@ async function submitApply(f:Item){
  try{
    const result=await api('do',f)
    err.value=''
+   if(pid.value===f.project&&i.value.id===f.issue)selectedCode.value=f.artifact
    if(result.stage==='applied')msg.value='成果 #'+f.artifact+' 已应用到公共分支'
    else err.value=result.detail||'请核对应用记录'
  }catch(e:any){
@@ -333,24 +349,33 @@ const info:Record<string,string>={child:'选择 Codex 等智能助手后，可�
  <div class="meta"><span><Bot v-if="agent"/><UserRound v-else/>{{who(i.owner_id)}}{{i.owner_id===me?'（我）':''}}</span><span v-if="run"><Activity/>{{run.phase==='exited'?'运行结束':label(run.phase)}}</span><span v-if="i.next_feedback_at&&i.state==='active'"><Clock3/>下次反馈 {{dt(i.next_feedback_at)}}</span>
  <button class="link" v-if="req" @click="go(1,i.id)">进入问题 <ArrowUpRight/></button></div>
  <p class="warn" v-if="i.resolved_rev&&i.resolved_rev!==i.definition_rev">按第 {{i.resolved_rev}} 版已解决 · 第 {{i.definition_rev}} 版待复核</p>
- <div v-if="receipt" class="receipt" :class="receipt.stage" role="status">
- <b><CheckCircle2 v-if="receipt.stage==='applied'"/> 成果 #{{receipt.artifact_id}} · {{receipt.stage==='pending'?'正在应用':label(receipt.stage)}}</b>
- <small v-if="receipt.finished_at">　{{dt(receipt.finished_at)}}</small>
- <p v-if="receipt.stage==='applied'">已写入公共分支 · <code>{{snap(receipt.artifact_id)?.oid}}</code></p>
- <p v-else-if="receipt.detail">{{receipt.detail}}</p>
- </div>
- <div class="decision" v-if="req">
+ <section v-if="!req&&tab===0&&chosen" :class="receipt?['receipt',receipt.stage]:'decision'">
+ <label v-if="results.length>1">核对已采用成果
+ <select v-model="selectedCode"><option disabled :value="0">最近处理 · #{{results[0]?.id}}</option>
+ <option v-for="n in results" :key="n.id" :value="n.id">#{{n.id}} · {{env(snap(n.id).environment)}} · {{n.note_key}} v{{n.rev}}</option></select></label>
+ <details :key="chosen.id" class="submission">
+ <summary>{{receipt?.stage==='applied'?'历史写入回执':'已采用'}} · 查看成果说明</summary>
+ <p>{{chosen.body}}</p><p v-if="chosen.context">{{chosen.context}}</p>
+ </details>
+ <ReviewPanel :key="chosen.id" :snapshot="snap(chosen.id)" :state="s" @refresh="refreshInBackground"/>
+ <div class="buttons" v-if="owner&&(!receipt||receipt.stage==='failed')">
+ <button class="primary" @click="applyStep(chosen)">核对授权与应用 <ArrowRight/></button>
+ <small>写入公共分支前，需要有效授权和单独确认。</small></div>
+ </section>
+ <div class="decision" :class="{audit:reviewSnapshot}" v-if="req">
  <div class="line"><span class="tile"><ClipboardCheck/></span><div><h3>{{req.kind==='adoption'?'审核成果':label(req.kind)}} · {{who(req.actor_id)}}</h3><small>{{dt(req.created_at)}} 提交</small></div><span class="spacer"/><em>等待你决定</em></div>
- <p>{{req.reason||'请核对该问题的要求和负责人安排。'}}</p>
+ <p v-if="!reviewSnapshot">{{req.reason||'请核对该问题的要求和负责人安排。'}}</p>
  <p v-if="req.kind==='grant'">{{env(req.environment_id)}} · {{req.operation}} · {{req.resource}} · {{req.requested_until?dt(req.requested_until):'未指定期限'}}</p>
  <p v-if="req.stage==='processing'">邀请已逾期，请及时处理。</p>
- <article v-if="review"><b>{{snap(review.id)?'代码变更':review.note_key}} · v{{review.rev}}</b><p>{{review.body}}</p><p v-if="review.context">{{review.context}}</p>
- <small><GitCommitHorizontal/> {{review.evidence_ref}}</small><DiffView v-if="snap(review.id)" :diff="snap(review.id).diff"/>
- <VerificationPanel v-if="snap(review.id)" :key="review.id" :snapshot="snap(review.id)" :issue="i" :state="s" :request="req" @refresh="refreshInBackground"/>
- </article>
+ <template v-if="review&&reviewSnapshot">
+ <p>{{review.body}}</p>
+ <ReviewPanel :key="review.id" :snapshot="reviewSnapshot" :state="s" :request="req" @refresh="refreshInBackground"/>
+ <details class="submission" v-if="req.reason||review.context"><summary>提交说明</summary><p>{{req.reason}}</p><p>{{review.context}}</p></details>
+ </template>
+ <article v-else-if="review"><b>{{review.note_key}} · v{{review.rev}}</b><p>{{review.body}}</p><p v-if="review.context">{{review.context}}</p>
+ <small><GitCommitHorizontal/> {{review.evidence_ref}}</small></article>
  <div class="buttons"><button v-for="(k,index) in answer[req.kind]" :class="{primary:!index}" @click="show(k,{request:req.id})">{{label(k)}}</button><small v-if="review&&snap(review.id)">采用只记录选择，公共分支保持不变。</small></div></div>
  <template v-else>
- <div class="decision" v-if="owner" v-for="n in chosenCode"><b>已采用 · {{env(snap(n.id).environment)}} · 成果 #{{n.id}}</b><p>{{n.body}}</p><DiffView :diff="snap(n.id).diff"/><div class="buttons"><button class="primary" @click="applyStep(n)">核对授权与应用 <ArrowRight/></button><small>写入公共分支前，需要有效授权和单独确认。</small></div></div>
  <button class="list" v-for="r in requests.filter(q=>open(q)&&q.recipient_id===me)" @click="go(0,r.issue_id,0,r.id)"><ClipboardCheck/>待我处理 · {{label(r.kind)}}<ChevronRight/></button>
  <p class="warn" v-if="agent&&!run&&upper">{{ws?'已准备工作区，可以启动':'如需修改代码，先创建独立可写环境，再启动'}} {{who(i.owner_id)}}。<button v-if="!ws" class="link" @click="go(1,i.id,3)">查看环境</button></p>
  </template>
@@ -370,8 +395,8 @@ const info:Record<string,string>={child:'选择 Codex 等智能助手后，可�
  <template v-if="tab===1">
  <div class="buttons" v-if="owner"><button class="primary" @click="show('save_note')">保存认知</button><button @click="show('artifact')">提交成果</button></div>
  <p v-if="!notes.length">还没有认知或证据。</p>
- <article v-for="n in notes" :key="n.id"><h3>{{n.note_key}} · v{{n.rev}} <em v-if="adopted.includes(n.id)">已采用</em></h3><p>{{n.body}}</p><p>{{n.context}}</p><small>#{{n.id}} · {{n.evidence_ref}} · 事件 #{{n.event_id}}</small><DiffView v-if="snap(n.id)" :diff="snap(n.id).diff"/>
- <VerificationPanel v-if="snap(n.id)" :snapshot="snap(n.id)" :state="s" :issue="i"/>
+ <article v-for="n in notes" :key="n.id"><h3>{{n.note_key}} · v{{n.rev}} <em v-if="adopted.includes(n.id)">已采用</em></h3><p>{{n.body}}</p><p>{{n.context}}</p><small>#{{n.id}} · {{n.evidence_ref}} · 事件 #{{n.event_id}}</small>
+ <ReviewPanel compact v-if="snap(n.id)" :snapshot="snap(n.id)" :state="s" @refresh="refreshInBackground"/>
  </article>
  </template>
  <template v-if="tab===2">

@@ -223,3 +223,36 @@ func (a *App) workspace(x *Action, post *func()) {
 func (a *App) snapshot(x *Action, n int64, post *func()) {
 	x.exec("insert into snapshot select ?,environment,?,? from workspace where issue=?", n, x.c.s("evidence"), x.pre.diff, x.id)
 }
+
+// Review reads only the sealed result's registered ref. Slow Git operations
+// must not hold either the SQLite transaction or the command gate.
+func (a *App) review(auth Identity, c Row) Row {
+	var d Target
+	var bindingErr error
+	validate := func(t Tx) {
+		x := t.bind(auth, c.n("project"))
+		require(t.has(`select 1 from snapshot s join note n on n.id=s.artifact
+			join environment e on e.id=s.environment and e.project_id=n.project_id
+			where n.project_id=? and n.issue_id=? and n.kind='artifact'
+			and s.artifact=? and s.environment=? and s.oid=?`,
+			x.p, c.n("issue"), c.n("artifact"), c.n("environment"), c.s("oid")), "请重新选择项目成果")
+		bindingErr = protect(func() { d = t.bound(x.p, c.n("environment")) })
+	}
+	a.tx(validate)
+	result := Row{"version": version}
+	if bindingErr == nil {
+		target := d
+		var head string
+		err := protect(func() { head = d.head() })
+		result["checked"] = now()
+		a.tx(validate)
+		if err == nil && bindingErr == nil && d.Repo == target.Repo && d.Branch == target.Branch && oidPattern.MatchString(head) {
+			result["head"] = head
+			result["branch"] = d.Branch
+			return result
+		}
+	}
+	result["checked"] = now()
+	result["error"] = "无法读取公共分支，请检查目标绑定和 Git 引用"
+	return result
+}
