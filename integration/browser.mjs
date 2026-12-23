@@ -53,7 +53,7 @@ try{
  const click=(p,text)=>p.getByRole('button',{name:text,exact:true}).first().click()
  const shot=async(p,name)=>{
   await p.waitForTimeout(250)
-  await p.screenshot({path:join(dest,name+'.png'),fullPage:true,timeout:120000})
+  await p.screenshot({path:join(dest,name+'.png'),fullPage:false,timeout:120000})
   console.log('screen',name,p.url())
  }
  const api=async(p,op,data={})=>{
@@ -137,6 +137,30 @@ try{
  await act(a,'disable',0,{person:2})
  const stale=await b.request.post(url+'/api/state',{data:{project:1}})
  assert.equal(stale.status(),409)
+ await act(a,'settings',0,{seconds:12})
+ await act(a,'report_progress',1,{next:Math.floor(Date.now()/1000)+2})
+ await a.goto(url+'/#1/0/0/0/0')
+ async function process(kind,button,file){
+   const decision=a.locator('.decision').filter({hasText:kind})
+   await decision.waitFor({timeout:50000})
+   await shot(a,file)
+   await decision.getByRole('button',{name:button}).click()
+   await a.locator('dialog textarea').fill('核实当前证据，追加观察一轮。')
+   await confirm(a)
+   console.log('processed',kind)
+ }
+ await process('待反馈','报告进展','11-reminder')
+ await act(a,'report_progress',1,{next:Math.floor(Date.now()/1000)+2})
+ await process('上层取舍','提交评价','12-escalation')
+ await act(a,'resolve',1)
+ await process('根问题评价','提交评价','13-evaluation')
+ await reload(a)
+ await click(a,'目标与问题')
+ await click(a,'重新打开')
+ await a.locator('dialog .primary').click()
+ await a.locator('dialog .error').waitFor()
+ await shot(a,'14-error')
+ await cancel(a)
  assert.deepEqual(errors,[])
  console.log('PASS browser, two isolated sessions, narrow viewport, invite, adoption, project isolation')
 }finally{
