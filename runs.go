@@ -1,0 +1,202 @@
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"log"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+)
+
+func (x *Action) reserve(reminder int64, reason string) int64 {
+	r := x.one("select ref from participant where id=? and enabled and kind='agent'", x.issue.n("owner_id"))
+	require(r != nil && !x.has("select 1 from run where issue_id=? and ended_at is null", x.id), "需要 Agent 负责人，且不能重复运行")
+	require(config().Profiles[r.s("ref")].Image != "", "未配置对应的运行环境")
+	return x.exec(`insert into run(project_id,issue_id,agent_id,owner_epoch,phase,config_snapshot,started_at,reminder_id,runtime_ref)
+ values(?,?,?,?,'starting',?,unixepoch(),?,?)`, x.p, x.id, x.issue.n("owner_id"), x.issue.n("owner_epoch"), jsonText(Row{"profile": r.s("ref"), "reason": reason}), null(reminder), "cosolve-"+token()[:24])
+}
+func (x *Action) stop() {
+	x.exec("delete from run_auth where run_id in (select id from run where issue_id=?)", x.id)
+	x.exec("update run set phase='stopping' where issue_id=? and ended_at is null", x.id)
+}
+func (t Tx) system(p, id int64, kind, reason string) int64 {
+	e, _ := t.record(p, 0, 0, 0, id, Row{"action": kind, "reason": reason, "command": token()})
+	t.finish(e, Row{})
+	return e
+}
+func (a *App) end(r Row, session string, err error, confirmed bool) {
+	a.gate.Lock()
+	defer a.gate.Unlock()
+	a.tx(func(t Tx) {
+		id, i, p := r.n("id"), r.n("issue_id"), r.n("project_id")
+		current := t.one("select * from run where id=? and ended_at is null", id)
+		if current == nil {
+			return
+		}
+		t.exec("delete from run_auth where run_id=?", id)
+		if !confirmed {
+			t.exec("update run set phase='unknown' where id=?", id)
+			return
+		}
+		phase, detail := "exited", "运行完成"
+		if err != nil {
+			phase = "failed"
+			detail = err.Error()
+		}
+		stopped := current.s("phase") == "stopping"
+		if stopped {
+			detail = "已确认停止"
+			phase = "exited"
+		}
+		t.exec("update run set phase=?,ended_at=unixepoch(),session_ref=?,exit_reason=? where id=?", phase, session, detail, id)
+		t.system(p, i, "run_"+phase, fmt.Sprintf("运行 #%d · %s", id, detail))
+		if !stopped && !t.has("select 1 from activity where run_id=? and kind='report_progress'", id) {
+			t.exec("update issue set next_feedback_at=unixepoch() where id=? and state='active' and not exists(select 1 from tracking where issue=? and escalated=1)", i, i)
+			if r.n("reminder_id") != 0 {
+				t.exec("update request set due_at=unixepoch() where id=? and stage='open'", r.n("reminder_id"))
+			}
+		}
+	})
+}
+func (a *App) launch(r Row) {
+	var session string
+	var failed error
+	defer func() {
+		if v := recover(); v != nil {
+			log.Print("launch: ", v)
+			failed = fmt.Errorf("运行配置或启动失败")
+		}
+		confirmed := stopContainer(r.s("runtime_ref"))
+		if e := protect(func() { a.end(r, session, failed, confirmed) }); e != nil {
+			log.Print(e)
+		}
+	}()
+	id, i := r.n("id"), r.n("issue_id")
+	var opt Row
+	check(json.Unmarshal([]byte(r.s("config_snapshot")), &opt))
+	c := config()
+	j := job{Name: r.s("runtime_ref"), Key: token(), URL: c.MCP, Profile: c.Profiles[opt.s("profile")]}
+	require(j.URL != "" && j.Profile.Image != "", "请配置容器可达的 MCP 地址与镜像")
+	var w Row
+	a.tx(func(t Tx) {
+		w = t.one("select * from workspace where issue=?", i)
+		j.Session = t.one("select session_ref from run where issue_id=? and owner_epoch=? and ended_at is not null order by id desc limit 1", i, r.n("owner_epoch")).s("session_ref")
+	})
+	if w != nil {
+		j.Mounts = append(j.Mounts, Mount{a.work(w.s("folder")), "/work", w.s("mode") == "read"})
+	}
+	// Retain only this epoch's private session directory.
+	sessions := filepath.Join(a.dir, "sessions", fmt.Sprint(i), fmt.Sprint(r.n("owner_epoch")))
+	check(os.MkdirAll(sessions, 0700))
+	j.Mounts = append(j.Mounts, Mount{sessions, "/home/agent/sessions", false})
+	j.Started = func() bool {
+		a.gate.Lock()
+		defer a.gate.Unlock()
+		ok := false
+		a.tx(func(t Tx) {
+			if !t.has("select 1 from run where id=? and phase='starting'", id) {
+				return
+			}
+			t.exec("update run set phase='running' where id=?", id)
+			t.exec("insert into run_auth values(?,?)", id, digest(j.Key))
+			t.system(r.n("project_id"), i, "running", fmt.Sprint("运行 #", id))
+			ok = true
+		})
+		if ok {
+			j.Input = "你是项目协同中问题的负责人。请用 collab 的 get_issue 读取最新上下文。仅处理自己负责的问题，其他记录仅作参考。不要读取凭据。先复现再验证。必须用 report_progress 明确报告进展，save_note 保存 overview 和证据，代码用 git commit 后用 save_note 提交 kind=artifact, git=1, evidence=完整提交号, key=code。达到标准时用 resolve 明确解决。取舍、授权和公共写入交给上层。所有变更使用唯一 command、对应 issue 和最新 version，冲突请重新读取。工作目录 /work。运行原因：" + opt.s("reason") + "。当前记录：" + jsonText(a.context(Identity{Key: j.Key}))
+		}
+		return ok
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Minute)
+	defer cancel()
+	session, failed = j.execute(ctx)
+}
+func (a *App) context(auth Identity) Row {
+	data := a.read(auth, 0)
+	origin := data.n("origin")
+	for _, key := range []string{"events", "runs", "notes", "deliveries", "requests", "revisions", "grants", "workspaces", "subscriptions"} {
+		rows := data[key].([]Row)
+		subset := []Row{}
+		for _, r := range rows {
+			if r.n("issue_id") == origin || r.n("issue") == origin || r.n("receiver_id") == origin || r.n("to_issue_id") == origin {
+				subset = append(subset, r)
+			}
+		}
+		if len(subset) > 30 {
+			subset = subset[len(subset)-30:]
+		}
+		data[key] = subset
+	}
+	delete(data, "snapshots")
+	return data
+}
+
+var specs = map[string]string{
+	"get_issue": "读取当前问题上下文、版本和待办", "search": "读取项目问题、认知和证据历史",
+	"child": "拆分子问题 title criteria scope person", "assign": "指定子问题负责人 person", "withdraw": "撤回邀请 request",
+	"report_progress": "报告自身进展 reason，可选 next 为下次反馈 UTC 秒", "send_feedback": "向任意问题 issue 反馈 reason",
+	"save_note": "追加认知版本 key kind(overview/detail/artifact) body context evidence，概览 key=overview，提交Git成果 git=1 且 evidence 为完整提交号",
+	"resolve":   "显式解决自身问题，必须 reason", "reopen": "重开，必须 reason", "confirm_resolution": "确认旧结论仍适用，必须 reason",
+	"pause": "暂停直接子问题", "resume": "恢复直接子问题", "terminate": "终止直接子问题", "redefine": "更改子问题定义 title scope criteria reason",
+	"start": "启动子问题 Agent", "stop": "停止子问题 Agent", "depend": "建立依赖 provider", "unlink": "解除依赖 provider",
+	"subscribe": "订阅 source=issue/timer/external provider ref event_kind mode=record/notify/wake next period once", "unsubscribe": "删除订阅 subscription",
+	"receive": "确认送达 event", "handle": "显式处理 event", "evaluate": "上层取舍 request", "adopt": "采用指定请求 request 的版本", "decline_result": "放弃 request",
+	"request_grant": "申请权限 environment operation resource until", "grant": "下放给子问题 grant environment operation resource until delegate",
+	"approve_grant": "批准申请 request delegate until", "decline_grant": "拒绝申请 request", "revoke": "撤回下放 grant",
+	"preview": "核对公共目标和差异 environment", "workspace": "准备工作区 environment mode=read/write", "recycle": "回收 confirm=基线提交",
+	"apply": "显式快进执行问题的已采用成果 artifact grant expected", "manual": "记录人工操作 grant reason",
+}
+
+func schema(name, desc string) Row {
+	props := Row{}
+	fields := "command issue version reason"
+	if name == "get_issue" || name == "search" {
+		fields = ""
+	} else if name == "preview" {
+		fields = "issue environment"
+	} else {
+		fields += " " + desc
+	}
+	for _, k := range strings.Fields("command issue version reason title criteria scope person request next key kind body context evidence git provider source ref event_kind mode period once subscription event environment operation resource until grant delegate confirm artifact expected") {
+		if !strings.Contains(fields, k) {
+			continue
+		}
+		typ := "integer"
+		if strings.Contains(" command reason title criteria scope key kind body context evidence source ref event_kind mode operation resource confirm expected ", " "+k+" ") {
+			typ = "string"
+		}
+		props[k] = Row{"type": typ}
+	}
+	return Row{"name": name, "description": desc + "。写入要有 command、issue、version、reason。", "inputSchema": Row{"type": "object", "properties": props, "additionalProperties": false}}
+}
+func (a *App) tools(w http.ResponseWriter, r *http.Request) {
+	auth := Identity{Key: bearer(r)}
+	if auth.Key == "" || protect(func() { a.tx(func(t Tx) { t.bind(auth, 0) }) }) != nil {
+		w.WriteHeader(401)
+		return
+	}
+	mcp(w, r, func(method, name string, args Row) any {
+		if method == "tools/list" {
+			out := []Row{}
+			for k, v := range specs {
+				out = append(out, schema(k, v))
+			}
+			return out
+		}
+		require(specs[name] != "", "未知工具")
+		switch name {
+		case "get_issue":
+			return a.context(auth)
+		case "search":
+			return a.read(auth, 0)
+		case "preview":
+			return a.preview(auth, args)
+		}
+		args["action"] = name
+		return a.command(auth, args)
+	})
+}
