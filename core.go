@@ -10,6 +10,7 @@ func (a *App) command(auth Identity, c Row) Row {
 	defer a.gate.Unlock()
 	var res Row
 	var post func()
+	pre := a.prepare(auth, c)
 	a.tx(func(t Tx) {
 		op := required(c, "action")
 		if op == "project" && auth.User != "" {
@@ -17,6 +18,7 @@ func (a *App) command(auth Identity, c Row) Row {
 			return
 		}
 		x := t.bind(auth, c.n("project"))
+		x.pre = pre
 		x.op = op
 		x.c = c
 		x.id = c.n("issue")

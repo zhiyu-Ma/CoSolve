@@ -119,6 +119,7 @@ func required(c Row, k string) string {
 }
 
 type Action struct {
+	pre prepared
 	Tx
 	p, me, run, origin, id, event int64
 	project, issue, c, res        Row
