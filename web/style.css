@@ -183,3 +183,8 @@ main,dialog{padding:16px}
 .crumb{flex-wrap:wrap}
 .build{float:none}
 }
+.decision.audit{padding:16px 20px}
+.audit>p,.audit>.buttons{margin:10px 0 0}
+.submission{margin:4px 0;padding:0;border:0}
+.receipt .submission{color:inherit}
+@media(max-width:520px){.decision.audit{padding:10px}}

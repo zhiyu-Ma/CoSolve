@@ -93,6 +93,7 @@ const children=computed(()=>all('issues').filter(r=>r.parent_id===i.value.id))
 const feedback=computed(()=>related('events').filter(e=>['report_progress','send_feedback'].includes(e.kind)).slice(0,4))
 const requests=computed(()=>recent(all('requests')).filter(r=>r.issue_id===i.value.id||r.to_issue_id===i.value.id))
 const review=computed(()=>req.value&&artifact(req.value))
+const reviewSnapshot=computed(()=>review.value&&snap(review.value.id))
 const agent=computed(()=>find(all('members'),i.value.owner_id)?.kind==='agent')
 const primary=computed(()=>{
  const order=agent.value?['stop',...(!ws.value&&all('environments').length&&!run.value?['workspace']:[]),'start','send_feedback']:['confirm_resolution','resume','report_progress','assign','send_feedback']
@@ -126,17 +127,21 @@ function route(){
  if(project!==pid.value&&project){op.value='';pid.value=project;refreshInBackground()}
 }
 window.addEventListener('hashchange',route)
+let refreshSequence=0,acceptedSequence=0
 async function refresh(){
- const epoch=projectEpoch
+ const epoch=projectEpoch,sequence=++refreshSequence
  try{
    const data=await api('state',{project:pid.value})
-   if(epoch!==projectEpoch)return false
+   if(epoch!==projectEpoch||sequence<acceptedSequence)return false
+   acceptedSequence=sequence
    if(projectFailure.value===err.value)err.value=''
    projectFailure.value=''
+   data.receivedAt=Math.floor(Date.now()/1000)
    s.value=data;pid.value=data.project?.id||0
    return true
  }catch(e:any){
-   if(epoch!==projectEpoch)return false
+   if(epoch!==projectEpoch||sequence<acceptedSequence)return false
+   acceptedSequence=sequence
    if(e.status===401&&s.value.user){
      op.value='';pid.value=0;s.value={};err.value='登录已过期，请重新登录。'
      return false
@@ -348,22 +353,27 @@ const info:Record<string,string>={child:'选择 Codex 等智能助手后，可�
  <label v-if="results.length>1">核对已采用成果
  <select v-model="selectedCode"><option disabled :value="0">最近处理 · #{{results[0]?.id}}</option>
  <option v-for="n in results" :key="n.id" :value="n.id">#{{n.id}} · {{env(snap(n.id).environment)}} · {{n.note_key}} v{{n.rev}}</option></select></label>
- <h3>{{receipt?.stage==='applied'?'历史写入回执':'已采用'}} · 成果 #{{chosen.id}}</h3>
- <p>{{chosen.body}}</p>
+ <details :key="chosen.id" class="submission">
+ <summary>{{receipt?.stage==='applied'?'历史写入回执':'已采用'}} · 查看成果说明</summary>
+ <p>{{chosen.body}}</p><p v-if="chosen.context">{{chosen.context}}</p>
+ </details>
  <ReviewPanel :key="chosen.id" :snapshot="snap(chosen.id)" :state="s" @refresh="refreshInBackground"/>
  <div class="buttons" v-if="owner&&(!receipt||receipt.stage==='failed')">
  <button class="primary" @click="applyStep(chosen)">核对授权与应用 <ArrowRight/></button>
  <small>写入公共分支前，需要有效授权和单独确认。</small></div>
  </section>
- <div class="decision" v-if="req">
+ <div class="decision" :class="{audit:reviewSnapshot}" v-if="req">
  <div class="line"><span class="tile"><ClipboardCheck/></span><div><h3>{{req.kind==='adoption'?'审核成果':label(req.kind)}} · {{who(req.actor_id)}}</h3><small>{{dt(req.created_at)}} 提交</small></div><span class="spacer"/><em>等待你决定</em></div>
- <p>{{req.reason||'请核对该问题的要求和负责人安排。'}}</p>
+ <p v-if="!reviewSnapshot">{{req.reason||'请核对该问题的要求和负责人安排。'}}</p>
  <p v-if="req.kind==='grant'">{{env(req.environment_id)}} · {{req.operation}} · {{req.resource}} · {{req.requested_until?dt(req.requested_until):'未指定期限'}}</p>
  <p v-if="req.stage==='processing'">邀请已逾期，请及时处理。</p>
- <article v-if="review"><b>{{snap(review.id)?'代码变更':review.note_key}} · v{{review.rev}}</b><p>{{review.body}}</p><p v-if="review.context">{{review.context}}</p>
- <small v-if="!snap(review.id)"><GitCommitHorizontal/> {{review.evidence_ref}}</small>
- <ReviewPanel v-if="snap(review.id)" :key="review.id" :snapshot="snap(review.id)" :state="s" :request="req" @refresh="refreshInBackground"/>
- </article>
+ <template v-if="review&&reviewSnapshot">
+ <p>{{review.body}}</p>
+ <ReviewPanel :key="review.id" :snapshot="reviewSnapshot" :state="s" :request="req" @refresh="refreshInBackground"/>
+ <details class="submission" v-if="req.reason||review.context"><summary>提交说明</summary><p>{{req.reason}}</p><p>{{review.context}}</p></details>
+ </template>
+ <article v-else-if="review"><b>{{review.note_key}} · v{{review.rev}}</b><p>{{review.body}}</p><p v-if="review.context">{{review.context}}</p>
+ <small><GitCommitHorizontal/> {{review.evidence_ref}}</small></article>
  <div class="buttons"><button v-for="(k,index) in answer[req.kind]" :class="{primary:!index}" @click="show(k,{request:req.id})">{{label(k)}}</button><small v-if="review&&snap(review.id)">采用只记录选择，公共分支保持不变。</small></div></div>
  <template v-else>
  <button class="list" v-for="r in requests.filter(q=>open(q)&&q.recipient_id===me)" @click="go(0,r.issue_id,0,r.id)"><ClipboardCheck/>待我处理 · {{label(r.kind)}}<ChevronRight/></button>

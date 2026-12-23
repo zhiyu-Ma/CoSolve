@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import {computed,ref,watch} from 'vue'
+import {computed,onUnmounted,ref,watch} from 'vue'
 import {api,dt,find,label,parse,recent,type Item} from './model'
 import DiffView from './DiffView.vue'
 import VerificationPanel from './VerificationPanel.vue'
@@ -34,6 +34,7 @@ const opened=ref(!props.compact)
 const check=ref<Item>()
 const denied=ref(false)
 let generation=0
+onUnmounted(()=>generation++)
 async function inspect(){
  const id=++generation
  check.value=undefined
@@ -51,6 +52,7 @@ async function inspect(){
 watch(()=>[props.state.project.id,props.snapshot.artifact,props.snapshot.oid,props.snapshot.environment,
  applications.value[0]?.id,applications.value[0]?.stage,opened.value].join('/'),()=>{
  generation++
+ denied.value=false
  if(opened.value)inspect()
 },{immediate:true})
 </script>
@@ -58,37 +60,61 @@ watch(()=>[props.state.project.id,props.snapshot.artifact,props.snapshot.oid,pro
 <template>
 <button v-if="!opened" @click="opened=true">核对成果与版本</button>
 <section v-else-if="!denied" class="review" aria-label="成果与版本核对">
- <b>成果 #{{note.id}} · {{note.note_key}} v{{note.rev}} · {{env.location}}</b>
- <code>{{snapshot.oid}}</code>
- <DiffView :diff="snapshot.diff"/>
- <VerificationPanel :snapshot="snapshot" :issue="issue" :state="state" :request="request" @refresh="emit('refresh')"/>
- <div><b>{{decision?.decision==='adopt'?'已采用 · ':''}}{{next}}</b>
- <small v-if="decision?.decision">{{who(find(state.events,decision.close_event_id)?.actor_id)}} · {{decision.outcome}}</small></div>
- <div v-for="a in applications" :key="a.id">
-  <b>应用 #{{a.id}} · {{a.stage==='pending'?'正在应用':label(a.stage)}}</b>
-  <small>授权 #{{a.grant_id}} · {{a.finished_at?dt(a.finished_at):'尚无完成时间'}} {{a.detail}}</small>
+ <div class="candidate">
+  <b>封存提交 · 成果 #{{note.id}} · {{note.note_key}} v{{note.rev}}</b>
+  <code>{{snapshot.oid}}</code>
+  <VerificationPanel :snapshot="snapshot" :issue="issue" :state="state" :request="request" @refresh="emit('refresh')"/>
+  <DiffView :diff="snapshot.diff"/>
  </div>
- <small v-if="!applications.length">暂无应用回执</small>
- <div class="reference">
-  <b>公共分支 · {{env.branch}}</b>
-  <small>只读 Git 核对 · {{env.location}} {{check?.checked?dt(check.checked):''}}</small>
-  <span v-if="!check" role="status">正在核对…</span>
-  <span v-else-if="check.error" class="error">{{check.error}} · 当前提交未知</span>
-  <template v-else>
-   <code>{{check.head}}</code>
-   <strong>{{check.head===snapshot.oid?'当前指向此成果':'当前与此成果不同'}}</strong>
-  </template>
-  <button class="link" :disabled="!check" @click="inspect">重新核对分支</button>
+ <div class="live">
+  <div class="reference">
+   <b>公共分支 · {{env.branch}}</b>
+   <span v-if="!check" role="status">正在核对…</span>
+   <span v-else-if="check.error" class="error">{{check.error}} · 当前提交未知</span>
+   <template v-else>
+    <code>{{check.head}}</code>
+    <strong>{{check.head===snapshot.oid?'当前指向此成果':'当前与此成果不同'}}</strong>
+   </template>
+   <small>只读 Git 核对 · {{env.location}} {{check?.checked?dt(check.checked):''}}
+    <button class="link" :disabled="!check" @click="inspect">重新核对分支</button>
+   </small>
+  </div>
+  <div class="service">
+   <b>服务运行版 · {{state.version||'未知'}}</b>
+   <small>服务自报 · 项目状态接收于 {{dt(state.receivedAt)}}</small>
+   <small>与此成果的部署关系尚未核实</small>
+  </div>
  </div>
- <div><b>服务运行版 · {{check?.version||state.version}}</b>
- <small>CoSolve 服务自报 · 与此成果的部署关系尚未核实</small></div>
+ <div class="next">
+  <b>{{decision?.decision==='adopt'?'已采用 · ':''}}{{next}}</b>
+  <small v-if="!applications.length">暂无应用回执</small>
+  <details v-if="decision?.decision||applications.length">
+   <summary>取舍记录 · {{applications.length}} 条应用记录</summary>
+   <small v-if="decision?.decision">{{who(find(state.events,decision.close_event_id)?.actor_id)}} · {{decision.outcome}}</small>
+   <div v-for="a in applications" :key="a.id">
+    <b>应用 #{{a.id}} · {{a.stage==='pending'?'正在应用':label(a.stage)}}</b>
+    <small>授权 #{{a.grant_id}} · {{a.finished_at?dt(a.finished_at):'尚无完成时间'}} {{a.detail}}</small>
+   </div>
+  </details>
+ </div>
 </section>
 </template>
 
 <style scoped>
-.review{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;margin:12px 0;overflow-wrap:anywhere;color:var(--ink,#22354a);font-weight:400;white-space:normal}
-.review code,.review small{display:block;white-space:normal;overflow-wrap:anywhere}
-.reference{padding:12px;border-radius:10px;background:#f2f6fa}
-.reference code{margin:6px 0}
-.reference button{display:block;margin-top:6px}
+.review{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 20px;margin:10px 0;padding:16px;background:white;border-radius:10px;overflow-wrap:anywhere;color:#22354a;font-weight:400;white-space:normal;font-size:14px}
+.review code,.review small,.reference span{display:block;white-space:normal;overflow-wrap:anywhere}
+.review code{font-size:13px;margin:4px 0;color:#334c79}
+.review details,.review :deep(.diff){margin:6px 0 0;padding:0;border:0}
+.review :deep(.verify){margin:6px 0;padding:8px}
+.reference strong{color:#3651b2;font-size:13px}
+.service,.next{border-top:1px solid var(--line);padding-top:9px}
+.service{margin-top:8px}
+.next{grid-column:1/-1;display:flex;align-items:baseline;gap:6px 14px;flex-wrap:wrap}
+.next>b{color:#3047ae}
+.next details{margin:0}
+.next details[open]{flex-basis:100%}
+@media(max-width:960px){
+ .review{grid-template-columns:minmax(0,1fr);padding:10px}
+ .live{border-top:1px solid var(--line);padding-top:9px}
+}
 </style>
