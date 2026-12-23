@@ -55,6 +55,31 @@ export async function verifyGraphs({a,b,api,url,shot,confirm}) {
  }
  a.setDefaultTimeout(15000)
  try {
+   // One feedback event belongs to both goals. Confirm it only in the sender's goal.
+   await act(b,'redefine',target,{title:'避免重复扣款',criteria:'补充跨租户回放'})
+   const shared=await act(a,'send_feedback',side,{origin:focus,reason:'跨目标核对结算样本'})
+   const recap=a.locator('.recap')
+   const visit=async(id,other)=>{
+     await a.goto(url+'/#'+[project,1,id,0,0].join('/'))
+     await recap.locator('[data-issue="'+id+'"]').waitFor()
+     assert.equal(await recap.locator('[data-issue="'+other+'"]').count(),0)
+     assert.ok(!(await recap.innerText()).includes('核对双端样本'))
+     await recap.locator('.changes summary').click()
+     await recap.locator('.change').first().waitFor()
+   }
+   await visit(left,right)
+   const feedback=recap.locator('[data-event="'+shared.event+'"]')
+   assert.match(await feedback.innerText(),/跨目标核对结算样本/)
+   await recap.getByRole('button',{name:/确认已看/}).click()
+   assert.equal(await feedback.count(),0)
+   const remaining=await recap.locator('.changes summary').innerText()
+   await visit(right,left)
+   assert.match(await feedback.innerText(),/跨目标核对结算样本/)
+   assert.match(await recap.locator('[data-issue="'+target+'"]').innerText(),/待复核 · v2[\s\S]*按 v1 已解决/)
+   await a.goto(url+'/#'+[project,1,left,0,0].join('/'))
+   await recap.locator('[data-issue="'+left+'"]').waitFor()
+   assert.equal(await recap.locator('.changes summary').innerText(),remaining)
+   console.log('PASS cross-goal read isolation and project switch')
    await a.goto(path(focus))
    await selected(focus).waitFor()
    await fit()
