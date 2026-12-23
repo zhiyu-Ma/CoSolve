@@ -1,0 +1,19 @@
+2026/12/23 11:18:42 CoSolve 5c78cf1f8870 0.0.0.0:59021
+{'status': 'ok', 'version': '5c78cf1f8870'}
+first run [{'agent_id': 2, 'ended_at': 1798024726, 'exit_reason': '运行完成', 'id': 1, 'issue_id': 1, 'owner_epoch': 1, 'phase': 'exited', 'reminder_id': None, 'started_at': 1798024723}]
+PASS A03 two parallel internal reviewers, same instance, issues=1, owner=2, grants=0
+wakes [10, 9] active ['cosolve-03b77a6de61d2fef310a9f4e'] starting
+2026/12/23 11:18:48 CoSolve 5c78cf1f8870 0.0.0.0:59021
+{'status': 'ok', 'version': '5c78cf1f8870'}
+restart unknown start denied ['cosolve-03b77a6de61d2fef310a9f4e']
+2026/12/23 11:18:49 CoSolve 5c78cf1f8870 0.0.0.0:59021
+{'status': 'ok', 'version': '5c78cf1f8870'}
+2026/12/23 11:18:53 CoSolve 5c78cf1f8870 0.0.0.0:59021
+{'status': 'ok', 'version': '5c78cf1f8870'}
+restart stopping start denied ['cosolve-45ab77578a81ffe4f99f20cd']
+2026/12/23 11:18:54 CoSolve 5c78cf1f8870 0.0.0.0:59021
+{'status': 'ok', 'version': '5c78cf1f8870'}
+timeline [(1, 'exited', '运行完成'), (2, 'failed', '重新核查退出'), (3, 'exited', '已确认停止')]
+PASS B09 simultaneous wakes, actual containers, two interrupted phases, both events retained
+first launch failed {'agent_id': 3, 'ended_at': 1798024735, 'exit_reason': 'Codex disconnected during initialize', 'id': 4, 'issue_id': 1, 'owner_epoch': 2, 'phase': 'failed', 'reminder_id': None, 'started_at': 1798024734} restored {'created_at': 1798024723, 'criteria': 'no public writes', 'decision_person_id': 1, 'definition_rev': 1, 'id': 1, 'next_feedback_at': 1798111133, 'owner_epoch': 3, 'owner_id': 2, 'parent_id': None, 'project_id': 1, 'resolved_rev': None, 'scope': 'test only', 'state': 'active', 'title': 'bounded work', 'version': 8}
+PASS B05 first launch failed, restored previous owner at a new epoch

@@ -1,0 +1,22 @@
+2026/12/23 19:18:42 CoSolve 5c78cf1f8870 127.0.0.1:14363
+{ status: 'ok', version: '5c78cf1f8870' }
+screen 00-empty http://127.0.0.1:14363/
+screen 03-goal http://127.0.0.1:14363/#1/1/0/0/0
+screen 02-tree http://127.0.0.1:14363/#1/1/1/0/0
+screen 04-feedback http://127.0.0.1:14363/#1/1/1/0/0
+screen 01-invite http://127.0.0.1:14363/
+screen 05-adoption http://127.0.0.1:14363/#1/0/0/0/0
+screen 06-grant http://127.0.0.1:14363/#1/0/0/0/0
+screen 07-search http://127.0.0.1:14363/#1/2/0/0/0
+screen 08-knowledge http://127.0.0.1:14363/#1/1/1/1/0
+screen 09-subscription http://127.0.0.1:14363/#1/1/1/3/0
+screen 10-settings http://127.0.0.1:14363/#1/3/0/0/0
+screen mobile http://127.0.0.1:14363/#1/1/0/0/0
+screen 11-reminder http://127.0.0.1:14363/#1/0/0/0/0
+processed 待反馈
+screen 12-escalation http://127.0.0.1:14363/#1/0/0/0/0
+processed 上层取舍
+screen 13-evaluation http://127.0.0.1:14363/#1/0/0/0/0
+processed 根问题评价
+screen 14-error http://127.0.0.1:14363/#1/1/0/0/0
+PASS browser, two isolated sessions, narrow viewport, invite, adoption, project isolation

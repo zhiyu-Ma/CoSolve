@@ -1,44 +1,40 @@
-# CoSolve V1.0 候选版验收记录
+# CoSolve V1.0 · 本机验收记录
 
-被测源码为 93b5b3c16c75131ea67dd952b1e9cbf849e41d26。Windows 端与 Linux 端共用该提交和相同前端产物。后续提交 1e7b10f 只扩展验收脚本。运行包和源码包的 SHA-256 见 [校验清单](SHA256SUMS)。两份 CSV 及新增的实测脚本随证据包提供，覆盖源码包中的排程初稿。
+**构建 5c78cf1f8870，2026-12-23。** 源码提交为 5c78cf1f88705b1a611ea3c4c6405071ca8e1220。开发清单 22 项与验收清单 31 项均已填写，证据路径逐项检查存在。本报告包含本地执行结果，未推送远端，未触发托管 CI。程序、源码和证据分包提供。源码归档保留构建时的上轮清单，签收以本次证据包中的 CSV 和日志为准。
 
-**判定为候选版。** 31 项中 26 项通过，5 项部分验证。项目启动时没有平台实现。已沿 W01 至 W22 完成工程集成、构建及候选版验收。开发清单把待复验的工作单独标出，checks/progress.py 按所有上游均完成才计数，因此会在 W07 处阻断后续里程碑的签收计数。没有向远端推送或触发托管 CI。
+[开发清单](../开发清单.csv)　[验收清单](../验收清单.csv)　[校验值](5c78cf1f8870/SHA256SUMS)　[构建日志](5c78cf1f8870/build.log)
 
-## 公共分支实测
+## 从重复计费到公共分支修复
 
-[Linux 发行程序验收日志](linux-live.log) 使用临时 bare 仓库和随包保留的原始测试。Docker 内运行解压的 Linux amd64 服务，单独容器运行 Codex CLI 0.180.0。验收脚本只将 MCP 主机名替换为测试服务的容器网桥地址。Docker 控制接口仅供受信任的服务端使用。真实模型通过 MCP 写入平台。人的操作由脚本以 lead 和 reviewer 两个独立测试账号执行。
+[完整 Linux 验收日志](5c78cf1f8870/live.log) 来自解压的 Linux amd64 发行程序、全新临时裸仓库及真实 Codex CLI 0.180.0。测试用 Docker Desktop 29.10.2 运行 Linux 服务，容器内使用 Docker CLI 29.1.3 管理独立运行容器。仅受信任的服务端有 Docker 控制接口。测试脚本将 MCP 主机名改成测试服务的网桥地址。原始测试文件和验证器未修改。人的操作由自动化脚本通过 lead 与 reviewer 两个独立账号执行。
 
 | 阶段 | 观察结果 |
 |---|---|
-| 初始 main | 3030b46d9a235bbdef0d3f0ed67f35e2e6d74110，4 项中 2 项失败 |
+| 初始 main | 90a6cb3ebd6772165ed0372b24d22879447c6a30，4 项测试中 2 项失败 |
 | 运行 #1 | 事件 9 启动，10 报告复现，11 保存交接，12 提交成果，13 显式解决，14 退出 |
-| 交接 | 事件 15、16 更换为 reviewer，交接序号递增，完整证据与代码差异仍在 |
-| 采用与授权 | 事件 17 采用成果 #2，无授权应用被拒。事件 18、19 申请及批准授权 #1，main 始终是旧提交 |
-| 显式应用 | 事件 20，对应应用 #1，仅改 meter.py，main 快进到 ca837325e09ecb02d6b510805d7ad50867073a89 |
-| 公共分支复验 | 不指定提交号重新执行原始测试，4 项全过。事件 22 才解决根问题 |
+| 交接 | 事件 15、16 换为 reviewer，交接序号递增。新账号可读取复现依据、提交及差异，未读取旧会话 |
+| 采用和授权 | 事件 17 采用成果 #2。无授权写入被拒。事件 18、19 申请与批准授权 #1。三个时点 main 均保持初始值 |
+| 显式应用 | 事件 20 对应应用 #1，仅改 meter.py，main 快进到 fa669a96f8a71fb646df14f0e9758b471a6a5dbc |
+| 分支复验 | 不指定提交号检查实际 main，原始 4 项全过。事件 22 才解决根问题 |
 
-[Windows 主机复验](release-live.log) 使用另一全新仓库，独立完成相同闭环。两个仓库的提交号不同。[最小工具探针](probe-rc.log) 记录服务端随机值与退出后 401。推送能力为关闭，采用退出后重查。第一次测试曾因主机进入低活动状态导致 Python 子进程超时。主机唤醒并恢复 Docker 后从新建目录重新执行，未修改原始 fixture。
+[独立 MCP 探针](5c78cf1f8870/probe.log) 留存服务端生成的随机值，退出后同一身份返回 401。推送能力关闭，采用退出后重查。初次 Windows 测试曾在主机低活动状态时超时。主机恢复后在新目录执行，未放宽原始测试超时。
 
-## 检查索引
+## 验收与故障覆盖
 
-| 证据 | 内容 |
-|---|---|
-| [构建日志](package.log) | 干净本地克隆、Vue 类型检查、内嵌资源、Linux 发布产物与校验值。Windows 本机未安装 Make，按构建脚本分步执行 |
-| [Linux 测试](linux-tests.log) | 同提交交叉编译 Go 测试，在 Linux 容器中执行。真实探针独立运行，普通测试中显示 SKIP |
-| [故障测试](wakes.log) | 实际发布程序、真实 Git 引用更新前后 SIGKILL，启动和停止中杀服务、订阅、交接、授权范围及过期处理。运行框架使用可控 CLI 替身。末尾两次约束错误是越权输入被拒的预期结果 |
-| [安装与回退](recovery.log) | Linux x86_64 中核对三份校验值，旧版 ee9b464 建数据，离线备份及校验 54 项，解压新发行程序恢复到空目录，再用旧版和配套快照回退。核对工作区、Git 成果、报告、两条待办及未变化的公共引用 |
-| [浏览器测试](extended-browser.log) | 本机 Edge、Playwright、两个隔离会话、成员停用和撤权。交互包含六类请求和 390 像素窄屏 |
+- [Linux 应用测试](5c78cf1f8870/tests.log) 覆盖空库、未知库快照、命令幂等、事务回滚、成员隔离、状态复核、交接、订阅、下放、成果保留、非快进与目标前移。模型探针单独执行，普通测试显示 SKIP。[竞态检测](5c78cf1f8870/race.log) 使用 Go 1.27.5 Linux amd64 和 go test -race，独立编译后端测试时嵌入占位首页，实际网页由真实浏览器另测。
+- [真实容器生命周期](5c78cf1f8870/engine.log) 使用实际 Docker 和确定性的协议测试端。两个内部评审函数并行查询不同条件，共用单一实例，无新增问题、负责人或授权。两次外部唤醒争用同一问题。分别在启动和停止期间杀掉服务，暂时断开测试进程的引擎连接，确认原占位保留且不能再开。故意指定不存在的配置挂载，首次启动失败后恢复原负责人并递增交接序号。真实模型动作另见交付样例。
+- [实际进程中断](5c78cf1f8870/faults.log) 通过受控 Git 包装器在真实 update-ref 前后向发布程序发送 SIGKILL。写前中断保留 unknown 并阻止重试，写后中断按真实分支补记 applied。还覆盖换人后拒绝旧应用请求、跨问题无权编辑、MCP 与 Web 的认知读写权限对照、延迟投递和通知/唤醒差异。运行部分使用可控 CLI。末尾的期限与范围约束错误为预期拒绝。
+- [备份、安装与回退](5c78cf1f8870/recovery.log) 在 Linux x86_64 上核对发行物校验值。旧程序 ee9b464 建库并提交 Git 对象，离线备份、校验 54 项。用发行包恢复至新目录，再用上版和配套快照回退。核查工作区、Git 成果、报告、两条待办及公共分支不变。
+- [浏览器记录](5c78cf1f8870/browser.log) 使用同一源码和前端构建的 Windows 服务、Edge 和 Playwright，两账号独立会话。实际办理六类请求，停用后旧页面请求被拒。未进行全量动作组合穷举或大规模负载测试。
 
-十页对应 [邀请](screens/01-invite.png)、[目标树](screens/02-tree.png)、[创建](screens/03-goal.png)、[进展](screens/04-feedback.png)、[采用](screens/05-adoption.png)、[授权](screens/06-grant.png)、[检索](screens/07-search.png)、[认知](screens/08-knowledge.png)、[订阅](screens/09-subscription.png)、[设置](screens/10-settings.png)。另有 [空态](screens/00-empty.png)、[催问](screens/11-reminder.png)、[上层取舍](screens/12-escalation.png)、[评价](screens/13-evaluation.png)、[错误](screens/14-error.png) 和 [窄屏](screens/mobile.png)。
+## 页面索引
 
-## 签收缺口
+[邀请](5c78cf1f8870/screens/01-invite.png) · [目标树](5c78cf1f8870/screens/02-tree.png) · [创建](5c78cf1f8870/screens/03-goal.png) · [进展](5c78cf1f8870/screens/04-feedback.png) · [采用](5c78cf1f8870/screens/05-adoption.png) · [授权](5c78cf1f8870/screens/06-grant.png) · [检索](5c78cf1f8870/screens/07-search.png) · [认知](5c78cf1f8870/screens/08-knowledge.png) · [订阅](5c78cf1f8870/screens/09-subscription.png) · [设置](5c78cf1f8870/screens/10-settings.png)
 
-- A03 检查了记录协助前后的参与者、负责人及授权。仍需由外部框架实际并行调用多个内部助手，并保留前后清单。
-- B05 已覆盖运行中拒绝换人、确认退出后交接、旧身份失效。尚未覆盖更换配置后新实例启动失败时的原分配恢复。分配与启动目前分开提交，新配置提交后启动失败需人工重新分配。
-- B09 真实服务在启动中和停止中被杀后保留了占位。CLI 是可控替身。仍需让并发唤醒在真实 Docker 生命周期边界争用并复核容器清单。
-- B14 已实测非快进、目标前移及指定授权被撤销。还需单独留存换负责人后以旧页面发起同一应用的前后值和拒绝记录。
-- B16 六类待办均已通过浏览器办理，核心 MCP 调用可追溯。未逐一对照所有管理动作的工具参数、过期页面和失败提示。
+[空态](5c78cf1f8870/screens/00-empty.png) · [催问](5c78cf1f8870/screens/11-reminder.png) · [上层取舍](5c78cf1f8870/screens/12-escalation.png) · [评价](5c78cf1f8870/screens/13-evaluation.png) · [错误](5c78cf1f8870/screens/14-error.png) · [窄屏](5c78cf1f8870/screens/mobile.png)
 
-本候选版供受信任团队在隔离环境试用。使用专用测试身份。Codex 原生凭据挂载到运行容器，即使只读也可能被容器内程序读取。不要处理不可信代码。工作区只支持本地 Git，成果导入按 SHA-1 对象格式。对无法确认的应用保留人工核查，没有自动重写或界面解锁。全项目快照与轮询适合小规模试用，未做大规模容量测试。外部证据链接指向的文件需另行备份。
+## 使用限制与复验
 
-复跑命令见项目 README。附加故障脚本在装有 Python、Git 的一次性 Linux 环境使用 `python3 integration/faults.py /absolute/path/collab`。回退脚本使用 `python3 integration/restore.py /absolute/path/collab /absolute/path/previous`。备份工具只接受未使用的新目录。
+只在受信任环境使用专用测试身份。Codex 的原生凭据文件以只读方式挂载，容器内代码仍可能读取。不要用个人生产凭据处理不可信仓库。Git 成果导入支持 SHA-1 格式的受控本机裸仓库。待核查的写入不自动重试，没有强制解锁页面。外部报告链接的目标文件需另行备份。
+
+执行说明见 [快速开始](../README.md) 和 [运维手册](../docs/operations.md)。Linux 隔离机可用 python3 integration/faults.py /absolute/path/collab 运行故障测试。使用 integration/engine.py 时配置 Docker 可访问的 MCP_HOST 并准备 node:24-bookworm。integration/restore.py 接受当前和上一版可执行文件的绝对路径。Windows 本机未装 Make，构建命令分步执行。证据提交中调整了 CI 截图输出目录，避免覆盖已提交的验收截图。

@@ -1,0 +1,112 @@
+Initialized empty Git repository in /tmp/tmpmwty5wo2/target.git/
+Initialized empty Git repository in /tmp/tmpmwty5wo2/seed/.git/
+To /tmp/tmpmwty5wo2/target.git
+ * [new branch]      main -> main
+2026/12/23 11:18:41 CoSolve 5c78cf1f8870 127.0.0.1:39519
+{'status': 'ok', 'version': '5c78cf1f8870'}
+human project 0 {'project': 1}
+human member 0 {'event': 2}
+human goal 0 {'definition_rev': 1, 'epoch': 1, 'event': 3, 'issue': 1, 'owner': 1, 'previous_deadline': None, 'previous_owner': None}
+human register 0 {'environment': 1, 'event': 4}
+human workspace 1 {'base': 'df84f274c8467f55c4970b4657a34e496e366780', 'event': 5, 'version': 3}
+human save_note 1 {'event': 6, 'note': 1, 'request': 1, 'revision': 1, 'version': 4}
+human adopt 1 {'artifact': 1, 'event': 7, 'request': 1, 'version': 5}
+human grant 1 {'event': 8, 'grant': 1, 'version': 6}
+human assign 1 {'event': 9, 'request': 2, 'version': 7}
+human accept 1 {'epoch': 2, 'event': 10, 'owner': 2, 'previous_deadline': 1798111122, 'previous_owner': 1, 'request': 2, 'version': 9}
+rejected 409
+rejected 409
+PASS B14 stale owner and stale version refused, no queued application, public head df84f274c8467f55c4970b4657a34e496e366780
+human assign 1 {'epoch': 3, 'event': 11, 'owner': 1, 'previous_deadline': 1798111122, 'previous_owner': 2, 'version': 11}
+2026/12/23 11:18:43 CoSolve 5c78cf1f8870 127.0.0.1:39519
+{'status': 'ok', 'version': '5c78cf1f8870'}
+recovered after actual 7f170ce5f1720d7693a72fd29c55683014246d17 {'artifact_id': 1, 'detail': '重启核对一致 · 7f170ce5f1720d7693a72fd29c55683014246d17', 'event_id': 12, 'executor_id': 1, 'expected_old': 'df84f274c8467f55c4970b4657a34e496e366780', 'finished_at': 1798024723, 'grant_id': 1, 'id': 1, 'project_id': 1, 'stage': 'applied'}
+human save_note 1 {'event': 14, 'note': 2, 'request': 3, 'revision': 2, 'version': 13}
+human adopt 1 {'artifact': 2, 'event': 15, 'request': 3, 'version': 14}
+2026/12/23 11:18:44 CoSolve 5c78cf1f8870 127.0.0.1:39519
+{'status': 'ok', 'version': '5c78cf1f8870'}
+recovered before actual 7f170ce5f1720d7693a72fd29c55683014246d17 {'artifact_id': 2, 'detail': '未确认写入，请核对分支与历史 · 7f170ce5f1720d7693a72fd29c55683014246d17', 'event_id': 16, 'executor_id': 1, 'expected_old': '7f170ce5f1720d7693a72fd29c55683014246d17', 'finished_at': None, 'grant_id': 1, 'id': 2, 'project_id': 1, 'stage': 'unknown'}
+rejected 409
+PASS B15 real SIGKILL around Git update-ref
+human agent 0 {'event': 18}
+human child 1 {'definition_rev': 1, 'epoch': 1, 'event': 19, 'issue': 2, 'owner': 3, 'previous_deadline': None, 'previous_owner': None}
+human start 2 {'event': 20, 'run': 1, 'version': 2}
+2026/12/23 11:18:45 CoSolve 5c78cf1f8870 127.0.0.1:39519
+{'status': 'ok', 'version': '5c78cf1f8870'}
+rejected 409
+B09 unconfirmed startup retained
+MCP report_progress 2 {'event': 24, 'next': 1798111128, 'version': 3}
+MCP save_note 1 仅当前问题负责人可以操作
+rejected 409
+MCP save_note 2 {'event': 25, 'note': 3, 'revision': 1, 'version': 4}
+human save_note 1 {'event': 26, 'note': 4, 'revision': 1, 'version': 16}
+PASS B16 owner and non-owner parity for Web and MCP on overview v1
+MCP child 2 {'definition_rev': 1, 'event': 27, 'issue': 3, 'request': 5}
+human reject 3 {'event': 28, 'request': 5, 'version': 2}
+MCP assign 3 {'event': 29, 'request': 6, 'version': 3}
+human accept 3 {'epoch': 1, 'event': 30, 'owner': 2, 'previous_deadline': None, 'previous_owner': None, 'request': 6, 'version': 5}
+PASS A02 Agent invitation, rejection and second acceptance
+MCP subscribe 2 {'event': 31, 'subscription': 1, 'version': 5}
+MCP subscribe 2 {'event': 33, 'subscription': 2, 'version': 6}
+rejected 401
+MCP receive 2 {'event': 37, 'event_id': 32, 'version': 6}
+MCP handle 2 {'event': 38, 'event_id': 32, 'version': 6}
+MCP receive 2 {'event': 39, 'event_id': 34, 'version': 6}
+MCP handle 2 {'event': 40, 'event_id': 34, 'version': 6}
+MCP report_progress 2 {'event': 41, 'next': 1798111133, 'version': 7}
+PASS B10 deferred wake, no duplicate, receipt and handling separate
+human assign 2 {'event': 42, 'request': 7, 'version': 8}
+rejected 409
+human stop 2 {'event': 43, 'version': 8}
+2026/12/23 11:18:54 CoSolve 5c78cf1f8870 127.0.0.1:39519
+{'status': 'ok', 'version': '5c78cf1f8870'}
+rejected 409
+rejected 401
+human accept 2 {'epoch': 2, 'event': 45, 'owner': 2, 'previous_deadline': 1798111133, 'previous_owner': 3, 'request': 7, 'version': 10}
+PASS B05/B09 stopping reservation retained until confirmation, previous key rejected
+human depend 2 {'event': 46, 'version': 11}
+human subscribe 2 {'event': 47, 'subscription': 3, 'version': 12}
+human unlink 2 {'event': 49, 'version': 13}
+PASS B07 duplicate horizontal feedback, single delivery, independent subscriptions retained
+human report_progress 1 {'event': 50, 'next': 1798111137, 'version': 17}
+A03 assistance report leaves roster, issue owners and grant set unchanged 3 1
+human settings 0 {'event': 51}
+human goal 0 {'definition_rev': 1, 'epoch': 1, 'event': 52, 'issue': 4, 'owner': 1, 'previous_deadline': None, 'previous_owner': None}
+human report_progress 4 {'event': 54, 'next': 1798024743, 'version': 3}
+human evaluate 4 {'event': 57, 'request': 10, 'version': 4}
+human resolve 4 {'definition_rev': 1, 'event': 58, 'request': 11, 'state': 'resolved', 'version': 5}
+human evaluate 4 {'event': 59, 'request': 11, 'version': 6}
+PASS A10 root reminder, escalation and evaluation completed by designated human
+human pause 2 {'definition_rev': 1, 'event': 60, 'state': 'paused', 'version': 14}
+human resume 2 {'definition_rev': 1, 'event': 61, 'state': 'active', 'version': 15}
+human save_note 2 {'event': 62, 'note': 5, 'revision': 2, 'version': 16}
+human terminate 2 {'definition_rev': 1, 'event': 63, 'state': 'terminated', 'version': 17}
+human send_feedback 2 {'event': 64}
+rejected 409
+PASS A12 terminated source still visible, feedback allowed, edit denied
+human settings 0 {'event': 65}
+human goal 0 {'definition_rev': 1, 'epoch': 1, 'event': 66, 'issue': 5, 'owner': 1, 'previous_deadline': None, 'previous_owner': None}
+human child 5 {'definition_rev': 1, 'epoch': 1, 'event': 67, 'issue': 6, 'owner': 3, 'previous_deadline': None, 'previous_owner': None}
+human start 6 {'event': 68, 'run': 4, 'version': 2}
+MCP depend 6 {'event': 70, 'version': 3}
+MCP subscribe 6 {'event': 71, 'subscription': 3, 'version': 4}
+MCP report_progress 6 {'event': 72, 'next': 1798028347, 'version': 5}
+human send_feedback 6 {'event': 74}
+human start 6 {'event': 75, 'run': 5, 'version': 5}
+MCP subscribe 6 {'event': 77, 'subscription': 4, 'version': 6}
+MCP report_progress 6 {'event': 78, 'next': 1798028350, 'version': 7}
+human send_feedback 6 {'event': 80}
+human send_feedback 6 {'event': 82}
+MCP handle 6 {'event': 83, 'event_id': 82, 'version': 7}
+MCP report_progress 6 {'event': 84, 'next': 1798028353, 'version': 8}
+PASS A08 same feedback, notify persisted, wake starts only one
+human pause 6 {'definition_rev': 1, 'event': 86, 'state': 'paused', 'version': 9}
+human send_feedback 6 {'event': 87}
+human resume 6 {'definition_rev': 1, 'event': 88, 'state': 'active', 'version': 10}
+PASS A09 waiting wakes, pause retains subscription without replay on resume
+human grant 5 {'event': 89, 'grant': 2, 'version': 3}
+2026/12/23 11:19:17 internal error: constraint failed: source, issuer or scope invalid (1811)
+rejected 409
+2026/12/23 11:19:17 internal error: constraint failed: source, issuer or scope invalid (1811)
+rejected 409
+PASS B11 no extended term or broader scope
