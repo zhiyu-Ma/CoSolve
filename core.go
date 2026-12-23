@@ -137,6 +137,8 @@ func (x *Action) handoff(actor int64) {
 	require(!x.has("select 1 from run where issue_id=? and ended_at is null", x.id), "旧实例尚未确认退出，请先停止")
 	x.exec("update issue set owner_id=?,owner_epoch=owner_epoch+1,version=version+1,next_feedback_at=? where id=?", actor, x.deadline(), x.id)
 	x.exec("delete from tracking where issue=?", x.id)
+	x.res["previous_owner"] = x.issue["owner_id"]
+	x.res["previous_deadline"] = x.issue["next_feedback_at"]
 	x.res["owner"] = actor
 	x.res["epoch"] = x.issue.n("owner_epoch") + 1
 }

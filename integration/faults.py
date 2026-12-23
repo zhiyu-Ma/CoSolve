@@ -97,6 +97,16 @@ def git_cases():
     note=act('save_note',1,kind='artifact',git=1,key='code',body='first',evidence=new)
     act('adopt',1,request=note['request'])
     grant=act('grant',1,environment=1,operation='apply',resource='refs/heads/main')['grant']
+    stale=command('apply',1,artifact=note['note'],grant=grant,expected=first)
+    invite=act('assign',1,person=2)
+    login('peer')
+    act('accept',1,request=invite['request'])
+    login('lead')
+    reject(lambda:post('/api/do',stale))
+    reject(lambda:act('apply',1,artifact=note['note'],grant=grant,expected=first))
+    assert head()==first and not state()['applications']
+    print('PASS B14 stale owner and stale version refused, no queued application, public head',first)
+    act('assign',1,person=1)
     assert apply_crash('after',first,note['note'],grant)=='applied' and head()==new
     second=commit(folder,'second change')
     note=act('save_note',1,kind='artifact',git=1,key='code',body='second',evidence=second)
@@ -127,6 +137,13 @@ def agent_cases():
     tool(key,'report_progress',2)
     original=state()
     assert isinstance(tool(key,'save_note',1,key='overview',kind='overview',body='wrong'),str)
+    # An owner by Web or MCP can append to their own overview, never another owner's.
+    reject(lambda:act('save_note',2,key='overview',kind='overview',body='wrong'))
+    saved=tool(key,'save_note',2,key='overview',kind='overview',body='共享判断',evidence='R-21')
+    assert saved['revision']==act('save_note',1,key='overview',kind='overview',body='共享判断',evidence='R-21')['revision']==1
+    values=[(row['body'],row['evidence_ref']) for row in state()['notes'] if row['kind']=='overview']
+    assert values==[('共享判断','R-21')]*2
+    print('PASS B16 owner and non-owner parity for Web and MCP on overview v1')
     invitation=tool(key,'child',2,title='交给人验证',criteria='确认实际结果',person=2)
     assert issue(3)['owner_id'] is None
     login('peer')

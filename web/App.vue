@@ -89,6 +89,7 @@ function show(k:string,more:Item={}){
  if(k==='artifact'){f.key='code';f.kind='artifact';f.git=ws.value?1:0;f.action='save_note'}
  if(k==='subscribe'){f.source='issue';f.once=1;f.mode='notify';f.event_kind='resolve'}
  if(k==='workspace')f.mode='write'
+ if(['grant','approve_grant'].includes(k))f.delegate=0
  if(k==='settings')f.seconds=s.value.project.feedback_seconds
  if(k==='grant'||k==='request_grant'){f.operation='apply';f.resource='refs/heads/main'}
  if(k==='apply'||k==='preview'||k==='workspace'||k==='grant'||k==='request_grant')f.environment=all('environments')[0]?.id
@@ -248,6 +249,8 @@ const info:Record<string,string>={adopt:'仅记录所选版本，不改变状态
 <div v-if="op" class="overlay" @keydown.esc="op=''">
 <dialog open><form @submit.prevent="submit"><div class="line"><h2>{{label(op)}}</h2><span class="spacer"/><button type="button" class="icon" @click="op=''" aria-label="关闭"><X/></button></div>
  <p v-if="form.issue">#{{form.issue}} · {{i.title}}</p><p v-if="info[op]" class="warn">{{info[op]}}</p>
+ <p v-if="req?.kind==='grant'&&form.request===req.id">{{env(req.environment_id)}} · {{req.operation}} · {{req.resource}}<br>{{req.reason}}<br>{{req.requested_until?'申请至 '+dt(req.requested_until):'未指定结束时间'}}</p>
+ <p v-if="req?.kind==='adoption'&&form.request===req.id">成果 #{{artifact(req).id}} · {{artifact(req).note_key}} v{{artifact(req).rev}}<br>{{artifact(req).evidence_ref}}</p>
  <label v-for="k in keys" :key="k">{{op==='subscribe'&&k==='next'?'触发时间':op==='permission'&&k==='person'?'成员':fields[k]}}
  <select v-if="opts(k)" v-model="form[k]" @change="change(k)"><option disabled :value="undefined">请选择</option><option v-for="v in opts(k)" :value="v[0]">{{v[1]}}</option></select>
  <textarea v-else-if="['reason','scope','criteria','body','context','description'].includes(k)" v-model="form[k]" rows="3"></textarea>

@@ -227,5 +227,20 @@ func stopContainer(name string) bool {
 	if strings.TrimSpace(string(out)) != name+" "+name {
 		return false
 	}
-	return exec.CommandContext(ctx, "docker", "rm", "-f", name).Run() == nil
+	if exec.CommandContext(ctx, "docker", "rm", "-f", name).Run() == nil {
+		return true
+	}
+	// --rm can win the race between ps and rm. Never infer absence from
+	// a failed removal or an unreachable engine.
+	for range 4 {
+		time.Sleep(200 * time.Millisecond)
+		left, err := exec.CommandContext(ctx, "docker", "ps", "-aq", "--filter", "name=^/"+name+"$").Output()
+		if err != nil {
+			return false
+		}
+		if len(left) == 0 {
+			return true
+		}
+	}
+	return false
 }

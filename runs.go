@@ -54,6 +54,9 @@ func (a *App) end(r Row, session string, err error, confirmed bool) {
 		}
 		t.exec("update run set phase=?,ended_at=unixepoch(),session_ref=?,exit_reason=? where id=?", phase, session, detail, id)
 		t.system(p, i, "run_"+phase, fmt.Sprintf("运行 #%d · %s", id, detail))
+		if phase == "failed" && session == "" && (current.s("phase") == "starting" || current.s("phase") == "running") && t.restoreHandoff(current) {
+			return
+		}
 		if !stopped && !t.has("select 1 from activity where run_id=? and kind='report_progress'", id) {
 			t.exec("update issue set next_feedback_at=unixepoch() where id=? and state='active' and not exists(select 1 from tracking where issue=? and escalated=1)", i, i)
 			if r.n("reminder_id") != 0 {
@@ -61,6 +64,27 @@ func (a *App) end(r Row, session string, err error, confirmed bool) {
 			}
 		}
 	})
+}
+
+// Compensate a failed first launch, never a later failed turn or a manually
+// stopped instance. Advance the epoch so neither owner's old credentials revive.
+func (t Tx) restoreHandoff(run Row) bool {
+	id, epoch := run.n("issue_id"), run.n("owner_epoch")
+	if t.has("select 1 from run where issue_id=? and owner_epoch=? and id<>?", id, epoch, run.n("id")) ||
+		t.has("select 1 from activity where run_id=?", run.n("id")) {
+		return false
+	}
+	prior := t.one(`select p.id,json_extract(a.result,'$.previous_deadline') deadline from activity a
+	join participant p on p.id=json_extract(a.result,'$.previous_owner') and p.project_id=a.project_id and p.enabled
+	join issue i on i.id=a.issue_id and i.owner_epoch=json_extract(a.result,'$.epoch') and i.owner_id=json_extract(a.result,'$.owner')
+	where a.kind='assign' and a.issue_id=? and i.owner_epoch=? and i.state in ('active','resolved')`, id, epoch)
+	if prior == nil {
+		return false
+	}
+	event := t.system(run.n("project_id"), id, "handoff_failed", fmt.Sprintf("首次启动失败，已恢复原负责人 #%d，交接序号 %d", prior.n("id"), epoch+1))
+	t.exec("update issue set owner_id=?, owner_epoch=owner_epoch+1,version=version+1,next_feedback_at=? where id=?", prior.n("id"), prior["deadline"], id)
+	t.exec("update request set stage='cancelled',close_event_id=? where issue_id=? and kind='invite' and stage in ('open','processing')", event, id)
+	return true
 }
 func (a *App) launch(r Row) {
 	var session string
