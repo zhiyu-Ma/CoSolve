@@ -1,0 +1,17 @@
+[Unit]
+Description=CoSolve project collaboration
+After=network.target docker.service
+
+[Service]
+Type=simple
+User=cosolve
+Group=cosolve
+Environment=COLLAB_CONFIG=/etc/cosolve/config.json
+ExecStart=/opt/cosolve/collab -data /var/lib/cosolve -listen 127.0.0.1:8181
+Restart=on-failure
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

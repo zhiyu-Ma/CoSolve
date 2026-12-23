@@ -1,0 +1,5 @@
+{
+ "mcp":"http://host.docker.internal:8181/mcp",
+ "profiles":{"test":{"image":"node:24-bookworm","bundle":"/opt/cosolve/codex","auth":"/etc/cosolve/test/auth.json","config":"/etc/cosolve/test/config.toml"}},
+ "targets":{"meter":{"project":1,"repo":"/srv/cosolve-test/meter.git","branch":"refs/heads/main"}}
+}
