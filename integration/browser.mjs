@@ -299,11 +299,39 @@ try{
  await confirm(a)
  assert.equal(head(),base)
  await panel.locator('.next>b').filter({hasText:'待授权'}).waitFor()
+ const continuation=a.locator('.continuation')
+ async function measureStep(stage){
+   const button=a.getByRole('button',{name:'核对授权与应用',exact:true})
+   const points=[]
+   for(const [width,height] of [[1440,970],[390,844]]){
+     await a.setViewportSize({width,height})
+     const status=continuation.locator('strong')
+     assert.match(await status.innerText(),stage)
+     const box=await button.boundingBox()
+     assert.equal(await a.evaluate(()=>scrollY),0)
+     assert.ok(await a.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+     for(const control of [button,status]){
+       assert.ok(await control.evaluate(el=>{
+         const r=el.getBoundingClientRect()
+         return r.top>=0&&r.bottom<=innerHeight&&el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
+       }),await control.innerText())
+     }
+     console.log('step',width,box.y,box.y+box.height,await a.evaluate(()=>scrollY),await desktop.locator('.heading').first().innerText())
+     points.push(box.y>=0&&box.y+box.height<=height)
+   }
+   assert.ok(points.every(Boolean),'操作入口应完整位于首屏')
+ }
+ assert.match(await desktop.locator('.heading').first().innerText(),/待我决定的请求 0/)
+ await measureStep(/待授权/)
+ await goal(a)
+ await measureStep(/待授权/)
  await click(a,'核对授权与应用')
  await a.locator('dialog textarea').fill('仅允许本次演示分支')
  await confirm(a)
  assert.equal(head(),base)
  await panel.locator('.next>b').filter({hasText:'待应用'}).waitFor()
+ await measureStep(/待应用/)
+ await a.setViewportSize({width:1440,height:970})
  await click(a,'核对授权与应用')
  await a.getByLabel('预期旧提交').waitFor()
  await a.locator('dialog textarea').fill('确认写入隔离仓库')
@@ -320,6 +348,7 @@ try{
  await confirm(a)
  try{
    await a.locator('.writing').filter({hasText:/已等待 [1-9]\d* 秒/}).waitFor({timeout:15000})
+   assert.match(await continuation.innerText(),/正在写入/)
    await shot(a,'17-writing')
    await click(a,'核对授权与应用')
    assert.equal(await a.locator('dialog').count(),0)
@@ -328,6 +357,7 @@ try{
  }finally{release()}
  await a.locator('.receipt.applied').filter({hasText:evidence}).waitFor({timeout:240000})
  await panel.locator('.reference strong').filter({hasText:'当前指向此成果'}).waitFor()
+ assert.match(await continuation.innerText(),/已应用/)
  await shot(a,'18-applied')
  assert.equal(writes,1)
  assert.equal(head(),evidence)
@@ -393,6 +423,22 @@ try{
  assert.ok(!(await a.locator('body').innerText()).includes(revision))
  await a.unroute('**/api/state')
  await a.unroute('**/api/review')
+ // A closed request and an older successful write must not hide the new version.
+ await act(a,'adopt',2,{request:second.request})
+ await goal(a)
+ await measureStep(/待应用/)
+ const versions=continuation.getByLabel('切换已采用成果')
+ await versions.selectOption(String(result.note))
+ assert.match(await continuation.innerText(),/已应用/)
+ assert.equal(await continuation.locator('.primary').count(),0)
+ await panel.locator('.candidate code').filter({hasText:evidence}).waitFor()
+ await versions.selectOption(String(second.note))
+ await panel.locator('.candidate code').filter({hasText:revision}).waitFor()
+ await continuation.locator('.primary').click()
+ assert.equal(await a.getByLabel('明确成果版本').inputValue(),String(second.note))
+ await cancel(a)
+ assert.equal(head(),later)
+ console.log('PASS adopted version switch, previous receipt and exact apply form')
  await a.setViewportSize({width:1360,height:920})
  console.log('PASS exact review, moved and unavailable ref, 390px, access, project and revision isolation')
  await verifyGraphs({a,b,api,url,shot,confirm})

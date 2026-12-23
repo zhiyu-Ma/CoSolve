@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import {computed,ref,onUnmounted} from 'vue'
-import {type Item,label,dt,find,parse} from './model'
+import {applicationStep,type Item,label,dt,find,parse} from './model'
 import type {Relations} from './relations'
 
 const props=defineProps<{state:Item,model:Relations,root:number}>()
@@ -13,6 +13,21 @@ const requests=computed(()=>all('requests').filter(r=>issues.value.has(r.issue_i
   ['open','processing'].includes(r.stage)))
 const mine=computed(()=>requests.value.filter(r=>r.recipient_id===props.state.me))
 const deliveries=computed(()=>all('deliveries').filter(d=>issues.value.has(d.receiver_id)))
+
+// Descendants perform their own writes. Navigate to the exact executor and artifact.
+const nested=computed(()=>{
+  const receipts=new Map(all('applications').map(a=>[a.artifact_id,a]))
+  const snapshots=new Map(all('snapshots').map(s=>[s.artifact,s]))
+  return all('requests').flatMap(r=>{
+    const executor=issues.value.get(r.to_issue_id||r.issue_id)
+    if(r.decision!=='adopt'||!executor||executor.id===props.root)return []
+    const id=parse(r.details).artifact
+    const env=find(all('environments'),snapshots.get(id)?.environment)
+    const receipt=receipts.get(id)
+    if(!env||receipt?.stage==='applied')return []
+    return [{id,issue:executor.id,step:applicationStep(props.state,executor,env,receipt)}]
+  })
+})
 
 // A single event can reach the goal directly, via its origin and via multiple deliveries.
 const changes=computed(()=>{
@@ -85,11 +100,14 @@ function confirmBatch(){
 <template>
 <section class="recap">
   <div class="heading"><strong>目标速览 · {{rows.length}} 个问题</strong>
-    <b>待我办理 {{mine.length}}</b>
+    <b>待我决定的请求 {{mine.length}}</b>
   </div>
   <button v-for="r in mine" :key="r.id" class="my-request" @click="emit('go',0,r.issue_id,0,r.id)">
     {{label(r.kind)}} · #{{r.issue_id}} {{issues.get(r.issue_id)?.title}}
     {{parse(r.details).artifact?' · 成果 #'+parse(r.details).artifact:''}} →
+  </button>
+  <button v-for="n in nested" :key="n.id" class="follow-up" @click="emit('go',1,n.issue,0,n.id)">
+    已采用 · 问题 #{{n.issue}} · 成果 #{{n.id}} · {{n.step}} →
   </button>
   <details ref="panel" class="changes" @toggle="panel?.open&&showBatch()">
     <summary>变化与反馈 · {{unread.length}} 条未确认</summary>
@@ -137,7 +155,7 @@ function confirmBatch(){
 .recap{margin:16px 0;padding:14px;border:1px solid #d8e1fb;background:#f6f8ff;border-radius:12px;font-size:14px}
 .heading{justify-content:space-between;gap:4px 10px}
 .recap button{text-align:left;white-space:normal;overflow-wrap:anywhere}
-.my-request{display:block;margin-top:8px;color:var(--blue);width:100%}
+.my-request,.follow-up{display:block;margin-top:8px;color:var(--blue);width:100%}
 .changes{margin:10px 0;padding-top:8px}
 .change,.issues>div{border-top:1px solid #dfe5f3;padding:9px 0}
 .legend{font-size:13px;color:var(--muted);margin-bottom:8px}
