@@ -52,6 +52,24 @@ aside,main,.sheet{min-width:0;background:white;border:1px solid var(--line);box-
 aside{padding:17px 14px;position:sticky;top:16px;max-height:calc(100dvh - 32px);overflow:auto}
 aside input{margin-bottom:13px;background:#f8faff}
 aside .sub{padding:12px}
+.map-launch{display:flex;gap:7px;margin:0 0 12px}
+.map-launch button{flex:1;padding:8px 5px;background:#f6f8ff;color:#3951c7;border-color:#dfe6ff}
+.map-launch button:hover{background:#e9eeff}
+.outline-node{display:flex;align-items:center;border:1px solid transparent;border-radius:10px;position:relative;margin:3px 0}
+.outline-node.branch::before{content:"";position:absolute;border-left:1.5px solid #ccd4e7;border-bottom:1.5px solid #ccd4e7;width:10px;height:24px;border-radius:0 0 0 6px;left:-12px;top:1px}
+.outline-node.chosen{background:color-mix(in srgb,var(--branch) 7%,white);border-color:color-mix(in srgb,var(--branch) 25%,white);color:var(--branch)}
+.outline-fold{display:grid;place-items:center;width:28px;flex:none;padding:6px;color:var(--branch)}
+.outline-fold i{height:8px;width:8px;background:currentColor;border-radius:50%}
+.outline-title{display:block;flex:1;text-align:left;border:0;padding:10px 6px 10px 0;background:transparent;overflow-wrap:anywhere}
+.outline-title small{display:block;margin-top:4px;font-size:12px}
+.outline-title small svg{width:14px;height:14px;margin-right:3px}
+.dep-heading{margin-top:24px;padding-top:14px;border-top:1px solid var(--line);flex-wrap:wrap}
+.dep-heading h3{margin:0}
+.link-preview{display:grid;grid-template-columns:minmax(0,1fr) 20px minmax(0,1fr);align-items:center;gap:8px;margin:17px 0;color:#6c47b0}
+.link-preview>div{background:#f3efff;padding:10px 12px;border-radius:12px;min-width:0}
+.link-preview>div:last-child{background:#e9f7f4;color:#017168}
+.link-preview small{color:inherit;font-size:12px}
+.link-preview b{display:block;font-size:14px}
 .row,.list{width:100%;text-align:left;justify-content:start}
 .row{display:block;padding:13px 14px;margin:3px 0;border:1px solid transparent;font-weight:500}
 .row b{display:block;font-size:15px;margin:5px 0}
@@ -127,7 +145,7 @@ dialog .buttons{top:auto;bottom:0;flex-direction:row-reverse;border-top:1px soli
 .warn,.error{padding:10px 13px;border-radius:8px;background:#fff5dc;color:#885319;font-size:14px}
 .toast{cursor:pointer;position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:#172749;color:white;z-index:4;box-shadow:var(--shadow);border-radius:10px;padding:13px 20px;max-width:90%;width:max-content}
 .error,.danger{color:#af3144;background:#ffeded}
-@media(max-width:1120px){
+@media(max-width:1240px){
 .top{flex-wrap:wrap;gap:6px;padding:10px 0}
 header nav{order:5;width:100%;margin:0;justify-content:center}
 .top select{max-width:35vw}

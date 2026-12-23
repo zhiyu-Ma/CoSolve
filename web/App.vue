@@ -1,10 +1,13 @@
 <script setup lang="ts">
-import {ref,computed,onMounted,nextTick,watch} from 'vue'
+import {ref,computed,onMounted,nextTick,watch,defineAsyncComponent} from 'vue'
 import DiffView from "./DiffView.vue"
-import {Bot,GitCommitHorizontal,ArrowRight,ChevronDown,Target,CornerDownRight,PanelLeft,ClipboardCheck,Inbox,Network,Search,Settings2,Layers,ChevronRight,UserRound,Clock3,Plus,LogOut,CheckCircle2,ArrowUpRight,X,History,BookOpen,FolderGit2,Activity} from 'lucide-vue-next'
+import Dependencies from './Dependencies.vue'
+import {indexProject,matches as matchesIssue,pathTo,providerOptions,treeRows} from './relations'
+import {Bot,GitCommitHorizontal,ArrowRight,ChevronDown,Target,Waypoints,PanelLeft,ClipboardCheck,Inbox,Network,Search,Settings2,Layers,ChevronRight,UserRound,Clock3,Plus,LogOut,CheckCircle2,ArrowUpRight,X,History,BookOpen,FolderGit2,Activity} from 'lucide-vue-next'
 import {type Item,api,makeId,label,dt,parse,find,recent,permissions,forms,fields} from './model'
 import './style.css'
-const nav=['待我处理','目标与问题','认知检索','项目设置'],icons=[Inbox,Network,Search,Settings2]
+const RelationView=defineAsyncComponent(()=>import('./RelationView.vue'))
+const nav=['待我处理','目标与问题','认知检索','项目设置','关系图'],icons=[Inbox,Target,Search,Settings2,Waypoints]
 const tabs=['当前进展','认知与证据','活动记录','环境与订阅'],tabIcons=[Activity,BookOpen,History,FolderGit2]
 const page=ref(0),tab=ref(0),sel=ref(0),rid=ref(0),pid=ref(0),term=ref(''),search=ref(''),busy=ref(false),loading=ref(true)
 const s=ref<Item>({}),auth=ref({user:'',password:''}),err=ref(''),msg=ref(''),op=ref(''),form=ref<Item>({}),hint=ref(''),version=ref('')
@@ -28,15 +31,18 @@ const ws=computed(()=>all('workspaces').find(r=>r.issue===i.value.id))
 const notes=computed(()=>related('notes'))
 const invitation=computed(()=>related('requests').find(r=>r.kind==='invite'&&open(r)))
 const adopted=computed(()=>all('selections').filter(r=>r.decision==='adopt').map(r=>r.artifact))
-const tree=computed(()=>{
- let items:Item[]=[]
- function visit(id:number|null,depth:number){
- for(const row of all('issues').filter(r=>r.parent_id===id)){
- const index=items.length;items.push({...row,depth});visit(row.id,depth+1)
- if(items.length===index+1&&!(row.title+' #'+row.id+' '+who(row.owner_id)+' '+label(row.state)).includes(term.value))items.pop()
- }}
- visit(null,0);return items
+const model=computed(()=>indexProject(s.value))
+const selectedNode=computed(()=>model.value.byId.get(i.value.id))
+const providerSearch=ref('')
+const candidates=computed(()=>selectedNode.value?providerOptions(model.value,selectedNode.value):[])
+const folded=ref(new Set<number>())
+const tree=computed(()=>treeRows(model.value,folded.value,term.value).rows)
+watch(pid,()=>{folded.value.clear();term.value=''})
+watch(()=>i.value.id,id=>{
+ for(const n of pathTo(model.value,id).slice(0,-1))folded.value.delete(n.id)
 })
+function graph(id:number,net=false,sample=0){go(4,id,net?1:0,sample)}
+function goFromGraph(id:number,t=0){term.value='';go(1,id,t)}
 const matches=computed(()=>recent(all('notes')).filter(n=>([n.body,n.evidence_ref,n.context,n.note_key,issue(n.issue_id)?.title].join(' ')).toLowerCase().includes(search.value.toLowerCase())))
 const env=(id:number)=>find(all('environments'),id)?.location
 const snap=(id:number):any=>all('snapshots').find(r=>r.artifact===id)
@@ -111,6 +117,7 @@ const admin=['project','member','disable','permission','agent','default','settin
 function show(k:string,more:Item={}){
  if(blocked.value){err.value='正在应用成果，请稍后再提交操作。你可以继续浏览。';return}
  previewId++;checking.value=false
+ providerSearch.value=''
  moreOpen.value=false
  op.value=k;err.value='';msg.value='';hint.value=''
  const base=admin.includes(k)?{}:i.value
@@ -157,7 +164,10 @@ const opts=(k:string):any[][]|undefined=>{
  case 'permission':return codes(permissions)
  case 'kind':return codes(['overview','detail'])
  case 'git':return [[0,'报告或实验结论'],[1,'Git 提交']]
- case 'provider':case 'origin':return [...(k==='origin'?[[0,'以本人名义']]:[]),...(k==='origin'?mine.value:all('issues')).filter(r=>r.id!==i.value.id).map(r=>[r.id,'#'+r.id+' '+r.title])]
+ case 'provider':
+   if(op.value==='depend')return candidates.value.filter(n=>matchesIssue(n,providerSearch.value)).map(n=>[n.id,'#'+n.id+' '+n.title+' · '+n.name+(n.root!==selectedNode.value?.root?' · 跨目标':'')])
+   return all('issues').filter(r=>r.id!==i.value.id).map(r=>[r.id,'#'+r.id+' '+r.title])
+ case 'origin':return [[0,'以本人名义'],...mine.value.filter(r=>r.id!==i.value.id).map(r=>[r.id,'#'+r.id+' '+r.title])]
  case 'mode':return op.value==='workspace' ? [['write','独立可写'],['read','只读快照']]:codes(['notify','wake','record'])
  case 'once':return [[1,'仅一次'],[0,'持续']]
  case 'delegate':case 'on':return [[0,'否'],[1,'是']]
@@ -205,6 +215,7 @@ async function submit(){
  op.value='';await refresh()
  const decision=f.action==='adopt'?find(all('requests'),f.request):undefined
  if(decision&&decision.to_issue_id&&snap(artifact(decision)?.id))go(1,decision.to_issue_id)
+ else if(result.issue&&page.value===4)graph(result.issue)
  else if(result.issue)go(1,result.issue)
  if(f.action==='project')go(1)
  }catch(e:any){err.value=e.message;await refresh()}finally{busy.value=false}
@@ -226,7 +237,7 @@ const info:Record<string,string>={child:'选择 Codex 等智能助手后，可�
 <header><div class="line top"><div class="line logo"><span class="mark"><Layers/></span><b class="brand">CoSolve</b></div>
  <select aria-label="当前项目" v-if="s.project" :value="pid" @change="location.hash=($event.target as HTMLSelectElement).value+'/0/0/0/0'"><option v-for="p in s.projects" :value="p.id">{{p.name}}</option></select>
  <button class="icon" @click="show('project')" title="新建项目"><Plus/></button>
-  <nav v-if="s.project"><button v-for="(n,p) in nav" :class="{selected:p===page}" @click="go(p,p===1?sel:0)"><component :is="icons[p]"/>{{n}}<em v-if="p===0&&pending.length">{{pending.length}}</em></button></nav>
+  <nav v-if="s.project"><button v-for="p in [0,1,4,2,3]" :class="{selected:p===page}" @click="go(p,p===4?i.id:p===1?sel:0)"><component :is="icons[p]"/>{{nav[p]}}<em v-if="p===0&&pending.length">{{pending.length}}</em></button></nav>
 <div class="spacer"/><span class="avatar">{{s.user.slice(0,1).toUpperCase()}}</span><b>{{s.user}}</b><button class="icon" title="退出" @click="logout"><LogOut/></button></div>
 </header>
 <div v-if="blocked" class="writing" role="status">
@@ -249,10 +260,14 @@ const info:Record<string,string>={child:'选择 Codex 等智能助手后，可�
  <details><summary>已处理</summary><button v-for="r in recent(all('requests')).filter(q=>q.recipient_id===me&&!open(q))" class="row" @click="go(1,r.issue_id,2)">{{label(r.kind)}} · {{label(r.decision)}}<small>{{r.outcome}}</small></button></details>
 </template>
 <template v-else>
- <h4>目标列表<button v-if="can('manage_goals')" class="link" @click="show('goal')"><Plus/>新建目标</button></h4>
+ <h4>目标与问题<button v-if="can('manage_goals')" class="link" @click="show('goal')"><Plus/>新建目标</button></h4>
+ <div class="map-launch"><button @click="graph(i.id)"><Network/>管理树</button><button @click="graph(i.id,true)"><Waypoints/>依赖网</button></div>
  <input v-model.trim="term" placeholder="按标题、编号或负责人筛选">
- <button v-for="r in tree" class="row node" :class="{chosen:i.id===r.id}" :style="{paddingLeft:(12+r.depth*18)+'px'}" @click="go(1,r.id)">
- <b><CornerDownRight v-if="r.depth"/><Target v-else/>{{r.title}}</b><small>#{{r.id}} · {{who(r.owner_id)}} · {{label(r.state)}}</small></button>
+ <div v-for="r in tree" :key="r.id" class="outline-node" :class="{chosen:i.id===r.id,branch:r.depth}" :style="{marginLeft:Math.min(6,r.depth)*16+'px','--branch':r.color}">
+   <button v-if="r.children.length&&!term" class="icon outline-fold" :aria-expanded="!folded.has(r.id)" :title="(folded.has(r.id)?'展开':'折叠')+' #'+r.id" @click="folded.has(r.id)?folded.delete(r.id):folded.add(r.id)"><ChevronRight v-if="folded.has(r.id)"/><ChevronDown v-else/></button>
+   <span v-else class="outline-fold"><Target v-if="!r.parent"/><i v-else/></span>
+   <button class="outline-title" @click="go(1,r.id)"><b>{{r.title}}</b><small>#{{r.id}} · <Bot v-if="r.agent"/>{{r.name}} · {{label(r.state)}}</small></button>
+ </div>
 </template>
 <p class="sub" v-if="page&&term&&!tree.length">没有找到匹配的问题</p>
 </aside>
@@ -294,8 +309,9 @@ const info:Record<string,string>={child:'选择 Codex 等智能助手后，可�
  <h3 v-if="feedback.length">最近反馈</h3>
  <article v-for="e in feedback"><b>{{who(e.actor_id)}} · {{label(e.kind)}}</b><p>{{e.reason}}</p><small>{{dt(e.created_at)}}</small></article>
  <h3 v-if="children.length">子问题</h3><button class="list" v-for="r in children" @click="go(1,r.id)">#{{r.id}}　<b>{{r.title}}</b><span class="spacer"/>{{who(r.owner_id)}} <em :class="r.state">{{label(r.state)}}</em><ChevronRight/></button>
- <details v-if="owner||all('deps').some(r=>[r.consumer_id,r.provider_id].includes(i.id))"><summary>问题依赖</summary><article v-for="d in all('deps').filter(r=>[r.consumer_id,r.provider_id].includes(i.id))">#{{d.consumer_id}} 依赖 #{{d.provider_id}} · {{d.reason}} <button v-if="owner&&d.consumer_id===i.id" @click="show('unlink',{provider:d.provider_id})">解除</button></article>
- <button v-if="owner" @click="show('depend')">建立依赖</button></details>
+ <div class="line dep-heading"><h3>问题依赖</h3><div class="spacer"/><button class="link" @click="graph(i.id,true)"><Waypoints/>依赖网</button>
+ <button v-if="owner" @click="show('depend')"><Plus/>建立依赖</button></div>
+ <Dependencies v-if="selectedNode" :model="model" :node="selectedNode" :editable="owner" @select="goFromGraph" @unlink="show('unlink',{provider:$event})"/>
  <details v-if="requests.length"><summary>相关请求 · {{requests.length}}</summary><p v-for="r in requests">#{{r.id}} · {{label(r.kind)}} · {{who(r.recipient_id)}} · {{label(r.stage)}} {{r.outcome}}</p></details>
  </template>
  <template v-if="tab===1">
@@ -321,6 +337,8 @@ const info:Record<string,string>={child:'选择 Codex 等智能助手后，可�
 </main>
 <main v-else class="empty"><CheckCircle2/><h2>{{all('issues').length?'暂无待处理请求':'先创建一个目标'}}</h2><p>目标与根问题共用一个工作页，可以直接推进，也可以继续拆分。</p><button v-if="can('manage_goals')" class="primary" @click="show('goal')">新建目标</button><button v-else @click="go(1)">查看管理树</button></main>
 </div>
+<RelationView v-else-if="page===4" :key="pid" :project="s.project.name" :model="model" :me="me" :id="i.id||0" :sample="rid" :net="tab===1" :can-create="can('manage_goals')"
+  @navigate="graph" @open="goFromGraph" @action="show"/>
 <main v-else-if="page===2" class="wide">
 <h1>认知检索</h1><p>跨目标检索结论、失败经验与原始证据。历史版本和已终止问题均可查阅。</p><input v-model="search" placeholder="搜索标题、判断、适用条件或提交号">
 <button class="row hit" v-for="n in matches" @click="go(1,n.issue_id,1)"><b>#{{n.issue_id}} · {{issue(n.issue_id)?.title}} <ArrowUpRight/></b><p>{{n.body}}</p><small>{{n.note_key}} v{{n.rev}} · {{n.context}} · {{n.evidence_ref}}</small></button><p v-if="!matches.length">暂无匹配记录</p>
@@ -337,17 +355,25 @@ const info:Record<string,string>={child:'选择 Codex 等智能助手后，可�
 </div>
 <div v-if="op" class="overlay" @keydown.esc="op=''">
 <dialog open aria-modal="true" :aria-label="label(op)"><form @submit.prevent="submit"><div class="line"><h2>{{label(op)}}</h2><span class="spacer"/><button type="button" class="icon" @click="op=''" aria-label="关闭"><X/></button></div>
- <p v-if="form.issue">#{{form.issue}} · {{i.title}}</p><p v-if="info[op]" class="warn">{{info[op]}}</p>
+ <div v-if="op==='depend'||op==='unlink'" class="link-preview">
+   <div><small>依赖方 · #{{form.issue}}</small><b>{{issue(form.issue)?.title}}</b></div>
+   <ArrowRight/>
+   <div><small>成果提供方 {{form.provider?'· #'+form.provider:''}}</small><b>{{issue(form.provider)?.title||'请选择问题'}}</b></div>
+ </div>
+ <p v-else-if="form.issue">#{{form.issue}} · {{i.title}}</p><p v-if="info[op]" class="warn">{{info[op]}}</p>
+ <p v-if="op==='depend'" class="sub">{{candidates.length?'选择当前问题需要依赖的成果提供方。依赖不会改变双方的管理权限。':'没有其他可选问题。请先新建问题，或查看已建立的依赖。'}}</p>
+ <input v-if="op==='depend'&&candidates.length>5" type="search" aria-label="筛选提供方" placeholder="按编号、标题或负责人筛选提供方" v-model.trim="providerSearch" @input="form.provider=undefined">
+ <p v-if="op==='unlink'" class="warn">将解除对 #{{form.provider}} {{issue(form.provider)?.title}} 的依赖，并移除附属订阅。历史记录会保留。</p>
  <p v-if="req?.kind==='grant'&&form.request===req.id">{{env(req.environment_id)}} · {{req.operation}} · {{req.resource}}<br>{{req.reason}}<br>{{req.requested_until?'申请至 '+dt(req.requested_until):'未指定结束时间'}}</p>
  <p v-if="req?.kind==='adoption'&&form.request===req.id">成果 #{{artifact(req).id}} · {{artifact(req).note_key}} v{{artifact(req).rev}}<br>{{artifact(req).evidence_ref}}</p>
- <label v-for="k in keys" :key="k">{{op==='subscribe'&&k==='next'?'触发时间':op==='permission'&&k==='person'?'成员':fields[k]}}
+ <label v-for="k in keys" :key="k">{{op==='subscribe'&&k==='next'?'触发时间':op==='permission'&&k==='person'?'成员':op==='depend'&&k==='reason'?'依赖原因':fields[k]}}
  <select v-if="opts(k)" v-model="form[k]" @change="change(k)"><option disabled :value="undefined">请选择</option><option v-for="v in opts(k)" :value="v[0]">{{v[1]}}</option></select>
- <textarea v-else-if="['reason','scope','criteria','body','context','description'].includes(k)" v-model="form[k]" :placeholder="placeholders[k]" rows="3"></textarea>
+ <textarea v-else-if="['reason','scope','criteria','body','context','description'].includes(k)" v-model="form[k]" :placeholder="op==='depend'?'例如，重试请求需要依靠计费去重，避免重复扣款。':placeholders[k]" rows="3"></textarea>
  <input v-else :placeholder="placeholders[k]" :type="['next','until'].includes(k)?'datetime-local':['period','seconds'].includes(k)?'number':'text'" v-model="form[k]">
  </label>
  <pre v-if="hint">{{hint}}</pre><p class="error" v-if="err">{{err}}</p>
  <div class="buttons">
- <button class="primary" :disabled="busy||checking||blocked||(op==='apply'&&!form.expected)">
+ <button class="primary" :disabled="busy||checking||blocked||(op==='apply'&&!form.expected)||(op==='depend'&&(!form.provider||!form.reason?.trim()))">
  <span v-if="checking||busy" class="spin"/>{{checking?'正在核对分支…':busy?'正在处理…':op==='preview'?'读取差异':'确认'+label(op).replace('确认','')}}
  </button>
  <button v-if="op==='apply'&&!checking&&!form.expected" type="button" @click="preview">重新核对</button>

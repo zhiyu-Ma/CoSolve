@@ -6,6 +6,7 @@ web:
 build: web
 	go build -trimpath -ldflags "-X main.version=$(VERSION)" -o collab .
 test: web
+	node --experimental-strip-types --test integration/relations.test.mjs
 	python3 checks/schema.py
 	go test -race -v ./...
 test-e2e: build

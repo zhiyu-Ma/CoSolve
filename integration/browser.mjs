@@ -1,4 +1,5 @@
 import {chromium} from 'playwright'
+import {verifyGraphs} from './graphs.mjs'
 import {mkdtempSync,mkdirSync,existsSync,rmSync,writeFileSync,readdirSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join,resolve} from 'node:path'
@@ -222,6 +223,8 @@ try{
  assert.equal(writes,1)
  assert.equal(head(),evidence)
  console.log('PASS Git review, grant, apply')
+ await a.unroute('**/api/do')
+ await verifyGraphs({a,b,api,url,shot,confirm})
  assert.deepEqual(errors,[])
  console.log('PASS browser, two isolated sessions, narrow viewport, invite, adoption, project isolation')
 }finally{
