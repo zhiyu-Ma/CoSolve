@@ -37,6 +37,18 @@ func (a *App) read(id Identity, p int64) Row {
 		}
 		out["workspaces"] = t.all("select w.issue,w.environment,w.base,w.mode from workspace w join issue i on i.id=w.issue where i.project_id=?", p)
 		out["snapshots"] = t.all("select s.* from snapshot s join note n on n.id=s.artifact where n.project_id=?", p)
+		// An unavailable optional verifier must not prevent access to project history.
+		if envs := out["environments"].([]Row); len(envs) > 0 {
+			_ = protect(func() {
+				targets := config().Targets
+				for _, env := range envs {
+					d := targets[env.s("location")]
+					if d.Project == p && env["retired_at"] == nil && imageID.MatchString(d.CheckImage) {
+						env["can_check"] = true
+					}
+				}
+			})
+		}
 	})
 	return out
 }

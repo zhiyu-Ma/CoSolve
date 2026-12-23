@@ -1,5 +1,6 @@
 import {chromium} from 'playwright'
 import {verifyGraphs} from './graphs.mjs'
+import {verifyDelegation} from './development.mjs'
 import {mkdtempSync,mkdirSync,existsSync,rmSync,writeFileSync,readdirSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join,resolve} from 'node:path'
@@ -21,7 +22,7 @@ const password=randomBytes(18).toString('hex')
 const env={...process.env,COLLAB_CONFIG:join(dir,'test.json')}
 const repo=join(dir,'test.git')
 assert.equal(spawnSync('git',['init','--bare',repo]).status,0)
-writeFileSync(env.COLLAB_CONFIG,JSON.stringify({targets:{sandbox:{project:1,repo,branch:'refs/heads/main'}}}))
+writeFileSync(env.COLLAB_CONFIG,JSON.stringify({profiles:{fixture:{image:'fixture'}},targets:{sandbox:{project:1,repo,branch:'refs/heads/main'}}}))
 const args=['-data',dir]
 for(const user of ['林乔','周然']){
  const r=spawnSync(binary,[...args,'-user',user],{env,input:password+'\n'})
@@ -225,6 +226,7 @@ try{
  console.log('PASS Git review, grant, apply')
  await a.unroute('**/api/do')
  await verifyGraphs({a,b,api,url,shot,confirm})
+ await verifyDelegation({a,url,act,api,shot})
  assert.deepEqual(errors,[])
  console.log('PASS browser, two isolated sessions, narrow viewport, invite, adoption, project isolation')
 }finally{

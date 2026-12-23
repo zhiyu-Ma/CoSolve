@@ -25,6 +25,7 @@ type Config struct {
 type Target struct {
 	Project      int64
 	Repo, Branch string
+	CheckImage   string
 }
 
 func config() Config {
