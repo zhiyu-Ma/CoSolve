@@ -1,0 +1,42 @@
+package main
+
+func (a *App) read(id Identity, p int64) Row {
+	out := Row{"user": id.User, "version": version}
+	a.tx(func(t Tx) {
+		if id.Key == "" {
+			projects := t.all("select j.* from project j join participant m on m.project_id=j.id where m.kind='human' and m.enabled and m.ref=? order by j.id", id.User)
+			out["projects"] = projects
+			if p == 0 {
+				if len(projects) == 0 {
+					return
+				}
+				p = projects[0].n("id")
+			}
+		}
+		x := t.bind(id, p)
+		p = x.p
+		out["me"] = x.me
+		out["origin"] = x.origin
+		out["project"] = x.project
+		for k, q := range map[string]string{
+			"members":  "select id,name,kind,settings,is_default,enabled from participant",
+			"issues":   "select i.*,r.title,r.scope,r.criteria from issue i join issue_revision r on r.issue_id=i.id and r.rev=i.definition_rev",
+			"requests": "select r.*,coalesce(r.to_person_id,i.owner_id) recipient_id,a.reason,a.actor_id,a.created_at,z.reason outcome,z.kind decision from request r join activity a on a.id=r.source_event_id left join activity z on z.id=r.close_event_id left join issue i on i.id=r.to_issue_id",
+			"runs":     "select id,issue_id,agent_id,owner_epoch,phase,reminder_id,started_at,ended_at,exit_reason from run",
+			"events":   "select id,issue_id,origin_issue_id,actor_id,run_id,kind,reason,result,created_at from activity",
+			"notes":    "select * from note", "revisions": "select * from issue_revision", "permissions": "select * from project_permission", "deps": "select * from dependency", "deliveries": "select * from delivery", "subscriptions": "select * from subscription", "environments": "select * from environment", "grants": "select *,exists(select 1 from effective_grant g where g.id=access_grant.id) valid from access_grant", "selections": "select * from selection", "applications": "select * from apply_operation",
+		} {
+			prefix := ""
+			if k == "issues" {
+				prefix = "i."
+			}
+			if k == "requests" {
+				prefix = "r."
+			}
+			out[k] = t.all(q+" where "+prefix+"project_id=? order by 1", p)
+		}
+		out["workspaces"] = t.all("select w.issue,w.environment,w.base,w.mode from workspace w join issue i on i.id=w.issue where i.project_id=?", p)
+		out["snapshots"] = t.all("select s.* from snapshot s join note n on n.id=s.artifact where n.project_id=?", p)
+	})
+	return out
+}
