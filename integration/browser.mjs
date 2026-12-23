@@ -1,0 +1,132 @@
+import {chromium} from 'playwright'
+import {mkdtempSync,mkdirSync,existsSync,rmSync} from 'node:fs'
+import {tmpdir} from 'node:os'
+import {join,resolve} from 'node:path'
+import {spawn,spawnSync} from 'node:child_process'
+import {randomUUID,randomBytes} from 'node:crypto'
+import {strict as assert} from 'node:assert'
+import net from 'node:net'
+import {once} from 'node:events'
+const dir=mkdtempSync(join(tmpdir(),'cosolve-browser-'))
+const binary=process.env.COLLAB_BIN||resolve('collab')
+const portServer=net.createServer()
+portServer.listen(0,'127.0.0.1')
+await once(portServer,'listening')
+const port=portServer.address().port
+portServer.close()
+const addr='127.0.0.1:'+port
+const url='http://'+addr
+const password=randomBytes(18).toString('hex')
+const env={...process.env,COLLAB_CONFIG:''}
+const args=['-data',dir]
+for(const user of ['林乔','周然']){
+ const r=spawnSync(binary,[...args,'-user',user],{env,input:password+'\n'})
+ assert.equal(r.status,0,r.stderr?.toString())
+}
+const child=spawn(binary,[...args,'-listen',addr],{env,stdio:'inherit'})
+const wait=ms=>new Promise(r=>setTimeout(r,ms))
+const edge='C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'
+const dest=process.env.SHOTS||'reports/screens'
+mkdirSync(dest,{recursive:true})
+let browser
+try{
+ for(let n=0;n<180;n++){
+  try{console.log(await (await fetch(url+'/health')).json());break}catch{await wait(500)}
+ }
+ browser=await chromium.launch({executablePath:existsSync(edge)?edge:undefined,headless:true,timeout:180000})
+ const errors=[]
+ async function login(name){
+  const p=await browser.newPage({viewport:{width:1360,height:920}})
+  p.setDefaultTimeout(90000)
+  p.on('pageerror',e=>errors.push(e.message))
+  await p.goto(url)
+  await p.getByLabel('本机账号').fill(name)
+  await p.getByLabel('密码').fill(password)
+  await p.getByRole('button',{name:'登录',exact:true}).click()
+  await p.locator('header').waitFor()
+  return p
+ }
+ const a=await login('林乔')
+ const click=(p,text)=>p.getByRole('button',{name:text,exact:true}).first().click()
+ const shot=async(p,name)=>{
+  await p.waitForTimeout(250)
+  await p.screenshot({path:join(dest,name+'.png'),fullPage:true,timeout:120000})
+  console.log('screen',name,p.url())
+ }
+ const api=async(p,op,data={})=>{
+  const r=await p.request.post(url+'/api/'+op,{data})
+  assert.equal(r.ok(),true,await r.text())
+  return r.json()
+ }
+ async function act(p,action,issue=0,params={}){
+  const state=await api(p,'state')
+  const version=state.issues?.find(i=>i.id===issue)?.version||0
+  return api(p,'do',{project:1,command:randomUUID(),action,issue,version,reason:'核对回放证据',...params})
+ }
+ const reload=async p=>{await p.reload();await p.locator('header').waitFor()}
+ const cancel=p=>click(p,'取消')
+ const confirm=async p=>{await p.locator('dialog .primary').click();await p.locator('dialog').waitFor({state:'hidden'})}
+ await shot(a,'00-empty')
+ await click(a,'新建项目')
+ await a.locator('dialog input').fill('推理服务平台')
+ await confirm(a)
+ await a.getByText('先创建一个目标').waitFor()
+ await act(a,'member',0,{name:'周然'})
+ await a.locator('aside').getByText('新建目标').click()
+ await a.getByLabel('问题标题').fill('降低推理延迟')
+ await a.getByLabel('解决标准').fill('相同负载下将首字延迟 P95 降到 800 ms 以下，吞吐量不下降。')
+ await shot(a,'03-goal')
+ await confirm(a)
+ await a.getByRole('heading',{name:'降低推理延迟'}).waitFor()
+ await act(a,'child',1,{title:'优化请求路由',criteria:'复测同等负载下的尾延迟',person:1})
+ await act(a,'child',1,{title:'验证长上下文首字延迟',criteria:'验证长上下文请求的 P95 与目标差距，给出可复现记录。',person:2})
+ await act(a,'report_progress',1,{reason:'路由实验已结束，缓存命中率提升到 71%。长上下文场景仍需复测。'})
+ await act(a,'save_note',1,{kind:'overview',key:'overview',body:'缓存命中时 P95 降至 746 ms。长上下文仍有 932 ms，需单独验证。',context:'固定负载，单机 32 并发',evidence:'实验记录 R-62'})
+ await act(a,'save_note',2,{kind:'artifact',key:'路由对照实验',body:'固定回放下 P95 从 910 ms 降至 774 ms，吞吐量持平。',evidence:'实验记录 R-64'})
+ await reload(a)
+ await shot(a,'02-tree')
+ await click(a,'报告进展')
+ await a.locator('dialog textarea').fill('已解决')
+ await shot(a,'04-feedback')
+ await confirm(a)
+ assert.equal((await api(a,'state')).issues[0].state,'active')
+ const b=await login('周然')
+ await b.locator('.decision').waitFor()
+ await shot(b,'01-invite')
+ await click(b,'接受负责')
+ await b.locator('dialog textarea').fill('由我负责长上下文的隔离回放')
+ await confirm(b)
+ await a.getByText('待我处理',{exact:false}).first().click()
+ await a.locator('.decision').waitFor()
+ await click(a,'确认采用')
+ await a.locator('dialog textarea').fill('同一回放条件下验证达到预期，保留这版实验结论。')
+ await shot(a,'05-adoption')
+ await confirm(a)
+ await click(a,'认知检索')
+ await a.getByPlaceholder('搜索标题、判断、适用条件或提交号').fill('缓存')
+ await shot(a,'07-search')
+ await a.locator('.hit').first().click()
+ await a.locator('article').first().waitFor()
+ await shot(a,'08-knowledge')
+ await click(a,'环境与订阅')
+ await click(a,'添加订阅')
+ await shot(a,'09-subscription')
+ await cancel(a)
+ await click(a,'项目设置')
+ await shot(a,'10-settings')
+ await b.setViewportSize({width:390,height:844})
+ await click(b,'目标与问题')
+ await shot(b,'mobile')
+ assert.equal(await b.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true)
+ await act(a,'project',0,{name:'独立项目'})
+ assert.equal((await api(b,'state')).projects.length,1)
+ const denied=await b.request.post(url+'/api/do',{data:{action:'settings',project:1,command:randomUUID(),seconds:60}})
+ assert.equal(denied.status(),409)
+ assert.deepEqual(errors,[])
+ console.log('PASS browser, two isolated sessions, narrow viewport, invite, adoption, project isolation')
+}finally{
+ if(browser)await browser.close()
+ child.kill()
+ if(child.exitCode===null&&child.signalCode===null)await once(child,'exit')
+ rmSync(dir,{recursive:true,force:true})
+}
