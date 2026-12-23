@@ -18,13 +18,18 @@ src=dest/f'{prefix}-src.tar.gz'
 sp.run(['git','archive','--format=tar.gz','--prefix='+prefix+'/','-o',str(src),'HEAD'],check=True)
 pkg=dest/f'{prefix}-linux-amd64.tar.gz'
 with tarfile.open(pkg,'w:gz') as t:
-    for path in [exe,root/'README.md',root/'deploy/config.example.json',root/'deploy/cosolve.service',root/'deploy/snapshot.py',root/'docs/operations.md']:
+    for path in [exe,root/'README.md',root/'deploy/config.example.json',root/'deploy/cosolve.service',root/'deploy/snapshot.py',root/'docs/operations.md',root/'docs/self-development.md']:
         entry=t.gettarinfo(str(path),arcname=prefix+'/'+path.name)
         entry.mode=0o755 if path==exe else 0o644
         entry.uid=entry.gid=0
         entry.uname=entry.gname=''
-        with path.open('rb') as f:
-            t.addfile(entry,f)
+        if path.name=='README.md':
+            info=path.read_bytes().replace(b'](docs/',b'](')
+            entry.size=len(info)
+            t.addfile(entry,io.BytesIO(info))
+        else:
+            with path.open('rb') as f:
+                t.addfile(entry,f)
     data=(rev+'\n').encode()
     entry=tarfile.TarInfo(prefix+'/VERSION')
     entry.size=len(data)
