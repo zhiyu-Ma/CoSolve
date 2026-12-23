@@ -24,7 +24,7 @@ def git(repo, *args, stdout=sp.PIPE):
     return result.stdout.decode().strip() if result.stdout is not None else ''
 
 
-def rehearsal(vault, base, selected, image, via=None):
+def rehearsal(vault, base, selected, image, via=None, check_review=False):
     revisions=[base,selected] if via is None else [base,via,selected]
     for revision in revisions:
         if not re.fullmatch('[0-9a-f]{40}|[0-9a-f]{64}',revision):
@@ -40,10 +40,14 @@ def rehearsal(vault, base, selected, image, via=None):
         git(vault,'merge-base','--is-ancestor',before,after)
     # Mount only the trusted harness. Never mount the application database,
     # working repository, developer credentials or Docker socket.
+    script=Path(__file__).resolve()
     cmd=['docker','run','--rm','--pull=never','--network=none','--cap-drop=ALL',
          '--security-opt=no-new-privileges','--pids-limit=256','--memory=2g','--cpus=2',
-         '--mount',f'type=bind,src={Path(__file__).resolve()},dst=/selfhost.py,readonly',
-         '-i',image,'timeout','-k','10s','20m','python3','-u','/selfhost.py','--container',*revisions]
+         '--mount',f'type=bind,src={script},dst=/selfhost.py,readonly']
+    if check_review:
+        browser=script.with_name('review-change.mjs')
+        cmd.extend(['--mount',f'type=bind,src={browser},dst=/review-change.mjs,readonly'])
+    cmd.extend(['-i',image,'timeout','-k','10s','20m','python3','-u','/selfhost.py','--container',*revisions])
     with sp.Popen(cmd,stdin=sp.PIPE) as proc:
         try:
             git(vault,'bundle','create','-',ref,stdout=proc.stdin)
@@ -174,6 +178,12 @@ def run_inside(base, *steps):
             checkout=d/f'next-{n}'
             git(d,'clone','--no-local','-q',repo,checkout)
             build(checkout,binary,selected)
+        if Path('/review-change.mjs').is_file():
+            # Switch versions on this disposable database only. The browser
+            # stays on the same review while the original binary takes over.
+            sp.run(['node','/review-change.mjs',addr,data,binary,baseline,steps[-1],base],
+                   cwd=checkout,input=pw,text=True,check=True,timeout=120)
+            assert head()==steps[-1]
 
 
 if __name__=='__main__':
@@ -184,7 +194,8 @@ if __name__=='__main__':
         p.add_argument('--vault',type=Path,required=True)
         p.add_argument('--base',required=True)
         p.add_argument('--via',help='Apply and boot this intermediate commit before the selected result')
+        p.add_argument('--check-review',action='store_true',help='Keep the review page open across a service change')
         p.add_argument('--selected',required=True)
         p.add_argument('--image',default='cosolve-dev:local')
         opts=p.parse_args()
-        rehearsal(opts.vault,opts.base,opts.selected,opts.image,opts.via)
+        rehearsal(opts.vault,opts.base,opts.selected,opts.image,opts.via,opts.check_review)
