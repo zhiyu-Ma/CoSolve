@@ -1,4 +1,4 @@
-"""Rehearse H0 -> selected H1 -> a new worktree on H1. All writes happen in a disposable container."""
+"""Rehearse one or two upgrades with a shared history in a disposable container."""
 from __future__ import annotations
 import argparse
 from http.cookiejar import CookieJar
@@ -24,22 +24,26 @@ def git(repo, *args, stdout=sp.PIPE):
     return result.stdout.decode().strip() if result.stdout is not None else ''
 
 
-def rehearsal(vault, base, selected, image):
-    for revision in (base,selected):
+def rehearsal(vault, base, selected, image, via=None):
+    revisions=[base,selected] if via is None else [base,via,selected]
+    for revision in revisions:
         if not re.fullmatch('[0-9a-f]{40}|[0-9a-f]{64}',revision):
             raise SystemExit('Use full Git object ids')
     if not re.fullmatch(r'[a-zA-Z0-9][a-zA-Z0-9:._/@-]*',image):
         raise SystemExit('Invalid image')
     ref='refs/results/'+selected
-    if git(vault,'rev-parse','--verify',ref+'^{commit}')!=selected or selected==base:
+    if git(vault,'rev-parse','--verify',ref+'^{commit}')!=selected or len(set(revisions))!=len(revisions):
         raise SystemExit('Expected a new archived result')
-    git(vault,'merge-base','--is-ancestor',base,selected)
+    # Only the last result needs its own ref in this vault. Its bundle must
+    # contain the entire ordered history, including an optional first upgrade.
+    for before,after in zip(revisions,revisions[1:]):
+        git(vault,'merge-base','--is-ancestor',before,after)
     # Mount only the trusted harness. Never mount the application database,
     # working repository, developer credentials or Docker socket.
     cmd=['docker','run','--rm','--pull=never','--network=none','--cap-drop=ALL',
          '--security-opt=no-new-privileges','--pids-limit=256','--memory=2g','--cpus=2',
          '--mount',f'type=bind,src={Path(__file__).resolve()},dst=/selfhost.py,readonly',
-         '-i',image,'timeout','-k','10s','15m','python3','-u','/selfhost.py','--container',base,selected]
+         '-i',image,'timeout','-k','10s','20m','python3','-u','/selfhost.py','--container',*revisions]
     with sp.Popen(cmd,stdin=sp.PIPE) as proc:
         try:
             git(vault,'bundle','create','-',ref,stdout=proc.stdin)
@@ -59,10 +63,10 @@ def build(source, output, revision):
         sp.run(cmd,cwd=source,check=True,env=dict(os.environ,GOPROXY='off'))
 
 
-def run_inside(base, selected):
+def run_inside(base, *steps):
     if not __debug__ or Path(__file__)!=Path('/selfhost.py') or not Path('/.dockerenv').exists():
         raise SystemExit('Internal test runs only inside the disposable container')
-    ref='refs/results/'+selected
+    ref='refs/results/'+steps[-1]
     with TemporaryDirectory(prefix='cosolve-cycle-') as tmp:
         d=Path(tmp)
         bundle=d/'selected.bundle'
@@ -124,40 +128,52 @@ def run_inside(base, selected):
                 proc.terminate()
                 proc.wait(timeout=15)
 
-        with service(baseline,base):
-            api('do',action='project',name='CoSolve isolated test',command=secrets.token_hex())
-            env=act('register',ref='trial')['environment']
-            root=act('goal',person=1,title='从成果构建下一版',criteria='保留历史并从新版本创建副本')['issue']
-            issue=act('child',root,person=1,title='导入已复验版本',criteria='检查提交号')['issue']
-            original=act('workspace',issue,mode='write',environment=env)
-            assert original['base']==base
-            work,=list((data/'work').iterdir())
-            git(work,'fetch','-q',bundle,ref)
-            git(work,'merge','-q','--ff-only','FETCH_HEAD')
-            assert git(work,'rev-parse','HEAD')==selected
-            result=act('save_note',issue,key='code',kind='artifact',git=1,evidence=selected,body='演练提交')
-            act('resolve',issue)
-            act('adopt',issue,request=result['request'])
-            assert head()==base
-            grant=act('grant',root,operation='apply',resource='refs/heads/main',environment=env)['grant']
-            assert head()==base
-            out=act('apply',root,artifact=result['note'],grant=grant,environment=env,expected=base)
-            assert out['stage']=='applied' and head()==selected
-        candidate=d/'candidate'
-        checkout=d/'next'
-        git(d,'clone','--no-local','-q',repo,checkout)
-        build(checkout,candidate,selected)
-        with service(candidate,selected):
-            s=state()
-            assert s['applications'][0]['stage']=='applied' and s['snapshots'][0]['oid']==selected
-            following=act('child',root,title='继续下一轮开发',criteria='新副本以刚应用的提交为基线',person=1)['issue']
-            next_workspace=act('workspace',following,mode='write',environment=env)
-            assert next_workspace['base']==selected
-            later,=[p for p in (data/'work').iterdir() if p!=work]
-            assert git(later,'rev-parse','HEAD')==selected and git(later,'remote')==''
-            assert git(later,'status','--porcelain')==''
-            assert head()==selected
-            print('PASS independent transition',base,'->',selected,'history preserved, next workspace at selected revision')
+        binary=baseline
+        history=[]
+        for n,running in enumerate((base,*steps)):
+            with service(binary,running):
+                if n==0:
+                    api('do',action='project',name='CoSolve isolated test',command=secrets.token_hex())
+                    env=act('register',ref='trial')['environment']
+                    root=act('goal',person=1,title='从成果构建下一版',criteria='保留历史并从新版本创建副本')['issue']
+                s=state()
+                assert head()==running
+                assert [(o['artifact_id'],o['expected_old'],o['stage']) for o in s.get('applications') or []]==[
+                    (artifact,old,'applied') for artifact,old,_ in history]
+                assert [(r['artifact'],r['oid']) for r in s.get('snapshots') or []]==[
+                    (artifact,oid) for artifact,_,oid in history]
+                workdir=data/'work'
+                before=set(workdir.glob('*'))
+                issue=act('child',root,person=1,title=f'第 {n+1} 轮开发',criteria='从实际公共分支开始工作')['issue']
+                original=act('workspace',issue,mode='write',environment=env)
+                work,=set(workdir.iterdir())-before
+                assert original['base']==running==git(work,'rev-parse','HEAD')
+                assert git(work,'remote')=='' and git(work,'status','--porcelain')==''
+                if n:
+                    print('PASS independent transition',history[-1][1],'->',running,
+                          'history preserved, next workspace at selected revision')
+                if n==len(steps):
+                    break
+                selected=steps[n]
+                # Keep future revisions out of this round's result import.
+                git(work,'fetch','-q',seed,selected)
+                git(work,'merge','-q','--ff-only','FETCH_HEAD')
+                assert git(work,'rev-parse','HEAD')==selected
+                result=act('save_note',issue,key='code',kind='artifact',git=1,evidence=selected,body='演练提交')
+                act('resolve',issue)
+                act('adopt',issue,request=result['request'])
+                assert head()==running
+                grant=act('grant',root,operation='apply',resource='refs/heads/main',environment=env)['grant']
+                assert head()==running
+                out=act('apply',root,artifact=result['note'],grant=grant,environment=env,expected=running)
+                assert out['stage']=='applied' and head()==selected
+                assert state()['version']==running[:12]
+                print('PASS branch updated while service still runs',running[:12])
+                history.append((result['note'],running,selected))
+            binary=d/f'candidate-{n}'
+            checkout=d/f'next-{n}'
+            git(d,'clone','--no-local','-q',repo,checkout)
+            build(checkout,binary,selected)
 
 
 if __name__=='__main__':
@@ -167,7 +183,8 @@ if __name__=='__main__':
         p=argparse.ArgumentParser()
         p.add_argument('--vault',type=Path,required=True)
         p.add_argument('--base',required=True)
+        p.add_argument('--via',help='Apply and boot this intermediate commit before the selected result')
         p.add_argument('--selected',required=True)
         p.add_argument('--image',default='cosolve-dev:local')
         opts=p.parse_args()
-        rehearsal(opts.vault,opts.base,opts.selected,opts.image)
+        rehearsal(opts.vault,opts.base,opts.selected,opts.image,opts.via)
