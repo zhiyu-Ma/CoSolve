@@ -1,8 +1,9 @@
-"""Docker lifecycle test. Run in an isolated Linux installation with Docker.
+"""Docker lifecycle test. Run in an isolated installation with Docker.
 The external protocol peer is deterministic and unauthenticated to model vendors.
 The service, Docker engine, MCP, and SIGKILL are real.
 """
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
 import json, os, socket, secrets, sqlite3, subprocess as sp, sys, time
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -78,7 +79,9 @@ def kill():
     proc.wait()
 def phase():return state()['runs'][-1]['phase']
 def names():
-    with sqlite3.connect(d/'db'/'collab.db') as db:
+    # The connection context manager ends the transaction but leaves the file
+    # open. Windows cannot clean up the test database while it has a reader.
+    with closing(sqlite3.connect(d/'db'/'collab.db')) as db:
         return [r[0] for r in db.execute('select runtime_ref from run')]
 def present():
     return [name for name in names() if run('docker','ps','-a','--filter','name=^/'+name+'$','--format','{{.Names}}')==name]
@@ -96,7 +99,7 @@ with TemporaryDirectory() as tmp:
     bundle=d/'peer'
     (bundle/'bin').mkdir(parents=True)
     cli=bundle/'bin'/'codex'
-    cli.write_text(peer)
+    cli.write_text(peer, encoding='utf-8', newline='\n')
     cli.chmod(0o755)
     with socket.socket() as sock:
         sock.bind(('',0))
@@ -108,7 +111,8 @@ with TemporaryDirectory() as tmp:
     (d/'test.json').write_text(json.dumps(dict(profiles={'qa':dict(image='node:24-bookworm',bundle=str(bundle))},mcp=endpoint)))
     pw=secrets.token_urlsafe()
     web=http.build_opener(http.HTTPCookieProcessor(CookieJar()))
-    args=[sys.argv[1],'-data',d/'db','-listen',f'0.0.0.0:{port}']
+    bind='127.0.0.1' if os.name=='nt' else '0.0.0.0'
+    args=[sys.argv[1],'-data',d/'db','-listen',f'{bind}:{port}']
     sp.run(args+['-user','qa'],input=pw.encode(),check=True)
     boot()
     try:

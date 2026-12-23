@@ -102,7 +102,8 @@ with TemporaryDirectory(prefix='cosolve-live-') as tmp:
     args=[binary,'-data',d/'data']
     for name in ['lead','reviewer']:
         run(*args,'-user',name,input=pw+'\n',text=True)
-    proc=sp.Popen([*args,'-listen',f'0.0.0.0:{port}'],env=env)
+    bind='127.0.0.1' if os.name=='nt' else '0.0.0.0'
+    proc=sp.Popen([*args,'-listen',f'{bind}:{port}'],env=env)
     try:
         for _ in range(100):
             try:

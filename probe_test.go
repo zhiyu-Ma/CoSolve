@@ -5,6 +5,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"runtime"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -20,10 +21,15 @@ func TestLiveProbe(t *testing.T) {
 	key, nonce := token(), token()
 	var active, called atomic.Bool
 	active.Store(true)
-	listener, e := net.Listen("tcp", ":0")
+	bind := ":0"
+	if runtime.GOOS == "windows" {
+		bind = "127.0.0.1:0"
+	}
+	listener, e := net.Listen("tcp", bind)
 	check(e)
-	port := strings.Split(listener.Addr().String(), "]:")
-	addr := "http://host.docker.internal:" + port[len(port)-1] + "/mcp"
+	_, port, e := net.SplitHostPort(listener.Addr().String())
+	check(e)
+	addr := "http://host.docker.internal:" + port + "/mcp"
 	server := http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !active.Load() || bearer(r) != key {
 			w.WriteHeader(401)
