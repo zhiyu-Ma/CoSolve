@@ -85,6 +85,45 @@ def apply_crash(phase,expected,artifact,grant):
     result=state()['applications'][-1]
     print('recovered',phase,'actual',head(),result)
     return result['stage']
+def review_cases(note,commit_id,base):
+    """Real service crashes, real archive stream, controlled Docker lifecycle."""
+    payload=command('verify_result',1,artifact=note['note'],request=note['request'],oid=commit_id)
+    def launch():
+        return post('/api/do',payload)
+    def checks():
+        return [json.loads(e['result']) for e in state()['events'] if e['kind']=='verify_finished']
+    def retry():
+        payload['command']=secrets.token_hex(10)
+        return launch()
+    def unchanged():
+        s=state()
+        assert head()==base and not s['selections'] and not s['applications'] and not s['grants']
+        assert next(r for r in s['requests'] if r['id']==note['request'])['stage']=='open'
+    assert state()['environments'][0]['can_check']
+    (d/'check-mode').write_text('wait')
+    first=launch()
+    assert launch()==first
+    reject(retry)
+    wait(lambda:(d/'checked-archive').exists() and (d/'present').exists())
+    assert not checks()
+    unchanged()
+    crash()
+    snapshot=Path(__file__).resolve().parents[1]/'deploy/snapshot.py'
+    result=sp.run([sys.executable,snapshot,'backup',d/'data',d/'unfinished'],capture_output=True)
+    assert result.returncode and b'unconfirmed independent check' in result.stderr
+    start()
+    assert not (d/'present').exists()
+    assert len(checks())==1 and checks()[0]['stage']=='interrupted'
+    for count,mode,stage in [(2,'fail','failed'),(3,'ok','passed')]:
+        (d/'check-mode').write_text(mode)
+        attempt=retry()
+        wait(lambda:len(checks())==count)
+        last=checks()[-1]
+        assert last['check']==attempt['event'] and last['stage']==stage
+        assert last['oid']==commit_id and last['artifact']==note['note']
+        assert 'controlled '+mode in last['log']
+        unchanged()
+    print('PASS sealed review: duplicate, crash, blocked unfinished backup, restart, failed check and retry, unchanged branch and decision')
 def git_cases():
     act('project',name='临时工程')
     act('member',name='peer')
@@ -95,6 +134,7 @@ def git_cases():
     first=head()
     new=commit(folder,'first change')
     note=act('save_note',1,kind='artifact',git=1,key='code',body='first',evidence=new)
+    review_cases(note,new,first)
     act('adopt',1,request=note['request'])
     grant=act('grant',1,environment=1,operation='apply',resource='refs/heads/main')['grant']
     stale=command('apply',1,artifact=note['note'],grant=grant,expected=first)
@@ -321,6 +361,23 @@ if sys.argv[1]=='ps':
     if flag.exists():print(flag.read_text()+' '+flag.read_text())
 elif sys.argv[1]=='rm':
     flag.unlink(missing_ok=True)
+elif '--network=none' in sys.argv:
+    import tarfile
+    assert '--mount' not in sys.argv and '--pull=never' in sys.argv
+    assert '--cap-drop=ALL' in sys.argv and 'cosolve-check all' in sys.argv[-1]
+    assert 'COSOLVE_TOKEN' not in sys.argv and 'CODEX_HOME' not in sys.argv
+    with tarfile.open(fileobj=sys.stdin.buffer,mode='r|') as data:
+        assert any(f.name=='code.txt' and data.extractfile(f).read().strip()==b'first change' for f in data)
+    mode=(p/'check-mode').read_text()
+    if mode=='wait':
+        flag.write_text(sys.argv[sys.argv.index('--name')+1])
+        (p/'checked-archive').touch()
+        for _ in range(600):
+            if not flag.exists():break
+            time.sleep(.05)
+        sys.exit(1)
+    print('controlled '+mode)
+    sys.exit(0 if mode=='ok' else 1)
 else:
     flag.write_text(sys.argv[sys.argv.index('--name')+1])
     (p/'key').write_text(os.environ['COSOLVE_TOKEN'])
@@ -337,7 +394,7 @@ else:
 """)
     for name in ['git','docker']:(d/name).chmod(0o700)
     config=d/'config.json'
-    config.write_text(json.dumps(dict(targets={'test':dict(project=1,repo=str(repo),branch='refs/heads/main')},profiles={'controlled':dict(image='fake')},mcp=url+'/mcp')))
+    config.write_text(json.dumps(dict(targets={'test':dict(project=1,repo=str(repo),branch='refs/heads/main',checkImage='sha256:'+'a'*64)},profiles={'controlled':dict(image='fake')},mcp=url+'/mcp')))
     env=dict(os.environ,QA=str(d),PATH=str(d)+':'+os.environ['PATH'],COLLAB_CONFIG=str(config))
     cmd=[cli,'-data',d/'data','-listen',url[7:]]
     for user in ['lead','peer']:
