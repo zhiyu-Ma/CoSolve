@@ -91,7 +91,7 @@ def provision(client,args):
         base=git(source_dir,'rev-parse','--verify','HEAD^{commit}')
         repo.mkdir(parents=True)
         git(repo,'init','--bare','-b','main')
-        git(repo,'fetch','--no-tags','--no-write-fetch-head',str(source_dir),base+':'+branch)
+        git(repo,'fetch','--no-auto-maintenance','--no-tags','--no-write-fetch-head',str(source_dir),base+':'+branch)
         if git(repo,'rev-parse',branch)!=base:
             raise SystemExit('Unexpected initial commit')
         client.project=client.act('project',name=project_name)['project']
