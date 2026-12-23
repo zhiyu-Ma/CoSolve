@@ -1,5 +1,6 @@
 export type Item = Record<string,any>
 export const titles:Record<string,string>={
+verify_result:'发起独立复验',verify_finished:'独立复验结束',
 project:'新建项目',goal:'新建目标',child:'新建子问题',assign:'更换负责人',accept:'接受负责',reject:'拒绝',withdraw:'撤回邀请',invite:'负责邀请',reminder:'待反馈',adoption:'成果取舍',escalation:'上层取舍',evaluation:'根问题评价',evaluate:'提交评价',grant:'资源授权',adopt:'确认采用',decline_result:'放弃成果',request_grant:'申请权限',approve_grant:'确认授予',decline_grant:'拒绝申请',revoke:'撤回授权',report_progress:'报告进展',send_feedback:'发送反馈',resolve:'标记已解决',confirm_resolution:'确认复核',reopen:'重新打开',pause:'暂停',resume:'恢复',terminate:'终止',redefine:'调整要求',save_note:'保存认知',artifact:'提交成果',depend:'建立依赖',unlink:'解除依赖',start:'启动 Agent',stop:'停止实例',subscribe:'添加订阅',unsubscribe:'移除订阅',handle:'标为已处理',receive:'确认送达',register:'登记公共目标',workspace:'创建独立环境',recycle:'回收工作区',preview:'核对分支和差异',apply:'应用已采用版本',manual:'记录人工操作',member:'添加成员',disable:'停用成员',permission:'管理权限',agent:'登记 Agent',default:'设为默认',settings:'反馈期限',preaccept:'接受偏好',external:'登记外部事件',active:'推进中',resolved:'已解决',paused:'已暂停',terminated:'已终止',starting:'启动中',running:'运行中',exited:'已退出',unknown:'待核查',failed:'失败',stopping:'停止中',applied:'已应用',pending:'待应用',open:'待办理',closed:'已办结',cancelled:'已撤回',processing:'待跟进',overview:'认知概览',detail:'详细记录',record:'记录',notify:'通知',wake:'唤醒',issue:'问题',timer:'定时',manage_members:'成员管理',manage_goals:'目标管理',manage_settings:'项目设置',manage_agents:'Agent 配置',grant_resources:'资源授权',run_exited:'运行结束',run_failed:'运行异常',apply_applied:'写入已确认',apply_failed:'应用失败',apply_unknown:'写入待核查',author:'负责人'}
 export const label=(key:string)=>titles[key]||key
 export const forms:Record<string,string>={
@@ -15,6 +16,6 @@ export const makeId=()=>Array.from(crypto.getRandomValues(new Uint32Array(4))).j
 export async function api(op:string,body:Item={}){
  const r=await fetch('/api/'+op,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
  const v=await r.json()
- if(!r.ok)throw Error(v.error)
+ if(!r.ok)throw Object.assign(Error(v.error),{status:r.status})
  return v
 }

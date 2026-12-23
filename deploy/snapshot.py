@@ -16,6 +16,9 @@ def inspect(d):
         raise SystemExit('unconfirmed instance, reconcile with the original service before backup')
     if db.execute("select 1 from apply_operation where stage='pending'").fetchone():
         raise SystemExit('pending application, reconcile first')
+    if db.execute("""select 1 from activity a where a.kind='verify_result' and not exists
+                  (select 1 from activity f where f.kind='verify_finished' and f.reply_to_id=a.id)""").fetchone():
+        raise SystemExit('unconfirmed independent check, reconcile with the original service first')
     for env,oid in db.execute('select environment,oid from snapshot'):
         subprocess.run(['git','-C',str(d/'objects'/str(env)),'cat-file','-e',oid+'^{commit}'],check=True)
     for folder, in db.execute('select folder from workspace'):

@@ -273,6 +273,9 @@ func (x *Action) act(a *App, post *func()) {
 	case "workspace", "recycle":
 		require(owner || upper, "无权调整独立环境")
 		a.workspace(x, post)
+	case "verify_result":
+		a.reserveCheck(x, post)
+		return
 	case "grant":
 		x.grant(nil)
 	default:

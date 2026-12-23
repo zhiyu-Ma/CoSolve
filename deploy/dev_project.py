@@ -91,11 +91,11 @@ def provision(client,args):
         base=git(source_dir,'rev-parse','--verify','HEAD^{commit}')
         repo.mkdir(parents=True)
         git(repo,'init','--bare','-b','main')
-        git(repo,'fetch','--no-tags','--no-write-fetch-head',str(source_dir),base+':'+branch)
+        git(repo,'fetch','--no-auto-maintenance','--no-tags','--no-write-fetch-head',str(source_dir),base+':'+branch)
         if git(repo,'rev-parse',branch)!=base:
             raise SystemExit('Unexpected initial commit')
         client.project=client.act('project',name=project_name)['project']
-        targets['cosolve']=dict(project=client.project,repo=str(repo),branch=branch)
+        targets['cosolve']=dict(project=client.project,repo=str(repo),branch=branch,checkImage=image)
         profiles['cosolve-dev']=profile
         save_config(config,original,cfg)
     else:
@@ -105,6 +105,9 @@ def provision(client,args):
     state=client.state()
     if state['project']['creator_id']!=state['me'] or state['project']['name']!=project_name:
         raise SystemExit('Unexpected project or owner')
+    if old and not any(k.lower()=='checkimage' for k in old):
+        old['checkImage']=image
+        save_config(config,original,cfg)
     name='Codex 开发助手'
     if not any(m['name']==name and m['enabled'] and m['kind']=='agent' for m in state['members']):
         client.act('agent',ref='cosolve-dev',name=name,description='在独立副本开发 CoSolve。运行 cosolve-check 验证，提交成果供人工审核。')

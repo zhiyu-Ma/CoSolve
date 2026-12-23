@@ -19,6 +19,11 @@ func rawGit(dir string, args ...string) (string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, "git", append([]string{"-C", dir, "-c", "core.hooksPath=" + os.DevNull, "-c", "protocol.allow=never", "-c", "protocol.file.allow=always", "-c", "fetch.fsckObjects=true", "-c", "core.autocrlf=false"}, args...)...)
+	// A Git helper may outlive its parent while holding an output pipe open.
+	// Keep a timed-out fetch from holding the application's command lock.
+	if len(args) > 0 && args[0] == "fetch" {
+		cmd.WaitDelay = 5 * time.Second
+	}
 	cmd.Env = append(os.Environ(), "GIT_CONFIG_GLOBAL="+os.DevNull, "GIT_CONFIG_NOSYSTEM=1", "GIT_TERMINAL_PROMPT=0", "GIT_NO_REPLACE_OBJECTS=1")
 	b, e := cmd.Output()
 	return strings.TrimSpace(string(b)), e
@@ -65,11 +70,11 @@ func (a *App) checkout(d Target, env int64, folder string) string {
 	base := d.head()
 	v := a.vault(env)
 	bare(v)
-	git(v, "fetch", "--no-tags", d.Repo, base+":refs/bases/"+base)
+	git(v, "fetch", "--no-auto-maintenance", "--no-tags", d.Repo, base+":refs/bases/"+base)
 	w := a.work(folder)
 	check(os.MkdirAll(w, 0700))
 	git(w, "init", "-b", "work")
-	git(w, "fetch", "--no-tags", v, base)
+	git(w, "fetch", "--no-auto-maintenance", "--no-tags", v, base)
 	git(w, "reset", "--hard", base)
 	check(os.Remove(filepath.Join(w, ".git", "FETCH_HEAD")))
 	return base
@@ -125,7 +130,7 @@ func (a *App) importCommit(w Row, oid string) string {
 	git(tmp, "update-ref", "refs/heads/result", oid)
 	git(tmp, "fsck", "--strict", "--no-dangling", oid)
 	v := a.vault(w.n("environment"))
-	git(v, "fetch", "--no-tags", tmp, oid+":refs/results/"+oid)
+	git(v, "fetch", "--no-auto-maintenance", "--no-tags", tmp, oid+":refs/results/"+oid)
 	return clipped(git(v, "diff", "--no-ext-diff", "--stat", "-p", base, oid))
 }
 func clipped(s string) string {
@@ -156,7 +161,7 @@ func (a *App) preview(auth Identity, c Row) Row {
 		defer os.RemoveAll(tmp)
 		bare(tmp)
 		base := w.s("base")
-		git(tmp, "fetch", a.vault(w.n("environment")), base)
+		git(tmp, "fetch", "--no-auto-maintenance", "--no-tags", a.vault(w.n("environment")), base)
 		git(tmp, "read-tree", base)
 		res["diff"] = clipped(git(tmp, "--work-tree="+path, "diff", "--no-ext-diff", base) + "\n" + git(tmp, "--work-tree="+path, "ls-files", "--others", "--exclude=.git/"))
 	}

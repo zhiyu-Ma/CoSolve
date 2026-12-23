@@ -2,6 +2,7 @@
 import {ref,computed,onMounted,nextTick,watch,defineAsyncComponent} from 'vue'
 import DiffView from "./DiffView.vue"
 import DevelopDialog from './DevelopDialog.vue'
+import VerificationPanel from './VerificationPanel.vue'
 import Dependencies from './Dependencies.vue'
 import {indexProject,matches as matchesIssue,pathTo,providerOptions,treeRows} from './relations'
 import {Bot,GitCommitHorizontal,ArrowRight,ChevronDown,Target,Waypoints,PanelLeft,ClipboardCheck,Inbox,Network,Search,Settings2,Layers,ChevronRight,UserRound,Clock3,Plus,LogOut,CheckCircle2,ArrowUpRight,X,History,BookOpen,FolderGit2,Activity} from 'lucide-vue-next'
@@ -13,6 +14,8 @@ const tabs=['当前进展','认知与证据','活动记录','环境与订阅'],t
 const page=ref(0),tab=ref(0),sel=ref(0),rid=ref(0),pid=ref(0),term=ref(''),search=ref(''),busy=ref(false),loading=ref(true)
 const s=ref<Item>({}),auth=ref({user:'',password:''}),err=ref(''),msg=ref(''),op=ref(''),form=ref<Item>({}),hint=ref(''),version=ref('')
 const all=(k:string):Item[]=>s.value[k]||[]
+const awaitingProject=computed(()=>!!pid.value&&s.value.project?.id!==pid.value)
+const projectFailure=ref('')
 const who=(id:number)=>find(all('members'),id)?.name||'待分配'
 const issue=(id:number)=>find(all('issues'),id)
 const me=computed(()=>s.value.me)
@@ -50,7 +53,7 @@ const tree=computed(()=>treeRows(model.value,folded.value,term.value).rows)
 let projectEpoch=0
 watch(pid,()=>{
  projectEpoch++
- err.value=msg.value=''
+ projectFailure.value=err.value=msg.value=''
  folded.value.clear();term.value=''
 },{flush:'sync'})
 watch(()=>i.value.id,id=>{
@@ -111,7 +114,7 @@ function route(){
  document.querySelector('main')?.scrollTo(0,0)
  const [project,p,id,t,r]=location.hash.slice(1).split('/').map(Number)
  page.value=p||0;sel.value=id||0;tab.value=t||0;rid.value=r||0
- if(project!==pid.value&&project){pid.value=project;refreshInBackground()}
+ if(project!==pid.value&&project){op.value='';pid.value=project;refreshInBackground()}
 }
 window.addEventListener('hashchange',route)
 async function refresh(){
@@ -119,12 +122,28 @@ async function refresh(){
  try{
    const data=await api('state',{project:pid.value})
    if(epoch!==projectEpoch)return false
+   if(projectFailure.value===err.value)err.value=''
+   projectFailure.value=''
    s.value=data;pid.value=data.project?.id||0
    return true
- }catch(e){
+ }catch(e:any){
    if(epoch!==projectEpoch)return false
+   if(e.status===401&&s.value.user){
+     op.value='';pid.value=0;s.value={};err.value='登录已过期，请重新登录。'
+     return false
+   }
+   projectFailure.value=e.message
+   if(e.status===409&&pid.value){
+     // Discard the old project's controls and data when access is revoked.
+     s.value={user:s.value.user,projects:all('projects').filter(p=>p.id!==pid.value)}
+     op.value=''
+   }
    throw e
  }
+}
+async function firstProject(){
+ pid.value=0
+ if(await refreshInBackground())go(0)
 }
 function refreshInBackground(){
  return refresh().catch(e=>{err.value=e.message})
@@ -261,9 +280,9 @@ const info:Record<string,string>={child:'选择 Codex 等智能助手后，可�
 </form><div class="art" aria-hidden="true"><div class="orbit"><div><Layers/></div><span><Bot/></span><span><UserRound/></span><span><CheckCircle2/></span></div><h2>从目标到成果</h2><p>拆分问题　 /　 委派任务　 /　 审阅成果</p></div></div>
 <div v-else class="shell" @keydown.esc="moreOpen=expanded=false">
 <header><div class="line top"><div class="line logo"><span class="mark"><Layers/></span><b class="brand">CoSolve</b></div>
- <select aria-label="当前项目" v-if="s.project" :value="pid" @change="location.hash=($event.target as HTMLSelectElement).value+'/0/0/0/0'"><option v-for="p in s.projects" :value="p.id">{{p.name}}</option></select>
+ <select aria-label="当前项目" v-if="s.project||awaitingProject" :value="pid" @change="location.hash=($event.target as HTMLSelectElement).value+'/0/0/0/0'"><option v-if="awaitingProject&&!find(all('projects'),pid)" :value="pid" disabled>项目 #{{pid}}</option><option v-for="p in s.projects" :value="p.id">{{p.name}}</option></select>
  <button class="icon" @click="show('project')" title="新建项目"><Plus/></button>
-  <nav v-if="s.project"><button v-for="p in [0,1,4,2,3]" :class="{selected:p===page}" @click="go(p,p===4?i.id:p===1?sel:0)"><component :is="icons[p]"/>{{nav[p]}}<em v-if="p===0&&pending.length">{{pending.length}}</em></button></nav>
+  <nav v-if="s.project&&!awaitingProject"><button v-for="p in [0,1,4,2,3]" :class="{selected:p===page}" @click="go(p,p===4?i.id:p===1?sel:0)"><component :is="icons[p]"/>{{nav[p]}}<em v-if="p===0&&pending.length">{{pending.length}}</em></button></nav>
 <div class="spacer"/><span class="avatar">{{s.user.slice(0,1).toUpperCase()}}</span><b>{{s.user}}</b><button class="icon" title="退出" @click="logout"><LogOut/></button></div>
 </header>
 <div v-if="blocked" class="writing" role="status">
@@ -271,7 +290,12 @@ const info:Record<string,string>={child:'选择 Codex 等智能助手后，可�
  <small>可继续浏览，完成后会自动更新。请勿重复提交。</small>
 </div>
 <div class="toast" role="status" v-if="!op&&(err||msg)" :class="{error:err}" @click="err=msg=''">{{err||msg}} <X/></div>
-<section v-if="!s.project" class="empty"><Layers/><h2>创建第一个项目</h2><p>在项目中邀请成员、设定目标和共享证据。</p><button class="primary" @click="show('project')">新建项目</button></section>
+<section v-if="awaitingProject" class="empty project-transition">
+ <template v-if="projectFailure"><Layers/><h2>暂时无法打开项目 #{{pid}}</h2><p>{{projectFailure}}</p>
+ <button class="primary" @click="firstProject">查看可访问的项目</button></template>
+ <span v-else role="status">正在打开项目…</span>
+</section>
+<section v-else-if="!s.project" class="empty"><Layers/><h2>创建第一个项目</h2><p>在项目中邀请成员、设定目标和共享证据。</p><button class="primary" @click="show('project')">新建项目</button></section>
 <div v-else-if="page<2" class="layout">
 <button class="toggle" @click="expanded=!expanded"><PanelLeft/>{{page?'切换目标与问题':'待办与我的问题'}}<span class="spacer"/><ChevronDown/></button>
 <aside :class="{expanded}">
@@ -321,7 +345,9 @@ const info:Record<string,string>={child:'选择 Codex 等智能助手后，可�
  <p v-if="req.kind==='grant'">{{env(req.environment_id)}} · {{req.operation}} · {{req.resource}} · {{req.requested_until?dt(req.requested_until):'未指定期限'}}</p>
  <p v-if="req.stage==='processing'">邀请已逾期，请及时处理。</p>
  <article v-if="review"><b>{{snap(review.id)?'代码变更':review.note_key}} · v{{review.rev}}</b><p>{{review.body}}</p><p v-if="review.context">{{review.context}}</p>
- <small><GitCommitHorizontal/> {{review.evidence_ref}}</small><DiffView v-if="snap(review.id)" :diff="snap(review.id).diff"/></article>
+ <small><GitCommitHorizontal/> {{review.evidence_ref}}</small><DiffView v-if="snap(review.id)" :diff="snap(review.id).diff"/>
+ <VerificationPanel v-if="snap(review.id)" :key="review.id" :snapshot="snap(review.id)" :issue="i" :state="s" :request="req" @refresh="refreshInBackground"/>
+ </article>
  <div class="buttons"><button v-for="(k,index) in answer[req.kind]" :class="{primary:!index}" @click="show(k,{request:req.id})">{{label(k)}}</button><small v-if="review&&snap(review.id)">采用只记录选择，公共分支保持不变。</small></div></div>
  <template v-else>
  <div class="decision" v-if="owner" v-for="n in chosenCode"><b>已采用 · {{env(snap(n.id).environment)}} · 成果 #{{n.id}}</b><p>{{n.body}}</p><DiffView :diff="snap(n.id).diff"/><div class="buttons"><button class="primary" @click="applyStep(n)">核对授权与应用 <ArrowRight/></button><small>写入公共分支前，需要有效授权和单独确认。</small></div></div>
@@ -344,7 +370,9 @@ const info:Record<string,string>={child:'选择 Codex 等智能助手后，可�
  <template v-if="tab===1">
  <div class="buttons" v-if="owner"><button class="primary" @click="show('save_note')">保存认知</button><button @click="show('artifact')">提交成果</button></div>
  <p v-if="!notes.length">还没有认知或证据。</p>
- <article v-for="n in notes"><h3>{{n.note_key}} · v{{n.rev}} <em v-if="adopted.includes(n.id)">已采用</em></h3><p>{{n.body}}</p><p>{{n.context}}</p><small>#{{n.id}} · {{n.evidence_ref}} · 事件 #{{n.event_id}}</small><DiffView v-if="snap(n.id)" :diff="snap(n.id).diff"/></article>
+ <article v-for="n in notes" :key="n.id"><h3>{{n.note_key}} · v{{n.rev}} <em v-if="adopted.includes(n.id)">已采用</em></h3><p>{{n.body}}</p><p>{{n.context}}</p><small>#{{n.id}} · {{n.evidence_ref}} · 事件 #{{n.event_id}}</small><DiffView v-if="snap(n.id)" :diff="snap(n.id).diff"/>
+ <VerificationPanel v-if="snap(n.id)" :snapshot="snap(n.id)" :state="s" :issue="i"/>
+ </article>
  </template>
  <template v-if="tab===2">
  <article v-for="r in related('runs')">运行 #{{r.id}} · {{label(r.phase)}} · {{r.exit_reason}} · 交接序号 {{r.owner_epoch}}</article>

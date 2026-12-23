@@ -1,8 +1,9 @@
 import {chromium} from 'playwright'
 import {verifyGraphs} from './graphs.mjs'
+import {verifyDelegation} from './development.mjs'
 import {mkdtempSync,mkdirSync,existsSync,rmSync,writeFileSync,readdirSync} from 'node:fs'
 import {tmpdir} from 'node:os'
-import {join,resolve} from 'node:path'
+import {join,resolve,dirname,basename} from 'node:path'
 import {spawn,spawnSync} from 'node:child_process'
 import {randomUUID,randomBytes} from 'node:crypto'
 import {strict as assert} from 'node:assert'
@@ -21,7 +22,7 @@ const password=randomBytes(18).toString('hex')
 const env={...process.env,COLLAB_CONFIG:join(dir,'test.json')}
 const repo=join(dir,'test.git')
 assert.equal(spawnSync('git',['init','--bare',repo]).status,0)
-writeFileSync(env.COLLAB_CONFIG,JSON.stringify({targets:{sandbox:{project:1,repo,branch:'refs/heads/main'}}}))
+writeFileSync(env.COLLAB_CONFIG,JSON.stringify({profiles:{fixture:{image:'fixture'}},targets:{sandbox:{project:1,repo,branch:'refs/heads/main'}}}))
 const args=['-data',dir]
 for(const user of ['林乔','周然']){
  const r=spawnSync(binary,[...args,'-user',user],{env,input:password+'\n'})
@@ -58,7 +59,8 @@ try{
   console.log('screen',name,p.url())
  }
  const api=async(p,op,data={})=>{
-  const r=await p.request.post(url+'/api/'+op,{data})
+   // A checkout and an import may each contain several 90s Git operations.
+   const r=await p.request.post(url+'/api/'+op,{data,timeout:240000})
   assert.equal(r.ok(),true,await r.text())
   return r.json()
  }
@@ -176,6 +178,7 @@ try{
  git(seed,'push',repo,'main')
  const head=()=>git(repo,'rev-parse','refs/heads/main')
  const base=head()
+ console.log('Git workspace at',base)
  await act(a,'workspace',2,{environment:1,mode:'write'})
  const work=join(dir,'work',readdirSync(join(dir,'work'))[0])
  writeFileSync(join(work,'review.txt'),'Approved change\n')
@@ -183,6 +186,7 @@ try{
  git(work,'commit','-m','review')
  const evidence=git(work,'rev-parse','HEAD')
  const result=await act(a,'save_note',2,{kind:'artifact',key:'code',body:'更新回放记录',git:1,evidence})
+ console.log('Sealed Git result',evidence)
  await a.goto(url+'/#1/0/2/0/'+result.request)
  await reload(a)
  await a.locator('.decision summary').click()
@@ -225,11 +229,18 @@ try{
  console.log('PASS Git review, grant, apply')
  await a.unroute('**/api/do')
  await verifyGraphs({a,b,api,url,shot,confirm})
+ await verifyDelegation({a,url,act,api,shot})
  assert.deepEqual(errors,[])
  console.log('PASS browser, two isolated sessions, narrow viewport, invite, adoption, project isolation')
+}catch(error){
+ console.error('Browser fixture failed',error)
+ throw error
 }finally{
  if(browser)await browser.close()
  child.kill()
  if(child.exitCode===null&&child.signalCode===null)await once(child,'exit')
- rmSync(dir,{recursive:true,force:true})
+ // Windows may retain short-lived Git handles after the fixture exits.
+ assert.equal(dirname(resolve(dir)),resolve(tmpdir()))
+ assert.match(basename(dir),/^cosolve-browser-[a-zA-Z0-9]{6}$/)
+ rmSync(dir,{recursive:true,force:true,maxRetries:12,retryDelay:250})
 }

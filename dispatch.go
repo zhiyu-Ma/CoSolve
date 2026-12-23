@@ -172,6 +172,7 @@ func (a *App) recoverRuns() {
 		t.exec("update run set phase='unknown' where ended_at is null and phase!='stopping'")
 	})
 	a.reconcile()
+	a.recoverChecks()
 }
 func (a *App) loop() {
 	for {
