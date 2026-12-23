@@ -1,5 +1,5 @@
 import {chromium} from 'playwright'
-import {mkdtempSync,mkdirSync,existsSync,rmSync} from 'node:fs'
+import {mkdtempSync,mkdirSync,existsSync,rmSync,writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join,resolve} from 'node:path'
 import {spawn,spawnSync} from 'node:child_process'
@@ -17,7 +17,10 @@ portServer.close()
 const addr='127.0.0.1:'+port
 const url='http://'+addr
 const password=randomBytes(18).toString('hex')
-const env={...process.env,COLLAB_CONFIG:''}
+const env={...process.env,COLLAB_CONFIG:join(dir,'test.json')}
+const repo=join(dir,'test.git')
+assert.equal(spawnSync('git',['init','--bare',repo]).status,0)
+writeFileSync(env.COLLAB_CONFIG,JSON.stringify({targets:{sandbox:{project:1,repo,branch:'refs/heads/main'}}}))
 const args=['-data',dir]
 for(const user of ['林乔','周然']){
  const r=spawnSync(binary,[...args,'-user',user],{env,input:password+'\n'})
@@ -102,6 +105,14 @@ try{
  await a.locator('dialog textarea').fill('同一回放条件下验证达到预期，保留这版实验结论。')
  await shot(a,'05-adoption')
  await confirm(a)
+ await act(a,'register',0,{ref:'sandbox'})
+ await act(b,'request_grant',3,{environment:1,operation:'apply',resource:'refs/heads/main',reason:'将复测结果提交到演示分支，仅限本次回放。'})
+ await reload(a)
+ await click(a,'确认授予')
+ await a.locator('dialog textarea').fill('只允许向指定分支应用已选定的成果。')
+ await shot(a,'06-grant')
+ await confirm(a)
+ assert.equal((await api(b,'state')).grants[0].valid,1)
  await click(a,'认知检索')
  await a.getByPlaceholder('搜索标题、判断、适用条件或提交号').fill('缓存')
  await shot(a,'07-search')
@@ -122,6 +133,10 @@ try{
  assert.equal((await api(b,'state')).projects.length,1)
  const denied=await b.request.post(url+'/api/do',{data:{action:'settings',project:1,command:randomUUID(),seconds:60}})
  assert.equal(denied.status(),409)
+ await act(a,'assign',3,{person:1})
+ await act(a,'disable',0,{person:2})
+ const stale=await b.request.post(url+'/api/state',{data:{project:1}})
+ assert.equal(stale.status(),409)
  assert.deepEqual(errors,[])
  console.log('PASS browser, two isolated sessions, narrow viewport, invite, adoption, project isolation')
 }finally{

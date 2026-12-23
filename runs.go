@@ -70,6 +70,10 @@ func (a *App) launch(r Row) {
 			log.Print("launch: ", v)
 			failed = fmt.Errorf("运行配置或启动失败")
 		}
+		// Invalidate tools immediately, even if the engine is unreachable.
+		if e := protect(func() { a.tx(func(t Tx) { t.exec("delete from run_auth where run_id=?", r.n("id")) }) }); e != nil {
+			log.Print(e)
+		}
 		confirmed := stopContainer(r.s("runtime_ref"))
 		if e := protect(func() { a.end(r, session, failed, confirmed) }); e != nil {
 			log.Print(e)

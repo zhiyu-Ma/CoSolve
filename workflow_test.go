@@ -151,7 +151,7 @@ func TestA07A09A10B07(t *testing.T) {
 }
 func (s *suite) repo() string {
 	repo := filepath.Join(s.dir, "fixture.git")
-	bare(repo)
+
 	path := filepath.Join(s.dir, "test.json")
 	check(os.WriteFile(path, []byte(jsonText(Config{Profiles: map[string]Profile{"test": {Image: "test"}}, Targets: map[string]Target{"sample": {Project: 1, Repo: repo, Branch: "refs/heads/main"}}})), 0600))
 	s.t.Setenv("COLLAB_CONFIG", path)

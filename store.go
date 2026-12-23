@@ -83,10 +83,11 @@ func protect(fn func()) (err error) {
 }
 
 type App struct {
-	db   *sql.DB
-	dir  string
-	lock *flock.Flock
-	gate sync.Mutex
+	db      *sql.DB
+	dir     string
+	lock    *flock.Flock
+	gate    sync.Mutex
+	workers sync.Map
 }
 
 func open(dir string) *App {

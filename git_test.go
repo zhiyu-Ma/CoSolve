@@ -16,6 +16,7 @@ func commitFile(path, body string) string {
 func TestA06A13B13B14B15(t *testing.T) {
 	s := setup(t)
 	repo := s.repo()
+	bare(repo)
 	d := Target{Repo: repo, Branch: "refs/heads/main"}
 	work := filepath.Join(s.dir, "seed")
 	check(os.Mkdir(work, 0700))

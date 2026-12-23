@@ -150,11 +150,19 @@ func (a *App) tick() {
 		})
 	}()
 	for _, r := range start {
-		go a.launch(r)
+		a.workers.Store(r.n("id"), true)
+		go func() {
+			defer a.workers.Delete(r.n("id"))
+			a.launch(r)
+		}()
 	}
 	for _, r := range stop {
 		if stopContainer(r.s("runtime_ref")) {
-			a.end(r, "", fmt.Errorf("重新核查退出"), true)
+			// A pending docker run may not have registered its name yet.
+			// Only the worker may release its reservation while it is alive.
+			if _, live := a.workers.Load(r.n("id")); !live {
+				a.end(r, "", fmt.Errorf("重新核查退出"), true)
+			}
 		}
 	}
 }

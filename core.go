@@ -13,6 +13,10 @@ func (a *App) command(auth Identity, c Row) Row {
 	pre := a.prepare(auth, c)
 	a.tx(func(t Tx) {
 		op := required(c, "action")
+		switch op {
+		case "resolve", "reopen", "pause", "resume", "terminate", "redefine", "confirm_resolution", "adopt", "decline_result", "request_grant", "decline_grant":
+			require(strings.TrimSpace(c.s("reason")) != "", "请填写决定理由")
+		}
 		if op == "project" && auth.User != "" {
 			res = t.create(auth.User, c)
 			return
@@ -46,6 +50,9 @@ func (a *App) command(auth Identity, c Row) Row {
 		if res != nil {
 			return
 		}
+		// Deliver older events against the subscriptions and state that existed
+		// before this command. A new subscription must not replay past changes.
+		t.dispatch()
 		if x.id != 0 && op != "send_feedback" {
 			require(c.n("version") == x.issue.n("version"), "问题已变化，请刷新后核对")
 		}
