@@ -59,6 +59,11 @@ function go(p:number,id=0,t=0,r=0){
  location.hash=[pid.value,p,id,t,r].join('/')
 }
 const expanded=ref(false),moreOpen=ref(false)
+const checking=ref(false),applying=ref(false),elapsed=ref(0)
+const pendingWrite=computed(()=>all('applications').some(a=>a.stage==='pending'))
+const receipt=computed(()=>recent(all('applications')).find(a=>a.executor_id===i.value.id))
+const blocked=computed(()=>applying.value||pendingWrite.value)
+let previewId=0
 let timer:number
 watch(msg,v=>{clearTimeout(timer);if(v)timer=window.setTimeout(()=>msg.value='',4200)})
 const children=computed(()=>all('issues').filter(r=>r.parent_id===i.value.id))
@@ -104,6 +109,8 @@ async function login(){
 async function logout(){await api('logout');pid.value=0;location.hash='';s.value={};msg.value='';err.value=''}
 const admin=['project','member','disable','permission','agent','default','settings','preaccept','register','external','goal']
 function show(k:string,more:Item={}){
+ if(blocked.value){err.value='正在应用成果，请稍后再提交操作。你可以继续浏览。';return}
+ previewId++;checking.value=false
  moreOpen.value=false
  op.value=k;err.value='';msg.value='';hint.value=''
  const base=admin.includes(k)?{}:i.value
@@ -126,10 +133,14 @@ function show(k:string,more:Item={}){
  nextTick(()=>document.querySelector<HTMLElement>('dialog input,dialog textarea,dialog select')?.focus())
 }
 async function preview(){
+ const id=++previewId
+ checking.value=true;hint.value='';err.value=''
  try{const result=await api('preview',form.value)
+ if(id!==previewId||!op.value)return
  hint.value=result.branch+' · '+result.head+'\n'+(result.diff||'')
  form.value.expected=result.head
- }catch(e:any){err.value=e.message}
+ }catch(e:any){if(id===previewId&&op.value)err.value=e.message}
+ finally{if(id===previewId)checking.value=false}
 }
 const keys=computed(()=> (forms[op.value]||'reason').split(' ').filter(k=>{
  const f=form.value
@@ -161,11 +172,30 @@ function change(k:string){
  if(k==='environment'&&op.value==='apply'){delete form.value.grant;delete form.value.artifact;delete form.value.expected;preview()}
  if(k==='source')for(const key of ['provider','ref','next','period'])delete form.value[key]
 }
+async function submitApply(f:Item){
+ applying.value=true;elapsed.value=0;op.value=''
+ const start=Date.now()
+ const timer=window.setInterval(()=>elapsed.value=Math.floor((Date.now()-start)/1000),1000)
+ try{
+   const result=await api('do',f)
+   err.value=''
+   if(result.stage==='applied')msg.value='成果 #'+f.artifact+' 已应用到公共分支'
+   else err.value=result.detail||'请核对应用记录'
+ }catch(e:any){
+   err.value=e instanceof TypeError||e instanceof SyntaxError?'连接中断，写入结果待核对。请先查看应用记录，勿重复提交。':e.message
+ }finally{
+   clearInterval(timer)
+   applying.value=false
+   try{await refresh()}catch{err.value='无法刷新应用记录，请重新连接后核对，勿重复提交。'}
+ }
+}
 async function submit(){
+ if(busy.value||blocked.value||checking.value)return
  busy.value=true;err.value=''
  try{
  if(op.value==='preview'){await preview();return}
  const f={...form.value}
+ if(op.value==='apply'){await submitApply(f);return}
  for(const k of ['next','until'])if(f[k])f[k]=Math.floor(Date.parse(f[k])/1000)
  for(const k of ['seconds','period'])if(f[k])f[k]=Number(f[k])
  const result=await api('do',f)
@@ -199,6 +229,10 @@ const info:Record<string,string>={child:'选择 Codex 等智能助手后，可�
   <nav v-if="s.project"><button v-for="(n,p) in nav" :class="{selected:p===page}" @click="go(p,p===1?sel:0)"><component :is="icons[p]"/>{{n}}<em v-if="p===0&&pending.length">{{pending.length}}</em></button></nav>
 <div class="spacer"/><span class="avatar">{{s.user.slice(0,1).toUpperCase()}}</span><b>{{s.user}}</b><button class="icon" title="退出" @click="logout"><LogOut/></button></div>
 </header>
+<div v-if="blocked" class="writing" role="status">
+ <span class="spin"/>正在应用成果到公共分支<span v-if="applying"> · 已等待 {{elapsed}} 秒</span>
+ <small>可继续浏览，完成后会自动更新。请勿重复提交。</small>
+</div>
 <div class="toast" role="status" v-if="!op&&(err||msg)" :class="{error:err}" @click="err=msg=''">{{err||msg}} <X/></div>
 <section v-if="!s.project" class="empty"><Layers/><h2>创建第一个项目</h2><p>在项目中邀请成员、设定目标和共享证据。</p><button class="primary" @click="show('project')">新建项目</button></section>
 <div v-else-if="page<2" class="layout">
@@ -233,6 +267,12 @@ const info:Record<string,string>={child:'选择 Codex 等智能助手后，可�
  <div class="meta"><span><Bot v-if="agent"/><UserRound v-else/>{{who(i.owner_id)}}{{i.owner_id===me?'（我）':''}}</span><span v-if="run"><Activity/>{{run.phase==='exited'?'运行结束':label(run.phase)}}</span><span v-if="i.next_feedback_at&&i.state==='active'"><Clock3/>下次反馈 {{dt(i.next_feedback_at)}}</span>
  <button class="link" v-if="req" @click="go(1,i.id)">进入问题 <ArrowUpRight/></button></div>
  <p class="warn" v-if="i.resolved_rev&&i.resolved_rev!==i.definition_rev">按第 {{i.resolved_rev}} 版已解决 · 第 {{i.definition_rev}} 版待复核</p>
+ <div v-if="receipt" class="receipt" :class="receipt.stage" role="status">
+ <b><CheckCircle2 v-if="receipt.stage==='applied'"/> 成果 #{{receipt.artifact_id}} · {{receipt.stage==='pending'?'正在应用':label(receipt.stage)}}</b>
+ <small v-if="receipt.finished_at">　{{dt(receipt.finished_at)}}</small>
+ <p v-if="receipt.stage==='applied'">已写入公共分支 · <code>{{snap(receipt.artifact_id)?.oid}}</code></p>
+ <p v-else-if="receipt.detail">{{receipt.detail}}</p>
+ </div>
  <div class="decision" v-if="req">
  <div class="line"><span class="tile"><ClipboardCheck/></span><div><h3>{{req.kind==='adoption'?'审核成果':label(req.kind)}} · {{who(req.actor_id)}}</h3><small>{{dt(req.created_at)}} 提交</small></div><span class="spacer"/><em>等待你决定</em></div>
  <p>{{req.reason||'请核对该问题的要求和负责人安排。'}}</p>
@@ -306,6 +346,11 @@ const info:Record<string,string>={child:'选择 Codex 等智能助手后，可�
  <input v-else :placeholder="placeholders[k]" :type="['next','until'].includes(k)?'datetime-local':['period','seconds'].includes(k)?'number':'text'" v-model="form[k]">
  </label>
  <pre v-if="hint">{{hint}}</pre><p class="error" v-if="err">{{err}}</p>
- <div class="buttons"><button class="primary" :disabled="busy">{{op==='preview'?'读取差异':'确认'+label(op).replace('确认','')}}</button><button type="button" @click="op='';err=''">取消</button></div>
+ <div class="buttons">
+ <button class="primary" :disabled="busy||checking||blocked||(op==='apply'&&!form.expected)">
+ <span v-if="checking||busy" class="spin"/>{{checking?'正在核对分支…':busy?'正在处理…':op==='preview'?'读取差异':'确认'+label(op).replace('确认','')}}
+ </button>
+ <button v-if="op==='apply'&&!checking&&!form.expected" type="button" @click="preview">重新核对</button>
+ <button type="button" @click="op='';err=''">取消</button></div>
 </form></dialog></div>
 </template>

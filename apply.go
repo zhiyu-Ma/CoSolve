@@ -25,7 +25,7 @@ func (a *App) apply(x *Action, post *func()) {
 			require(head == old, "分支已变化，当前 "+head+"，请重新检查差异")
 			oid := r.s("oid")
 			require(oid != old, "公共分支已是此版本")
-			git(d.Repo, "fetch", "--no-tags", "--no-write-fetch-head", a.vault(r.n("environment_id")), oid)
+			git(d.Repo, "fetch", "--no-auto-maintenance", "--no-tags", "--no-write-fetch-head", a.vault(r.n("environment_id")), oid)
 			_, e := rawGit(d.Repo, "merge-base", "--is-ancestor", old, oid)
 			require(e == nil, "不是快进，需集成后重新采用")
 			a.tx(func(t Tx) {

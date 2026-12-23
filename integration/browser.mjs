@@ -200,7 +200,26 @@ try{
  await a.locator('dialog textarea').fill('确认写入隔离仓库')
  await a.locator('dialog pre').waitFor()
  await shot(a,'16-apply')
+ let writes=0
+ let release
+ const delay=new Promise(resolve=>{release=resolve})
+ await a.route('**/api/do',async route=>{
+   writes++
+   await delay
+   await route.continue()
+ })
  await confirm(a)
+ try{
+   await a.locator('.writing').filter({hasText:/已等待 [1-9]\d* 秒/}).waitFor({timeout:15000})
+   await shot(a,'17-writing')
+   await click(a,'核对授权与应用')
+   assert.equal(await a.locator('dialog').count(),0)
+   await click(a,'活动记录')
+   await click(a,'当前进展')
+ }finally{release()}
+ await a.locator('.receipt.applied').filter({hasText:evidence}).waitFor({timeout:240000})
+ await shot(a,'18-applied')
+ assert.equal(writes,1)
  assert.equal(head(),evidence)
  console.log('PASS Git review, grant, apply')
  assert.deepEqual(errors,[])

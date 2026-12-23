@@ -94,6 +94,13 @@ pre{font:13px/1.7 Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere
 .empty{margin:auto;text-align:center;padding:12vh 20px}
 .empty>svg{width:64px;height:64px;color:#6578ea;margin-bottom:16px}
 .toggle{display:none}
+.writing{position:sticky;top:0;z-index:4;background:#e8eeff;padding:12px 4%;text-align:center;color:#3044ac}
+.writing small{display:block;color:inherit}
+.spin{display:inline-block;vertical-align:-2px;width:15px;height:15px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;margin-right:7px;animation:turn .9s linear infinite}
+@keyframes turn{to{transform:rotate(1turn)}}
+.receipt{background:#fff3df;color:#884800;padding:14px 18px;border-radius:12px;margin-bottom:16px}
+.receipt.applied{background:#e5f8f0;color:#08654e}
+.receipt p{color:inherit;font-size:14px;margin:4px 0 0}
 .dismiss{position:fixed;inset:0;z-index:1}
 .login{display:flex;min-height:100dvh;align-items:center;justify-content:center;background:radial-gradient(ellipse at top left,#dfe7ff,transparent 68%)}
 .sheet,.art{width:min(445px,48%);height:550px;padding:50px;border:none}
