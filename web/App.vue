@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import {ref,computed,onMounted,nextTick} from 'vue'
-import {Inbox,Network,Search,Settings2,Layers,ChevronRight,UserRound,Clock3,Plus,LogOut,CheckCircle2,ArrowUpRight,X,History,BookOpen,FolderGit2,Activity} from 'lucide-vue-next'
+import {ref,computed,onMounted,nextTick,watch} from 'vue'
+import DiffView from "./DiffView.vue"
+import {Bot,GitCommitHorizontal,ArrowRight,ChevronDown,Target,CornerDownRight,PanelLeft,ClipboardCheck,Inbox,Network,Search,Settings2,Layers,ChevronRight,UserRound,Clock3,Plus,LogOut,CheckCircle2,ArrowUpRight,X,History,BookOpen,FolderGit2,Activity} from 'lucide-vue-next'
 import {type Item,api,makeId,label,dt,parse,find,recent,permissions,forms,fields} from './model'
 import './style.css'
 const nav=['待我处理','目标与问题','认知检索','项目设置'],icons=[Inbox,Network,Search,Settings2]
@@ -54,9 +55,34 @@ const actions=computed(()=>{
  return a
 })
 function go(p:number,id=0,t=0,r=0){
+ expanded.value=false;moreOpen.value=false
  location.hash=[pid.value,p,id,t,r].join('/')
 }
+const expanded=ref(false),moreOpen=ref(false)
+let timer:number
+watch(msg,v=>{clearTimeout(timer);if(v)timer=window.setTimeout(()=>msg.value='',4200)})
+const children=computed(()=>all('issues').filter(r=>r.parent_id===i.value.id))
+const feedback=computed(()=>related('events').filter(e=>['report_progress','send_feedback'].includes(e.kind)).slice(0,4))
+const requests=computed(()=>recent(all('requests')).filter(r=>r.issue_id===i.value.id||r.to_issue_id===i.value.id))
+const review=computed(()=>req.value&&artifact(req.value))
+const agent=computed(()=>find(all('members'),i.value.owner_id)?.kind==='agent')
+const primary=computed(()=>{
+ const order=agent.value?['stop',...(!ws.value&&all('environments').length&&!run.value?['workspace']:[]),'start','send_feedback']:['confirm_resolution','resume','report_progress','assign','send_feedback']
+ return order.find(k=>k==='workspace'&&upper.value||actions.value.includes(k))!
+})
+const shortcuts=computed(()=>[primary.value,...(owner.value?['child']:[])])
+const extra=computed(()=>actions.value.filter(k=>!shortcuts.value.includes(k)))
+const chosenCode=computed(()=>requests.value.filter(r=>r.decision==='adopt'&&(r.to_issue_id||r.issue_id)===i.value.id).map(artifact).filter(n=>n&&snap(n.id)&&!all('applications').some(a=>a.artifact_id===n.id&&a.stage==='applied')))
+function applyStep(n:Item){
+ const environment=snap(n.id).environment
+ const grants=related('grants').filter(g=>g.valid&&g.operation==='apply'&&g.environment_id===environment)
+ if(grants.length)show('apply',{environment,artifact:n.id,grant:grants.length===1?grants[0].id:undefined})
+ else show(can('grant_resources')?'grant':'request_grant',{environment})
+}
 function route(){
+ expanded.value=moreOpen.value=false
+ window.scrollTo(0,0)
+ document.querySelector('main')?.scrollTo(0,0)
  const [project,p,id,t,r]=location.hash.slice(1).split('/').map(Number)
  page.value=p||0;sel.value=id||0;tab.value=t||0;rid.value=r||0
  if(project!==pid.value&&project){pid.value=project;refresh()}
@@ -78,6 +104,7 @@ async function login(){
 async function logout(){await api('logout');pid.value=0;location.hash='';s.value={};msg.value='';err.value=''}
 const admin=['project','member','disable','permission','agent','default','settings','preaccept','register','external','goal']
 function show(k:string,more:Item={}){
+ moreOpen.value=false
  op.value=k;err.value='';msg.value='';hint.value=''
  const base=admin.includes(k)?{}:i.value
  form.value={action:k,project:pid.value,issue:base.id||0,version:base.version||0,command:makeId(),...more}
@@ -92,7 +119,9 @@ function show(k:string,more:Item={}){
  if(['grant','approve_grant'].includes(k))f.delegate=0
  if(k==='settings')f.seconds=s.value.project.feedback_seconds
  if(k==='grant'||k==='request_grant'){f.operation='apply';f.resource='refs/heads/main'}
- if(k==='apply'||k==='preview'||k==='workspace'||k==='grant'||k==='request_grant')f.environment=all('environments')[0]?.id
+ if(k==='apply'||k==='preview'||k==='workspace'||k==='grant'||k==='request_grant')f.environment=more.environment??all('environments')[0]?.id
+ if(k==='grant'&&can('grant_resources'))f.grant=0
+ if(k==='send_feedback')f.origin=0
  if(k==='apply')preview()
  nextTick(()=>document.querySelector<HTMLElement>('dialog input,dialog textarea,dialog select')?.focus())
 }
@@ -129,7 +158,7 @@ const opts=(k:string):any[][]|undefined=>{
 }
 function change(k:string){
  if(k==='kind')form.value.key=form.value.kind==='overview'?'overview':''
- if(k==='environment'&&op.value==='apply')preview()
+ if(k==='environment'&&op.value==='apply'){delete form.value.grant;delete form.value.artifact;delete form.value.expected;preview()}
  if(k==='source')for(const key of ['provider','ref','next','period'])delete form.value[key]
 }
 async function submit(){
@@ -144,79 +173,99 @@ async function submit(){
  msg.value=result.detail||label(op.value)+' · 已记录'
  if(result.stage&&result.stage!=='applied'){err.value=msg.value;msg.value=''}
  op.value='';await refresh()
- if(result.issue)go(1,result.issue)
+ const decision=f.action==='adopt'?find(all('requests'),f.request):undefined
+ if(decision&&decision.to_issue_id&&snap(artifact(decision)?.id))go(1,decision.to_issue_id)
+ else if(result.issue)go(1,result.issue)
  if(f.action==='project')go(1)
  }catch(e:any){err.value=e.message;await refresh()}finally{busy.value=false}
 }
 const answer:Record<string,string[]>={invite:['accept','reject'],adoption:['adopt','decline_result'],grant:['approve_grant','decline_grant'],reminder:['report_progress'],evaluation:['evaluate'],escalation:['evaluate']}
-const info:Record<string,string>={adopt:'仅记录所选版本，不改变状态或公共分支。',approve_grant:'仅授予本次范围内的权限，写入仍须单独操作。',apply:'请核对已采用版本、所选授权和公共分支。确认后将实际执行快进写入。',terminate:'终止后停止订阅和催问，历史记录保留。',recycle:'请先核对差异。回收会移除工作区中尚未保存的内容。',report_progress:'报告进展会重新计算反馈期限。解决问题需要单独操作。',assign:'邀请人后需待本人接受。分配 Agent 后另行启动。',preaccept:'为本项目预先接受发给自己的负责邀请。'}
+const placeholders:Record<string,string>={title:'例如，修复回放中的重复计费',criteria:'怎样判断已解决？写下可验证的结果',scope:'限定可修改的文件、资源或处理范围',reason:'简要说明判断依据或操作原因',context:'在哪些条件下可以复用这个结论？',description:'说明擅长的任务和使用限制'}
+const info:Record<string,string>={child:'选择 Codex 等智能助手后，可进入子问题准备独立环境并启动。',workspace:'修改代码请选择独立可写。这里的修改不会自动进入公共分支。',grant:'授权给当前问题。请核对目标、操作和分支，授权后还需单独应用。',adopt:'仅记录所选版本，不改变状态或公共分支。',approve_grant:'仅授予本次范围内的权限，写入仍须单独操作。',apply:'请核对已采用版本、所选授权和公共分支。确认后将实际执行快进写入。',terminate:'终止后停止订阅和催问，历史记录保留。',recycle:'请先核对差异。回收会移除工作区中尚未保存的内容。',report_progress:'报告进展会重新计算反馈期限。解决问题需要单独操作。',assign:'邀请人后需待本人接受。分配 Agent 后另行启动。',preaccept:'为本项目预先接受发给自己的负责邀请。'}
 </script>
 <template>
 <div v-if="loading" class="empty">正在连接项目…</div>
 <div v-else-if="!s.user" class="login"><form @submit.prevent="login" class="sheet">
- <span class="mark"><Layers/></span><h1>项目协同</h1><p>登录后查看待办，继续推进目标。</p>
+ <div class="line logo"><span class="mark"><Layers/></span>CoSolve</div>
+ <h1>登录协作空间</h1><p class="sub">和团队、Codex 一起推进项目。</p>
  <label>本机账号<input autocomplete="username" v-model="auth.user" required></label>
  <label>密码<input type="password" autocomplete="current-password" v-model="auth.password" required></label>
  <p class="error" v-if="err">{{err}}</p><button class="primary" :disabled="busy">登录</button><small>CoSolve · {{version}}</small>
-</form></div>
-<div v-else class="shell">
-<header><div class="line"><span class="mark"><Layers/></span><b class="brand">项目协同</b>
- <select v-if="s.project" :value="pid" @change="location.hash=($event.target as HTMLSelectElement).value+'/0/0/0/0'"><option v-for="p in s.projects" :value="p.id">{{p.name}}</option></select>
+</form><div class="art" aria-hidden="true"><div class="orbit"><div><Layers/></div><span><Bot/></span><span><UserRound/></span><span><CheckCircle2/></span></div><h2>从目标到成果</h2><p>拆分问题　 /　 委派任务　 /　 审阅成果</p></div></div>
+<div v-else class="shell" @keydown.esc="moreOpen=expanded=false">
+<header><div class="line top"><div class="line logo"><span class="mark"><Layers/></span><b class="brand">CoSolve</b></div>
+ <select aria-label="当前项目" v-if="s.project" :value="pid" @change="location.hash=($event.target as HTMLSelectElement).value+'/0/0/0/0'"><option v-for="p in s.projects" :value="p.id">{{p.name}}</option></select>
  <button class="icon" @click="show('project')" title="新建项目"><Plus/></button>
- <div class="spacer"/><small class="build">CoSolve · {{s.version}}</small><span class="avatar">{{s.user.slice(0,1).toUpperCase()}}</span><b>{{s.user}}</b><button class="icon" title="退出" @click="logout"><LogOut/></button></div>
- <nav v-if="s.project"><button v-for="(n,p) in nav" :class="{selected:p===page}" @click="go(p,p===1?sel:0)"><component :is="icons[p]"/>{{n}}<em v-if="p===0&&pending.length">{{pending.length}}</em></button></nav>
+  <nav v-if="s.project"><button v-for="(n,p) in nav" :class="{selected:p===page}" @click="go(p,p===1?sel:0)"><component :is="icons[p]"/>{{n}}<em v-if="p===0&&pending.length">{{pending.length}}</em></button></nav>
+<div class="spacer"/><span class="avatar">{{s.user.slice(0,1).toUpperCase()}}</span><b>{{s.user}}</b><button class="icon" title="退出" @click="logout"><LogOut/></button></div>
 </header>
-<div class="toast" v-if="!op&&(err||msg)" :class="{error:err}" @click="err=msg=''">{{err||msg}} <X/></div>
+<div class="toast" role="status" v-if="!op&&(err||msg)" :class="{error:err}" @click="err=msg=''">{{err||msg}} <X/></div>
 <section v-if="!s.project" class="empty"><Layers/><h2>创建第一个项目</h2><p>在项目中邀请成员、设定目标和共享证据。</p><button class="primary" @click="show('project')">新建项目</button></section>
 <div v-else-if="page<2" class="layout">
-<aside>
+<button class="toggle" @click="expanded=!expanded"><PanelLeft/>{{page?'切换目标与问题':'待办与我的问题'}}<span class="spacer"/><ChevronDown/></button>
+<aside :class="{expanded}">
+
 <template v-if="page===0">
- <h4>待我决定 <span>{{pending.length}} 项</span></h4>
+ <h4>待我决定 <small>{{pending.length}} 项</small></h4>
  <p v-if="!pending.length" class="sub">目前没有待处理的请求</p>
  <button v-for="r in pending" class="row" :class="{chosen:r.id===req?.id}" @click="go(0,r.issue_id,0,r.id)">
  <div class="line"><em :class="r.kind">{{label(r.kind)}}</em><small>{{dt(r.created_at).split(' ')[1]}}</small></div>
  <b>{{issue(r.issue_id)?.title}}</b><small>{{who(r.actor_id)}} · #{{r.issue_id}}</small></button>
- <h4>我负责的</h4><button v-for="r in mine" class="row" @click="go(1,r.id)">#{{r.id}}　{{r.title}}</button>
+ <h4>我负责的 <small>{{mine.length}} 项</small></h4><button v-for="r in mine" class="row" @click="go(1,r.id)"><div class="line"><Target/>{{r.title}}</div><small>#{{r.id}} · {{label(r.state)}}</small></button>
  <details><summary>已处理</summary><button v-for="r in recent(all('requests')).filter(q=>q.recipient_id===me&&!open(q))" class="row" @click="go(1,r.issue_id,2)">{{label(r.kind)}} · {{label(r.decision)}}<small>{{r.outcome}}</small></button></details>
 </template>
 <template v-else>
- <h4>管理树<button v-if="can('manage_goals')" class="link" @click="show('goal')"><Plus/>新建目标</button></h4>
+ <h4>目标列表<button v-if="can('manage_goals')" class="link" @click="show('goal')"><Plus/>新建目标</button></h4>
  <input v-model.trim="term" placeholder="按标题、编号或负责人筛选">
  <button v-for="r in tree" class="row node" :class="{chosen:i.id===r.id}" :style="{paddingLeft:(12+r.depth*18)+'px'}" @click="go(1,r.id)">
- <b>{{r.depth?'└　':'◎　'}}{{r.title}}</b><small>#{{r.id}} · {{who(r.owner_id)}} · {{label(r.state)}}</small></button>
+ <b><CornerDownRight v-if="r.depth"/><Target v-else/>{{r.title}}</b><small>#{{r.id}} · {{who(r.owner_id)}} · {{label(r.state)}}</small></button>
 </template>
+<p class="sub" v-if="page&&term&&!tree.length">没有找到匹配的问题</p>
 </aside>
 <main v-if="current">
- <div class="line"><button class="link" @click="go(1,i.id,tab)">#{{i.id}}　/　{{i.parent_id?issue(i.parent_id)?.title:'目标'}} <ArrowUpRight/></button><span class="spacer"/><em :class="i.state">{{label(i.state)}}</em></div>
- <h1>{{i.title}}</h1>
- <div class="meta"><span><UserRound/>{{who(i.owner_id)}}{{i.owner_id===me?'（我）':''}}</span><span><Activity/>{{run?label(run.phase):'未运行'}}</span><span><Clock3/>下次反馈　{{dt(i.next_feedback_at)}}</span></div>
+ <div class="line crumb"><button class="link" @click="go(1,i.parent_id||i.id)">{{i.parent_id?issue(i.parent_id)?.title:'项目目标'}} <ArrowUpRight/></button><ChevronRight/> #{{i.id}}<em :class="i.state">{{label(i.state)}}</em></div>
+ <div class="heading"><h1>{{i.title}}</h1>
+ <div v-if="!req" class="buttons actions">
+ <button v-for="k in shortcuts" :class="{primary:k===primary}" @click="show(k)"><Plus v-if="k==='child'"/>{{k==='start'?'启动 '+who(i.owner_id):label(k)}}</button>
+ <button v-if="extra.length" @click="moreOpen=!moreOpen" :aria-expanded="moreOpen">更多<ChevronDown/></button>
+ <div v-if="moreOpen" class="dismiss" @click="moreOpen=false"></div><div v-if="moreOpen" class="menu"><button v-for="k in extra" :class="{danger:k==='terminate'}" @click="show(k)">{{label(k)}}</button></div>
+ </div></div>
+ <div class="meta"><span><Bot v-if="agent"/><UserRound v-else/>{{who(i.owner_id)}}{{i.owner_id===me?'（我）':''}}</span><span v-if="run"><Activity/>{{run.phase==='exited'?'运行结束':label(run.phase)}}</span><span v-if="i.next_feedback_at&&i.state==='active'"><Clock3/>下次反馈 {{dt(i.next_feedback_at)}}</span>
+ <button class="link" v-if="req" @click="go(1,i.id)">进入问题 <ArrowUpRight/></button></div>
  <p class="warn" v-if="i.resolved_rev&&i.resolved_rev!==i.definition_rev">按第 {{i.resolved_rev}} 版已解决 · 第 {{i.definition_rev}} 版待复核</p>
  <div class="decision" v-if="req">
- <h3>{{who(req.actor_id)}} · {{label(req.kind)}} #{{req.id}}</h3><p>{{req.reason||'请核对该问题的要求和负责人安排。'}}</p>
+ <div class="line"><span class="tile"><ClipboardCheck/></span><div><h3>{{req.kind==='adoption'?'审核成果':label(req.kind)}} · {{who(req.actor_id)}}</h3><small>{{dt(req.created_at)}} 提交</small></div><span class="spacer"/><em>等待你决定</em></div>
+ <p>{{req.reason||'请核对该问题的要求和负责人安排。'}}</p>
  <p v-if="req.kind==='grant'">{{env(req.environment_id)}} · {{req.operation}} · {{req.resource}} · {{req.requested_until?dt(req.requested_until):'未指定期限'}}</p>
  <p v-if="req.stage==='processing'">邀请已逾期，请及时处理。</p>
- <template v-if="artifact(req)"><b>{{artifact(req).note_key}} v{{artifact(req).rev}}</b><p>{{artifact(req).body}} · {{artifact(req).evidence_ref}}</p><pre v-if="snap(artifact(req).id)">{{snap(artifact(req).id).diff}}</pre></template>
- <div class="buttons"><button v-for="(k,index) in answer[req.kind]" :class="{primary:!index}" @click="show(k,{request:req.id})">{{label(k)}}</button></div></div>
+ <article v-if="review"><b>{{snap(review.id)?'代码变更':review.note_key}} · v{{review.rev}}</b><p>{{review.body}}</p><p v-if="review.context">{{review.context}}</p>
+ <small><GitCommitHorizontal/> {{review.evidence_ref}}</small><DiffView v-if="snap(review.id)" :diff="snap(review.id).diff"/></article>
+ <div class="buttons"><button v-for="(k,index) in answer[req.kind]" :class="{primary:!index}" @click="show(k,{request:req.id})">{{label(k)}}</button><small v-if="review&&snap(review.id)">采用只记录选择，公共分支保持不变。</small></div></div>
+ <template v-else>
+ <div class="decision" v-if="owner" v-for="n in chosenCode"><b>已采用 · {{env(snap(n.id).environment)}} · 成果 #{{n.id}}</b><p>{{n.body}}</p><DiffView :diff="snap(n.id).diff"/><div class="buttons"><button class="primary" @click="applyStep(n)">核对授权与应用 <ArrowRight/></button><small>写入公共分支前，需要有效授权和单独确认。</small></div></div>
+ <button class="list" v-for="r in requests.filter(q=>open(q)&&q.recipient_id===me)" @click="go(0,r.issue_id,0,r.id)"><ClipboardCheck/>待我处理 · {{label(r.kind)}}<ChevronRight/></button>
+ <p class="warn" v-if="agent&&!run&&upper">{{ws?'已准备工作区，可以启动':'如需修改代码，先创建独立可写环境，再启动'}} {{who(i.owner_id)}}。<button v-if="!ws" class="link" @click="go(1,i.id,3)">查看环境</button></p>
+ </template>
  <p v-if="invitation&&req?.id!==invitation.id" class="warn">已邀请 {{who(invitation.to_person_id)}} · 待本人接受</p>
  <nav class="tabs"><button v-for="(n,k) in tabs" :class="{selected:k===tab}" @click="go(page,i.id,k,req?.id)"><component :is="tabIcons[k]"/>{{n}}</button></nav>
  <template v-if="tab===0">
- <h3>目标与解决条件 <small>v{{i.definition_rev}}</small></h3><p>{{i.criteria}}</p><p v-if="i.scope">{{i.scope}}</p>
- <details><summary>定义历史 · {{i.definition_rev}} 版</summary><p v-for="v in recent(all('revisions').filter(r=>r.issue_id===i.id))">v{{v.rev}} · {{v.title}} · {{v.criteria}} · {{v.scope}}<br>{{v.reason}} · {{who(v.author_id)}}</p></details>
- <h3>最近反馈</h3><p v-if="!related('events').some(e=>['report_progress','send_feedback'].includes(e.kind))" class="sub">还没有反馈记录</p>
- <article v-for="e in related('events').filter(e=>['report_progress','send_feedback'].includes(e.kind)).slice(0,4)"><b>{{who(e.actor_id)}} · {{label(e.kind)}}</b><p>{{e.reason}}</p><small>{{dt(e.created_at)}}</small></article>
- <h3>直接子问题</h3><button class="list" v-for="r in all('issues').filter(r=>r.parent_id===i.id)" @click="go(1,r.id)">#{{r.id}}　<b>{{r.title}}</b><span class="spacer"/>{{who(r.owner_id)}} <em :class="r.state">{{label(r.state)}}</em><ChevronRight/></button>
- <h3>横向依赖</h3><article v-for="d in all('deps').filter(r=>[r.consumer_id,r.provider_id].includes(i.id))">#{{d.consumer_id}} 依赖 #{{d.provider_id}} · {{d.reason}} <button v-if="owner&&d.consumer_id===i.id" @click="show('unlink',{provider:d.provider_id})">解除</button></article>
- <button v-if="owner" @click="show('depend')">建立依赖</button>
- <h3>相关请求</h3><p v-for="r in recent(all('requests')).filter(r=>r.issue_id===i.id||r.to_issue_id===i.id)">#{{r.id}} · {{label(r.kind)}} · {{who(r.recipient_id)}} · {{label(r.stage)}} {{r.outcome}}</p>
+ <h3>解决标准 <small>v{{i.definition_rev}}</small></h3><p>{{i.criteria}}</p><p v-if="i.scope"><b>范围与约束　</b>{{i.scope}}</p>
+ <details v-if="i.definition_rev>1"><summary>定义历史 · {{i.definition_rev}} 版</summary><p v-for="v in recent(all('revisions').filter(r=>r.issue_id===i.id))">v{{v.rev}} · {{v.title}} · {{v.criteria}} · {{v.scope}}<br>{{v.reason}} · {{who(v.author_id)}}</p></details>
+ <h3 v-if="feedback.length">最近反馈</h3>
+ <article v-for="e in feedback"><b>{{who(e.actor_id)}} · {{label(e.kind)}}</b><p>{{e.reason}}</p><small>{{dt(e.created_at)}}</small></article>
+ <h3 v-if="children.length">子问题</h3><button class="list" v-for="r in children" @click="go(1,r.id)">#{{r.id}}　<b>{{r.title}}</b><span class="spacer"/>{{who(r.owner_id)}} <em :class="r.state">{{label(r.state)}}</em><ChevronRight/></button>
+ <details v-if="owner||all('deps').some(r=>[r.consumer_id,r.provider_id].includes(i.id))"><summary>问题依赖</summary><article v-for="d in all('deps').filter(r=>[r.consumer_id,r.provider_id].includes(i.id))">#{{d.consumer_id}} 依赖 #{{d.provider_id}} · {{d.reason}} <button v-if="owner&&d.consumer_id===i.id" @click="show('unlink',{provider:d.provider_id})">解除</button></article>
+ <button v-if="owner" @click="show('depend')">建立依赖</button></details>
+ <details v-if="requests.length"><summary>相关请求 · {{requests.length}}</summary><p v-for="r in requests">#{{r.id}} · {{label(r.kind)}} · {{who(r.recipient_id)}} · {{label(r.stage)}} {{r.outcome}}</p></details>
  </template>
  <template v-if="tab===1">
  <div class="buttons" v-if="owner"><button class="primary" @click="show('save_note')">保存认知</button><button @click="show('artifact')">提交成果</button></div>
  <p v-if="!notes.length">还没有认知或证据。</p>
- <article v-for="n in notes"><h3>{{n.note_key}} · v{{n.rev}} <em v-if="adopted.includes(n.id)">已采用</em></h3><p>{{n.body}}</p><p>{{n.context}}</p><small>#{{n.id}} · {{n.evidence_ref}} · 事件 #{{n.event_id}}</small><details v-if="snap(n.id)"><summary>提交差异</summary><pre>{{snap(n.id).diff}}</pre></details></article>
+ <article v-for="n in notes"><h3>{{n.note_key}} · v{{n.rev}} <em v-if="adopted.includes(n.id)">已采用</em></h3><p>{{n.body}}</p><p>{{n.context}}</p><small>#{{n.id}} · {{n.evidence_ref}} · 事件 #{{n.event_id}}</small><DiffView v-if="snap(n.id)" :diff="snap(n.id).diff"/></article>
  </template>
  <template v-if="tab===2">
  <article v-for="r in related('runs')">运行 #{{r.id}} · {{label(r.phase)}} · {{r.exit_reason}} · 交接序号 {{r.owner_epoch}}</article>
- <article v-for="e in recent(all('events')).filter(e=>[e.origin_issue_id,e.issue_id].includes(i.id))"><small>#{{e.id}} · {{dt(e.created_at)}} {{e.run_id?' · 运行 #'+e.run_id:''}}</small><h3>{{e.actor_id?who(e.actor_id):'系统'}} · {{label(e.kind)}}</h3><p>{{e.reason}}</p><small>{{e.result}}</small></article>
+ <article v-for="e in recent(all('events')).filter(e=>[e.origin_issue_id,e.issue_id].includes(i.id))"><small>#{{e.id}} · {{dt(e.created_at)}} {{e.run_id?' · 运行 #'+e.run_id:''}}</small><h3>{{e.actor_id?who(e.actor_id):'系统'}} · {{label(e.kind)}}</h3><p>{{e.reason}}</p><details v-if="e.result"><summary>技术详情</summary><pre>{{e.result}}</pre></details></article>
  </template>
  <template v-if="tab===3">
  <h3>执行环境</h3><p>{{ws?env(ws.environment)+' · '+(ws.mode==='read'?'只读快照':'独立可写')+' · '+ws.base:'尚无独立工作区'}}</p>
@@ -228,7 +277,7 @@ const info:Record<string,string>={adopt:'仅记录所选版本，不改变状态
  <button v-if="owner" @click="show('subscribe')">添加订阅</button>
  <h3>接收记录</h3><article v-for="r in all('deliveries').filter(r=>r.receiver_id===i.id)">#{{r.event_id}} {{label(r.mode)}} · {{notice(r.event_id)?.reason}} · {{r.handled_at?'已处理':r.delivered_at?'已送达':'已保存'}} <button v-if="owner&&!r.handled_at" @click="show(r.delivered_at?'handle':'receive',{event:r.event_id})">{{r.delivered_at?'标为已处理':'确认送达'}}</button></article>
  </template>
- <div class="actions buttons"><button v-for="(k,j) in actions" :class="{primary:!j}" @click="show(k)">{{label(k)}}</button></div>
+
 </main>
 <main v-else class="empty"><CheckCircle2/><h2>{{all('issues').length?'暂无待处理请求':'先创建一个目标'}}</h2><p>目标与根问题共用一个工作页，可以直接推进，也可以继续拆分。</p><button v-if="can('manage_goals')" class="primary" @click="show('goal')">新建目标</button><button v-else @click="go(1)">查看管理树</button></main>
 </div>
@@ -236,8 +285,8 @@ const info:Record<string,string>={adopt:'仅记录所选版本，不改变状态
 <h1>认知检索</h1><p>跨目标检索结论、失败经验与原始证据。历史版本和已终止问题均可查阅。</p><input v-model="search" placeholder="搜索标题、判断、适用条件或提交号">
 <button class="row hit" v-for="n in matches" @click="go(1,n.issue_id,1)"><b>#{{n.issue_id}} · {{issue(n.issue_id)?.title}} <ArrowUpRight/></b><p>{{n.body}}</p><small>{{n.note_key}} v{{n.rev}} · {{n.context}} · {{n.evidence_ref}}</small></button><p v-if="!matches.length">暂无匹配记录</p>
 </main>
-<main v-else class="wide"><h1>项目设置</h1>
-<h3>可用 Agent</h3><p v-if="!all('members').some(m=>m.kind==='agent')">未配置 Agent，可先由人负责问题。</p>
+<main v-else class="wide"><small class="build">CoSolve · {{s.version}}</small><h1>项目设置</h1>
+<h3>团队与智能助手</h3><p v-if="!all('members').some(m=>m.kind==='agent')">未配置 Agent，可先由人负责问题。</p>
 <article class="line" v-for="m in all('members').filter(m=>m.enabled)"><b>{{m.name}}</b> <em>{{m.kind==='human'?'成员':m.is_default?'默认 Agent':'Agent'}}</em><small>{{parse(m.settings).description}} {{all('permissions').filter(r=>r.person_id===m.id).map(r=>label(r.action)).join('、')}}</small><span class="spacer"/>
 <button v-if="m.kind==='agent'&&can('manage_agents')&&!m.is_default" @click="show('default',{person:m.id})">设为默认</button>
 <button v-if="m.id!==s.project.creator_id&&can(m.kind==='human'?'manage_members':'manage_agents')" @click="show('disable',{person:m.id})">停用</button></article>
@@ -247,14 +296,14 @@ const info:Record<string,string>={adopt:'仅记录所选版本，不改变状态
 </main>
 </div>
 <div v-if="op" class="overlay" @keydown.esc="op=''">
-<dialog open><form @submit.prevent="submit"><div class="line"><h2>{{label(op)}}</h2><span class="spacer"/><button type="button" class="icon" @click="op=''" aria-label="关闭"><X/></button></div>
+<dialog open aria-modal="true" :aria-label="label(op)"><form @submit.prevent="submit"><div class="line"><h2>{{label(op)}}</h2><span class="spacer"/><button type="button" class="icon" @click="op=''" aria-label="关闭"><X/></button></div>
  <p v-if="form.issue">#{{form.issue}} · {{i.title}}</p><p v-if="info[op]" class="warn">{{info[op]}}</p>
  <p v-if="req?.kind==='grant'&&form.request===req.id">{{env(req.environment_id)}} · {{req.operation}} · {{req.resource}}<br>{{req.reason}}<br>{{req.requested_until?'申请至 '+dt(req.requested_until):'未指定结束时间'}}</p>
  <p v-if="req?.kind==='adoption'&&form.request===req.id">成果 #{{artifact(req).id}} · {{artifact(req).note_key}} v{{artifact(req).rev}}<br>{{artifact(req).evidence_ref}}</p>
  <label v-for="k in keys" :key="k">{{op==='subscribe'&&k==='next'?'触发时间':op==='permission'&&k==='person'?'成员':fields[k]}}
  <select v-if="opts(k)" v-model="form[k]" @change="change(k)"><option disabled :value="undefined">请选择</option><option v-for="v in opts(k)" :value="v[0]">{{v[1]}}</option></select>
- <textarea v-else-if="['reason','scope','criteria','body','context','description'].includes(k)" v-model="form[k]" rows="3"></textarea>
- <input v-else :type="['next','until'].includes(k)?'datetime-local':['period','seconds'].includes(k)?'number':'text'" v-model="form[k]">
+ <textarea v-else-if="['reason','scope','criteria','body','context','description'].includes(k)" v-model="form[k]" :placeholder="placeholders[k]" rows="3"></textarea>
+ <input v-else :placeholder="placeholders[k]" :type="['next','until'].includes(k)?'datetime-local':['period','seconds'].includes(k)?'number':'text'" v-model="form[k]">
  </label>
  <pre v-if="hint">{{hint}}</pre><p class="error" v-if="err">{{err}}</p>
  <div class="buttons"><button class="primary" :disabled="busy">{{op==='preview'?'读取差异':'确认'+label(op).replace('确认','')}}</button><button type="button" @click="op='';err=''">取消</button></div>

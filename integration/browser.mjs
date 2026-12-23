@@ -1,5 +1,5 @@
 import {chromium} from 'playwright'
-import {mkdtempSync,mkdirSync,existsSync,rmSync,writeFileSync} from 'node:fs'
+import {mkdtempSync,mkdirSync,existsSync,rmSync,writeFileSync,readdirSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join,resolve} from 'node:path'
 import {spawn,spawnSync} from 'node:child_process'
@@ -156,11 +156,53 @@ try{
  await process('根问题评价','提交评价','13-evaluation')
  await reload(a)
  await click(a,'目标与问题')
+ await click(a,'更多')
  await click(a,'重新打开')
  await a.locator('dialog .primary').click()
  await a.locator('dialog .error').waitFor()
  await shot(a,'14-error')
  await cancel(a)
+ // Prove that accepting a Git result and granting permission leave main untouched.
+ const git=(cwd,...args)=>{
+   const r=spawnSync('git',['-c','user.name=UI test','-c','user.email=test@example.invalid','-c','core.hooksPath='+join(dir,'no-hooks'),...args],{cwd,encoding:'utf8'})
+   assert.equal(r.status,0,r.stderr)
+   return r.stdout.trim()
+ }
+ const seed=join(dir,'seed')
+ mkdirSync(seed)
+ git(seed,'init','-b','main')
+ git(seed,'commit','--allow-empty','-m','base')
+ git(seed,'push',repo,'main')
+ const head=()=>git(repo,'rev-parse','refs/heads/main')
+ const base=head()
+ await act(a,'workspace',2,{environment:1,mode:'write'})
+ const work=join(dir,'work',readdirSync(join(dir,'work'))[0])
+ writeFileSync(join(work,'review.txt'),'Approved change\n')
+ git(work,'add','review.txt')
+ git(work,'commit','-m','review')
+ const evidence=git(work,'rev-parse','HEAD')
+ const result=await act(a,'save_note',2,{kind:'artifact',key:'code',body:'更新回放记录',git:1,evidence})
+ await a.goto(url+'/#1/0/2/0/'+result.request)
+ await reload(a)
+ await a.locator('.decision summary').click()
+ await a.getByText('+Approved change',{exact:true}).waitFor()
+ await shot(a,'15-review')
+ await click(a,'确认采用')
+ await a.locator('dialog textarea').fill('核对回放结果')
+ await confirm(a)
+ assert.equal(head(),base)
+ await click(a,'核对授权与应用')
+ await a.locator('dialog textarea').fill('仅允许本次演示分支')
+ await confirm(a)
+ assert.equal(head(),base)
+ await click(a,'核对授权与应用')
+ await a.getByLabel('预期旧提交').waitFor()
+ await a.locator('dialog textarea').fill('确认写入隔离仓库')
+ await a.locator('dialog pre').waitFor()
+ await shot(a,'16-apply')
+ await confirm(a)
+ assert.equal(head(),evidence)
+ console.log('PASS Git review, grant, apply')
  assert.deepEqual(errors,[])
  console.log('PASS browser, two isolated sessions, narrow viewport, invite, adoption, project isolation')
 }finally{
