@@ -1,12 +1,15 @@
 package main
 
 import (
+	"bufio"
 	"embed"
 	"encoding/json"
 	"flag"
 	"io/fs"
 	"log"
 	"net/http"
+	"os"
+	"strings"
 	"time"
 )
 
@@ -17,11 +20,24 @@ var assets embed.FS
 
 func main() {
 	addr := flag.String("listen", "127.0.0.1:8181", "HTTP address")
+	dir := flag.String("data", "data", "data directory")
+	user := flag.String("user", "", "add local user and read password from stdin")
+	flag.BoolVar(&secureCookies, "secure-cookie", false, "only send session cookies via HTTPS")
 	flag.Parse()
+	a := open(*dir)
+	defer a.close()
+	if *user != "" {
+		pass, _ := bufio.NewReader(os.Stdin).ReadString('\n')
+		a.addUser(*user, strings.TrimRight(pass, "\r\n"))
+		return
+	}
+	a.recoverRuns()
+	go a.loop()
 	mux := http.NewServeMux()
+	a.routes(mux)
 	mux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(map[string]string{"version": version, "status": "ok"})
+		json.NewEncoder(w).Encode(Row{"version": version, "status": "ok"})
 	})
 	web, err := fs.Sub(assets, "web/out")
 	if err != nil {
