@@ -80,6 +80,8 @@ func (a *App) routes(m *http.ServeMux) {
 				res = a.read(id, c.n("project"))
 			case "do":
 				res = a.command(id, c)
+			case "review":
+				res = a.review(id, c)
 			case "preview":
 				res = a.preview(id, c)
 			default:
