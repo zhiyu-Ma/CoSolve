@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import {ref,computed,onMounted,nextTick,watch,defineAsyncComponent} from 'vue'
 import ReviewPanel from "./ReviewPanel.vue"
+import GoalRecap from "./GoalRecap.vue"
 import DevelopDialog from './DevelopDialog.vue'
 import Dependencies from './Dependencies.vue'
 import {indexProject,matches as matchesIssue,pathTo,providerOptions,treeRows} from './relations'
@@ -349,6 +350,7 @@ const info:Record<string,string>={child:'选择 Codex 等智能助手后，可�
  <div class="meta"><span><Bot v-if="agent"/><UserRound v-else/>{{who(i.owner_id)}}{{i.owner_id===me?'（我）':''}}</span><span v-if="run"><Activity/>{{run.phase==='exited'?'运行结束':label(run.phase)}}</span><span v-if="i.next_feedback_at&&i.state==='active'"><Clock3/>下次反馈 {{dt(i.next_feedback_at)}}</span>
  <button class="link" v-if="req" @click="go(1,i.id)">进入问题 <ArrowUpRight/></button></div>
  <p class="warn" v-if="i.resolved_rev&&i.resolved_rev!==i.definition_rev">按第 {{i.resolved_rev}} 版已解决 · 第 {{i.definition_rev}} 版待复核</p>
+ <GoalRecap v-if="page===1&&tab===0&&!i.parent_id" :key="[s.project.id,me,i.id].join('.')" :state="s" :model="model" :root="i.id" @go="go"/>
  <section v-if="!req&&tab===0&&chosen" :class="receipt?['receipt',receipt.stage]:'decision'">
  <label v-if="results.length>1">核对已采用成果
  <select v-model="selectedCode"><option disabled :value="0">最近处理 · #{{results[0]?.id}}</option>
