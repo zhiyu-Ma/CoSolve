@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import {computed,onUnmounted,ref,watch} from 'vue'
-import {api,dt,find,label,parse,recent,type Item} from './model'
+import {applicationStep,api,dt,find,label,parse,recent,type Item} from './model'
 import DiffView from './DiffView.vue'
 import VerificationPanel from './VerificationPanel.vue'
 
@@ -19,16 +19,7 @@ const next=computed(()=>{
  if(!r)return '未找到取舍请求'
  if(!r.decision)return ['open','processing'].includes(r.stage)?'待取舍 · '+who(r.recipient_id):label(r.stage)
  if(r.decision!=='adopt')return label(r.decision)
- const a=applications.value[0]
- if(a?.stage==='pending')return '正在应用，请等待回执'
- if(a?.stage==='unknown')return '写入待核查，请勿重复应用'
- if(a?.stage==='applied')return '已有写入回执，请核对当前分支和运行版'
- const matches=(g:Item)=>g.issue_id===executor.value?.id&&g.environment_id===env.value.id&&
-   g.operation==='apply'&&g.resource===env.value.branch
- const owner=who(executor.value?.owner_id)
- if(props.state.grants.some((g:Item)=>matches(g)&&g.valid))return '待应用 · '+owner+' 确认写入'
- const grant=props.state.requests.find((q:Item)=>q.kind==='grant'&&matches(q)&&['open','processing'].includes(q.stage))
- return '待授权 · '+(grant?who(grant.recipient_id)+' 审批':owner+' 取得目标分支授权')
+ return applicationStep(props.state,executor.value,env.value,applications.value[0])
 })
 const opened=ref(!props.compact)
 const check=ref<Item>()

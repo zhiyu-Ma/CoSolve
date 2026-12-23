@@ -19,3 +19,16 @@ export async function api(op:string,body:Item={}){
  if(!r.ok)throw Object.assign(Error(v.error),{status:r.status})
  return v
 }
+
+// Both the review and the goal use the executor's effective branch grant.
+export function applicationStep(state:Item,executor:Item|undefined,env:Item,a?:Item){
+ if(a?.stage==='pending')return '正在应用，请等待回执'
+ if(a?.stage==='unknown')return '写入待核查，请勿重复应用'
+ if(a?.stage==='applied')return '已有写入回执，请核对当前分支和运行版'
+ const matches=(g:Item)=>g.issue_id===executor?.id&&g.environment_id===env.id&&
+   g.operation==='apply'&&g.resource===env.branch
+ const owner=find(state.members,executor?.owner_id)?.name||'待分配'
+ if(state.grants.some((g:Item)=>matches(g)&&g.valid))return '待应用 · '+owner+' 确认写入'
+ const grant=state.requests.find((q:Item)=>q.kind==='grant'&&matches(q)&&['open','processing'].includes(q.stage))
+ return '待授权 · '+(grant?(find(state.members,grant.recipient_id)?.name||'待分配')+' 审批':owner+' 取得目标分支授权')
+}

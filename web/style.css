@@ -188,3 +188,7 @@ main,dialog{padding:16px}
 .submission{margin:4px 0;padding:0;border:0}
 .receipt .submission{color:inherit}
 @media(max-width:520px){.decision.audit{padding:10px}}
+.continuation{background:#eef7f5;border:1px solid #bedfd6;padding:12px 16px;border-radius:12px;margin:14px 0}
+.continuation .heading{justify-content:space-between;gap:6px}
+.continuation small{display:block;margin:5px 0}
+.continuation strong{color:#116452}

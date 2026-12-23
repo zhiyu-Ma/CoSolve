@@ -6,7 +6,7 @@ import DevelopDialog from './DevelopDialog.vue'
 import Dependencies from './Dependencies.vue'
 import {indexProject,matches as matchesIssue,pathTo,providerOptions,treeRows} from './relations'
 import {Bot,GitCommitHorizontal,ArrowRight,ChevronDown,Target,Waypoints,PanelLeft,ClipboardCheck,Inbox,Network,Search,Settings2,Layers,ChevronRight,UserRound,Clock3,Plus,LogOut,CheckCircle2,ArrowUpRight,X,History,BookOpen,FolderGit2,Activity} from 'lucide-vue-next'
-import {type Item,api,makeId,label,dt,parse,find,recent,permissions,forms,fields} from './model'
+import {applicationStep,type Item,api,makeId,label,dt,parse,find,recent,permissions,forms,fields} from './model'
 import './style.css'
 const RelationView=defineAsyncComponent(()=>import('./RelationView.vue'))
 const nav=['待我处理','目标与问题','认知检索','项目设置','关系图'],icons=[Inbox,Target,Search,Settings2,Waypoints]
@@ -102,16 +102,33 @@ const primary=computed(()=>{
 })
 const shortcuts=computed(()=>[primary.value,...(owner.value?['child']:[])])
 const extra=computed(()=>actions.value.filter(k=>!shortcuts.value.includes(k)))
-const selectedCode=ref(0)
-watch([pid,()=>i.value.id,()=>req.value?.id],()=>selectedCode.value=0)
+const selectedCode=ref(0),justApplied=ref(0)
+watch([pid,()=>i.value.id,()=>req.value?.id,rid,page],()=>{
+ justApplied.value=0
+ selectedCode.value=page.value===1?rid.value:0
+},{immediate:true})
 const results=computed(()=>{
  const ids=all('requests').filter(r=>r.decision==='adopt'&&(r.to_issue_id||r.issue_id)===i.value.id)
    .map(r=>({id:artifact(r)?.id,event:r.close_event_id}))
  for(const a of all('applications'))if(a.executor_id===i.value.id)ids.push({id:a.artifact_id,event:a.event_id})
  return [...new Set(ids.sort((a,b)=>b.event-a.event).map(r=>r.id))].filter(snap).map(id=>find(all('notes'),id)!)
 })
-const chosen=computed(()=>find(results.value,selectedCode.value)||results.value[0])
-const receipt=computed(()=>recent(all('applications')).find(a=>a.executor_id===i.value.id&&a.artifact_id===chosen.value?.id))
+const latest=computed(()=>{
+ const map=new Map<number,Item>()
+ for(const a of all('applications'))map.set(a.artifact_id,a)
+ return map
+})
+const outstanding=computed(()=>results.value.filter(n=>latest.value.get(n.id)?.stage!=='applied'))
+const chosen=computed(()=>find(results.value,selectedCode.value)||outstanding.value[0]||results.value[0])
+const receipt=computed(()=>latest.value.get(chosen.value?.id))
+const writingChosen=computed(()=>applying.value&&form.value.project===pid.value&&form.value.artifact===chosen.value?.id)
+const step=computed(()=>writingChosen.value?'正在写入，请等待回执':
+ applicationStep(s.value,i.value,find(all('environments'),snap(chosen.value.id).environment)!,receipt.value))
+const showContinuation=computed(()=>chosen.value&&(outstanding.value.length>0||justApplied.value===chosen.value.id))
+const reviewSection=ref<HTMLElement>()
+function viewResult(){
+ reviewSection.value?.scrollIntoView({block:'start'})
+}
 function applyStep(n:Item){
  const environment=snap(n.id).environment
  const resource=find(all('environments'),environment)?.branch
@@ -250,7 +267,10 @@ async function submitApply(f:Item){
  try{
    const result=await api('do',f)
    err.value=''
-   if(pid.value===f.project&&i.value.id===f.issue)selectedCode.value=f.artifact
+   if(pid.value===f.project&&i.value.id===f.issue){
+     selectedCode.value=f.artifact
+     if(result.stage==='applied')justApplied.value=f.artifact
+   }
    if(result.stage==='applied')msg.value='成果 #'+f.artifact+' 已应用到公共分支'
    else err.value=result.detail||'请核对应用记录'
  }catch(e:any){
@@ -276,7 +296,7 @@ async function submit(){
  if(result.stage&&result.stage!=='applied'){err.value=msg.value;msg.value=''}
  op.value='';if(!await refresh())return
  const decision=f.action==='adopt'?find(all('requests'),f.request):undefined
- if(decision&&decision.to_issue_id&&snap(artifact(decision)?.id))go(1,decision.to_issue_id)
+ if(decision&&snap(artifact(decision)?.id))go(1,decision.to_issue_id||decision.issue_id,0,artifact(decision).id)
  else if(result.issue&&page.value===4)graph(result.issue)
  else if(result.issue)go(1,result.issue)
  if(f.action==='project')go(1)
@@ -350,9 +370,22 @@ const info:Record<string,string>={child:'选择 Codex 等智能助手后，可�
  <div class="meta"><span><Bot v-if="agent"/><UserRound v-else/>{{who(i.owner_id)}}{{i.owner_id===me?'（我）':''}}</span><span v-if="run"><Activity/>{{run.phase==='exited'?'运行结束':label(run.phase)}}</span><span v-if="i.next_feedback_at&&i.state==='active'"><Clock3/>下次反馈 {{dt(i.next_feedback_at)}}</span>
  <button class="link" v-if="req" @click="go(1,i.id)">进入问题 <ArrowUpRight/></button></div>
  <p class="warn" v-if="i.resolved_rev&&i.resolved_rev!==i.definition_rev">按第 {{i.resolved_rev}} 版已解决 · 第 {{i.definition_rev}} 版待复核</p>
+ <section class="continuation" v-if="!req&&tab===0&&chosen&&showContinuation" aria-label="采用后续">
+ <div class="heading"><b>已采用 · 后续 {{outstanding.length}} 项</b>
+ <button class="link" @click="viewResult">核对成果 #{{chosen.id}} ↗</button></div>
+ <select v-if="results.length>1" aria-label="切换已采用成果" :value="chosen.id" @change="selectedCode=Number(($event.target as HTMLSelectElement).value)">
+ <option v-for="n in results" :key="n.id" :value="n.id">{{latest.get(n.id)?.stage==='applied'?'历史':'跟进'}} · #{{n.id}} · 问题 #{{n.issue_id}} · {{n.note_key}} v{{n.rev}}</option></select>
+ <small>问题 #{{chosen.issue_id}} · {{env(snap(chosen.id).environment)}} · {{chosen.note_key}} v{{chosen.rev}} · {{chosen.evidence_ref.slice(0,12)}}</small>
+ <div class="heading">
+ <strong role="status">{{receipt?.stage==='failed'?'写入失败 · ':receipt?.stage==='applied'?'已应用 · ':''}}{{step}}</strong>
+ <button v-if="owner&&(!receipt||receipt.stage==='failed')" class="primary" @click="applyStep(chosen)">核对授权与应用 <ArrowRight/></button>
+ </div>
+ <button class="link" v-if="receipt?.stage==='applied'&&outstanding.length" @click="selectedCode=outstanding[0].id">继续核对成果 #{{outstanding[0].id}} →</button>
+ <small v-if="receipt?.stage==='failed'">{{receipt.detail}}</small>
+ </section>
  <GoalRecap v-if="page===1&&tab===0&&!i.parent_id" :key="[s.project.id,me,i.id].join('.')" :state="s" :model="model" :root="i.id" @go="go"/>
- <section v-if="!req&&tab===0&&chosen" :class="receipt?['receipt',receipt.stage]:'decision'">
- <label v-if="results.length>1">核对已采用成果
+ <section ref="reviewSection" v-if="!req&&tab===0&&chosen" :class="receipt?['receipt',receipt.stage]:'decision'">
+ <label v-if="results.length>1&&!showContinuation">核对已采用成果
  <select v-model="selectedCode"><option disabled :value="0">最近处理 · #{{results[0]?.id}}</option>
  <option v-for="n in results" :key="n.id" :value="n.id">#{{n.id}} · {{env(snap(n.id).environment)}} · {{n.note_key}} v{{n.rev}}</option></select></label>
  <details :key="chosen.id" class="submission">
@@ -360,9 +393,6 @@ const info:Record<string,string>={child:'选择 Codex 等智能助手后，可�
  <p>{{chosen.body}}</p><p v-if="chosen.context">{{chosen.context}}</p>
  </details>
  <ReviewPanel :key="chosen.id" :snapshot="snap(chosen.id)" :state="s" @refresh="refreshInBackground"/>
- <div class="buttons" v-if="owner&&(!receipt||receipt.stage==='failed')">
- <button class="primary" @click="applyStep(chosen)">核对授权与应用 <ArrowRight/></button>
- <small>写入公共分支前，需要有效授权和单独确认。</small></div>
  </section>
  <div class="decision" :class="{audit:reviewSnapshot}" v-if="req">
  <div class="line"><span class="tile"><ClipboardCheck/></span><div><h3>{{req.kind==='adoption'?'审核成果':label(req.kind)}} · {{who(req.actor_id)}}</h3><small>{{dt(req.created_at)}} 提交</small></div><span class="spacer"/><em>等待你决定</em></div>
