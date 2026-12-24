@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
+	"strings"
 	"time"
 )
 
@@ -12,6 +13,7 @@ func (x *Action) subscription() {
 	switch x.op {
 	case "subscribe":
 		source := required(c, "source")
+		require(source != "issue" || !strings.HasPrefix(c.s("event_kind"), "await:"), "请用 await_provider 登记等待")
 		once := int64(1)
 		if c["once"] != nil && c.n("once") == 0 {
 			once = 0
@@ -27,6 +29,7 @@ func (x *Action) subscription() {
  values(?,?,?,?,?,?,?,?,?,?)`, x.p, x.id, source, null(c.n("provider")), ref, required(c, "event_kind"), required(c, "mode"), once, null(c.n("next")), null(c.n("period")))
 		x.res["subscription"] = id
 	case "unsubscribe":
+		x.cancelAwait(x.one("select * from subscription where id=? and receiver_id=? and "+activeAwait, c.n("subscription"), x.id))
 		x.exec("delete from subscription where id=? and receiver_id=?", c.n("subscription"), x.id)
 	default:
 		event := c.n("event")
@@ -91,6 +94,12 @@ func (t Tx) dispatch() {
 				t.deliver(e, s.n("receiver_id"), s.s("mode"), s.n("id"))
 			}
 		}
+		if k == "resume" {
+			t.exec(`update delivery set retry_at=unixepoch() where receiver_id=? and delivered_at is null
+   and event_id in (select w.event from wake w join json_each(
+    (select result from activity where issue_id=? and kind='pause' and id<? order by id desc limit 1),
+    '$.pending_wakes') j on w.event=json_extract(j.value,'$.event') where w.receiver=?)`, id, id, e, id)
+		}
 		t.dispatchAwait(a)
 		t.exec("delete from outbox where event=?", e)
 	}
@@ -102,11 +111,21 @@ func (t Tx) schedule() {
 		t.system(q.n("project_id"), q.n("issue_id"), "invite_due", "邀请逾期，请本人和上层跟进")
 		t.exec("update request set due_at=null,stage='processing' where id=?", q.n("id"))
 	}
-	for _, i := range t.all(`select i.*,m.kind,m.ref from issue i join participant m on i.owner_id=m.id where i.state in ('active','resolved')
+	for _, i := range t.all(`select i.*,m.kind,m.ref,m.enabled from issue i join participant m on i.owner_id=m.id where i.state in ('active','resolved')
  and not exists(select 1 from run where issue_id=i.id and ended_at is null)
  and (i.next_feedback_at<=unixepoch() or exists(select 1 from delivery where receiver_id=i.id and retry_at is not null) or exists(select 1 from pending_request where issue_id=i.id and kind='reminder'))`) {
 		id, p := i.n("id"), i.n("project_id")
 		x := Action{Tx: t, id: id, p: p, issue: i, project: t.one("select * from project where id=?", p), res: Row{}}
+		wake := t.one("select d.* from delivery d join wake w on d.event_id=w.event and d.receiver_id=w.receiver where d.receiver_id=? and d.retry_at is not null", id)
+		runnable := i.s("kind") == "agent" && i.n("enabled") != 0 && config().Profiles[i.s("ref")].Image != ""
+		if wake != nil && runnable {
+			x.reserve(0, fmt.Sprint("订阅事件 #", wake.n("event_id")))
+			t.exec("update delivery set retry_at=null where receiver_id=?", id)
+			continue
+		}
+		if wake == nil && t.has("select 1 from subscription where receiver_id=? and "+activeAwait, id) {
+			continue
+		}
 		r := t.one("select * from pending_request where kind='reminder' and issue_id=?", id)
 		if i.s("state") == "active" && i.n("next_feedback_at") != 0 && i.n("next_feedback_at") <= now() && r == nil {
 			x.event = t.system(p, id, "reminder", "缺少本轮反馈，请补充进展")
@@ -122,18 +141,9 @@ func (t Tx) schedule() {
 			t.exec("insert or replace into tracking(issue,escalated) values(?,1)", id)
 			continue
 		}
-		if i.s("kind") != "agent" || config().Profiles[i.s("ref")].Image == "" {
-			continue
-		}
-		wake := t.one("select d.* from delivery d join wake w on d.event_id=w.event and d.receiver_id=w.receiver where d.receiver_id=? and d.retry_at is not null", id)
-		if r != nil && !t.has("select 1 from run where reminder_id=?", r.n("id")) {
+		if runnable && r != nil && !t.has("select 1 from run where reminder_id=?", r.n("id")) {
 			x.reserve(r.n("id"), "请补充进展，避免重复工作")
-		} else if wake != nil {
-			x.reserve(0, fmt.Sprint("订阅事件 #", wake.n("event_id")))
-		} else {
-			continue
 		}
-		t.exec("update delivery set retry_at=null where receiver_id=?", id)
 	}
 }
 func (a *App) tick() {
