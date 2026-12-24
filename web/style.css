@@ -246,3 +246,8 @@ main,dialog{padding:16px}
  .layout .meta{font-size:12px}
  .layout .recap{margin-top:6px}
 }
+@media(max-width:360px){
+ .decision.audit>.line{display:block}
+ .decision.audit>.line>.tile{display:none}
+ .decision.audit>.line h3{font-size:15px;line-height:1.4;text-wrap:balance}
+}

@@ -257,12 +257,57 @@ try{
  console.log('Git workspace at',base)
  await act(a,'workspace',2,{environment:1,mode:'write'})
  const work=join(dir,'work',readdirSync(join(dir,'work'))[0])
+ for(let k=0;k<7;k++)await act(a,'save_note',2,{kind:'detail',key:'checks',body:'复测 '+k})
+ git(work,'commit','--allow-empty','-m','earlier candidate')
+ const earlier=await act(a,'save_note',2,{kind:'artifact',key:'code',git:1,evidence:git(work,'rev-parse','HEAD'),body:'较早版本'})
  writeFileSync(join(work,'review.txt'),'Approved change\n')
  git(work,'add','review.txt')
  git(work,'commit','-m','review')
  const evidence=git(work,'rev-parse','HEAD')
  const result=await act(a,'save_note',2,{kind:'artifact',key:'code',body:'更新回放记录'.repeat(100)+'正文结束',git:1,evidence})
  console.log('Sealed Git result',evidence)
+ // Two pending Git versions. Only the display strings are overridden for the narrow layout.
+ const longTitle='重设人用工作台，接入任务地图、只看决定和版本回放'
+ const submitter='Codex 开发助手'
+ await a.route('**/api/state',async route=>{
+   const response=await route.fetch()
+   const json=await response.json()
+   if(json.project?.id===1){
+     json.issues.find(i=>i.id===2).title=longTitle
+     const actor=json.requests.find(r=>r.id===result.request).actor_id
+     json.members.find(m=>m.id===actor).name=submitter
+   }
+   await route.fulfill({response,json})
+ })
+ await a.setViewportSize({width:320,height:680})
+ await a.goto(url+'/#1/1/2/4/'+result.note)
+ await reload(a)
+ await click(a,'进入审核')
+ await a.waitForURL(url+'/#1/0/2/0/'+result.request)
+ const audit=a.locator('.decision.audit')
+ const accept=audit.getByRole('button',{name:'确认采用',exact:true})
+ await accept.waitFor()
+ assert.equal(await a.locator('main h1').innerText(),longTitle)
+ assert.ok((await audit.locator('h3').innerText()).includes(submitter))
+ const queue=a.getByLabel('切换待办',{exact:true})
+ assert.equal(await queue.inputValue(),String(result.request))
+ assert.equal(await queue.locator('option[value="'+earlier.request+'"]').count(),1)
+ const box=await accept.evaluate(el=>{
+   const {top,bottom,left,width,height}=el.getBoundingClientRect()
+   return {top,bottom,height,scrollY,hit:el.contains(document.elementFromPoint(left+width/2,top+height/2))}
+ })
+ console.log('320x680 replay to review',box)
+ assert.equal(box.scrollY,0)
+ assert.ok(box.top>=0&&box.bottom<=650&&box.height>=39&&box.hit)
+ assert.ok(await a.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+ await audit.locator('.submission summary').click()
+ assert.match(await audit.locator('.submission').innerText(),/正文结束/)
+ await queue.selectOption(String(earlier.request))
+ await a.waitForURL(url+'/#1/0/0/0/'+earlier.request)
+ await audit.locator('h3').filter({hasText:'成果 #'+earlier.note}).waitFor()
+ await a.unroute('**/api/state')
+ await act(a,'decline_result',2,{request:earlier.request,reason:'保留新版本供审核'})
+ await a.setViewportSize({width:1360,height:920})
  await goal(a)
  await desktop.locator('.my-request').filter({hasText:'成果取舍'}).click()
  await a.waitForURL(url+'/#1/0/2/0/'+result.request)
