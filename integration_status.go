@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"log"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
@@ -48,6 +49,31 @@ func (a *App) relation(d Target, s Row, head string) string {
 type observedPair struct {
 	target              Target
 	head, oid, relation string
+	checked             time.Time
+}
+
+// For a previously verified loose ref, compare its value on every poll.
+// Never infer a new head from a file. Packed, symbolic or changing refs,
+// and periodic rechecks, always go through Git.
+func (a *App) unchangedRef(d Target, s Row) string {
+	prior, ok := a.ancestry.Load(s.n("artifact"))
+	if !ok {
+		return ""
+	}
+	pair := prior.(observedPair)
+	if pair.target != d || time.Since(pair.checked) > time.Minute {
+		return ""
+	}
+	root, err := os.OpenRoot(d.Repo)
+	if err != nil {
+		return ""
+	}
+	defer root.Close()
+	b, err := root.ReadFile(filepath.FromSlash(d.Branch))
+	if err != nil || strings.TrimSpace(string(b)) != pair.head {
+		return ""
+	}
+	return pair.head
 }
 
 // Receipt history remains immutable. Only undecided writes need live checks.
@@ -70,6 +96,11 @@ func (a *App) observeTargets(out Row, targets map[int64]Target) {
 		}
 		head, seen := heads[env]
 		if !seen {
+			head = a.unchangedRef(d, s)
+			seen = head != ""
+			heads[env] = head
+		}
+		if !seen {
 			v, err := gitOutput(ctx, d.Repo, []string{"GIT_NO_LAZY_FETCH=1"}, "rev-parse", "--is-bare-repository", "--verify", d.Branch+"^{commit}")
 			fields := strings.Fields(v)
 			if err == nil && len(fields) == 2 && fields[0] == "true" && oidPattern.MatchString(fields[1]) {
@@ -86,7 +117,7 @@ func (a *App) observeTargets(out Row, targets map[int64]Target) {
 			id := s.n("artifact")
 			if prior, ok := a.ancestry.Load(id); ok {
 				pair := prior.(observedPair)
-				if pair.target == d && pair.head == head && pair.oid == s.s("oid") {
+				if pair.target == d && pair.head == head && pair.oid == s.s("oid") && time.Since(pair.checked) < time.Minute {
 					s["relation"] = pair.relation
 					continue
 				}
@@ -94,7 +125,7 @@ func (a *App) observeTargets(out Row, targets map[int64]Target) {
 			relation := a.compareCommits(ctx, d, s, head)
 			s["relation"] = relation
 			if relation != "unavailable" {
-				a.ancestry.Store(id, observedPair{d, head, s.s("oid"), relation})
+				a.ancestry.Store(id, observedPair{d, head, s.s("oid"), relation, time.Now()})
 			} else {
 				log.Printf("target %d: ancestry unavailable for result %d (deadline=%v)", env, id, ctx.Err())
 			}

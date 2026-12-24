@@ -63,10 +63,16 @@ const i=computed<Item>(()=>current.value||{})
 const owner=computed(()=>i.value.owner_id===me.value&&['active','resolved'].includes(i.value.state))
 const canDevelop=computed(()=>owner.value&&all('members').some(m=>m.kind==='agent'&&m.enabled)&&all('environments').some(e=>!e.retired_at))
 async function followDevelopment(id:number,run:number){
+ form.value.confirmed=true
  op.value=''
- const project=form.value.project
+ const project=form.value.project,from=location.hash
  if(pid.value!==project)return
- try{if(!await refresh())return;goFromGraph(id,0);if(run)msg.value='已委派。离开后可在「待我处理」查看进展。'}
+ try{
+   await refresh()
+   if(project!==pid.value||from!==location.hash||!issue(id))return
+   goFromGraph(id,0)
+   if(run)msg.value='已委派。离开后可在「待我处理」查看进展。'
+ }
  catch{err.value='已创建子问题 #'+id+'，请刷新核对。'}
 }
 const upper=computed(()=>i.value.parent_id?issue(i.value.parent_id)?.owner_id===me.value:i.value.decision_person_id===me.value)
@@ -329,7 +335,7 @@ async function refreshVerification(){
  }finally{polling=false}
 }
 watch(op,(current,prior)=>{
- if(prior&&!current&&!busy.value&&!applying.value&&s.value.user&&(prior!=='plan'||!form.value.confirmed))refreshInBackground()
+ if(prior&&!current&&!busy.value&&!applying.value&&s.value.user&&(!['plan','develop'].includes(prior)||!form.value.confirmed))refreshInBackground()
 })
 onMounted(async()=>{
  try{if(await refresh())route()}catch{}finally{loading.value=false}
