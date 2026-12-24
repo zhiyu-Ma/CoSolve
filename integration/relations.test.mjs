@@ -1,3 +1,4 @@
+import './blocking.test.mjs'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {indexProject,matches,network,pathTo,treeRows} from '../web/relations.ts'
@@ -70,4 +71,16 @@ test('empty, isolated, and deep branches stay navigable',()=>{
   assert.equal(treeRows(model,new Set(),'#12000').rows.length,12000)
   assert.equal(pathTo(model,12000).length,12000)
   assert.equal(drawTree(model.ordered,false).boxes.length,12001)
+})
+test('collapsed cross-goal endpoints keep identity and point to the visible ancestor',()=>{
+  for(const vertical of [true,false]){
+    const tree=drawTree(treeRows(data,new Set([6])).rows,vertical)
+    const links=overlayLinks(tree,data.byId.get(3).outgoing,vertical,data.byId)
+    assert.deepEqual(links.filter(w=>w.folded).map(pair),[[3,7],[3,8]])
+    const root=tree.boxes.find(b=>b.id===6)
+    for(const link of links.filter(w=>w.folded)){
+      const [x,y]=link.path.split('L').at(-1).split(',').map(Number)
+      assert.ok(vertical ? y===root.y+root.height+3 : x===root.x+root.width+3)
+    }
+  }
 })
