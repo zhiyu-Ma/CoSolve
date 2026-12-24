@@ -178,3 +178,13 @@ export function dependencyStatus(data:Item) {
     return {kind:'pending', label:'前置未满足', next:'核对提供方进展和实际影响'}
   }
 }
+
+// Only the consumer can report progress. A selected wire can belong to a
+// different issue than the selected card, especially in the all-links view.
+export function progressAction(model:Relations,me:number,consumer:number,provider:number){
+  const node=model.byId.get(consumer)
+  if(!me||node?.owner!==me||node.state!=='active'||model.byId.get(provider)?.state!=='active')return ''
+  const status=model.status(consumer,provider)
+  if(status.kind==='blocked')return '更新进展'
+  return status.kind==='pending'?'报告阻塞':''
+}

@@ -198,3 +198,5 @@ body:has(.wideMap){overflow:hidden}
 .map-node em.blocked,.map-inspector p.blocked{background:#ffeedb;color:#993704}
 .wire.dependency.blocked .trace{opacity:1;stroke-width:3.5}
 .wire.dependency:focus .trace{opacity:1;stroke-width:4}
+.map-inspector .progress-action{margin:4px 0;padding:8px 12px;color:var(--blue);background:var(--soft);border-color:transparent}
+.map-inspector .progress-action:hover{border-color:var(--blue)}

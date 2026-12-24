@@ -25,6 +25,7 @@ defineEmits<{select:[id:number],unlink:[id:number]}>()
       <small v-if="visible&&!visible.has(n.id)">图中已隐藏 · 展开定位</small>
       <small>{{n.name}} · {{n.review?'待复核':label(n.state)}}<template v-if="n.root!==node.root"> · 跨目标</template></small>
     </button>
+    <slot v-if="editable&&dir==='outgoing'" name="progress" :edge="d"/>
     <button v-if="editable&&dir==='outgoing'" class="unlink" :aria-label="'解除对 #'+n.id+' 的依赖'" @click="$emit('unlink',n.id)"><Unlink2/>解除</button>
    </template>
   </div>

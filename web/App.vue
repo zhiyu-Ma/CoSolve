@@ -6,7 +6,7 @@ import Replay from './Replay.vue'
 import GoalRecap from "./GoalRecap.vue"
 import DevelopDialog from './DevelopDialog.vue'
 import Dependencies from './Dependencies.vue'
-import {indexProject,matches as matchesIssue,providerOptions} from './relations'
+import {indexProject,progressAction,matches as matchesIssue,providerOptions} from './relations'
 import {Bot,ArrowRight,ChevronDown,Waypoints,ClipboardCheck,Inbox,Settings2,Layers,ChevronRight,UserRound,Clock3,Plus,LogOut,CheckCircle2,ArrowUpRight,X,History,BookOpen,FolderGit2,Activity} from 'lucide-vue-next'
 import {applicationStep,type Item,api,makeId,label,dt,parse,find,recent,permissions,forms,fields} from './model'
 import './style.css'
@@ -194,7 +194,9 @@ function applyStep(n:Item){
  if(grants.length)show('apply',{environment,artifact:n.id,grant:grants.length===1?grants[0].id:undefined})
  else show(can('grant_resources')?'grant':'request_grant',{environment})
 }
+const graphProgress=computed(()=>op.value==='报告阻塞'||op.value==='更新进展')
 function route(){
+ if(graphProgress.value)op.value=''
  moreOpen.value=false;inspect.value=false
  window.scrollTo(0,0)
  document.querySelector('main')?.scrollTo(0,0)
@@ -254,7 +256,12 @@ function show(k:string,more:Item={}){
  providerSearch.value=''
  moreOpen.value=false
  op.value=k;err.value='';msg.value='';hint.value=''
- const base=admin.includes(k)?{}:i.value
+ const base=graphProgress.value?issue(more.issue):admin.includes(k)?{}:i.value
+ if(!base){op.value="";return}
+ if(graphProgress.value){
+   if(!progressAllowed(k,more)){op.value='';return}
+   more={provider:more.provider,providerVersion:issue(more.provider)?.version}
+ }
  form.value={action:k,project:pid.value,issue:base.id||0,version:base.version||0,command:makeId(),...more}
  const f=form.value
  if(k==='withdraw')f.request=invitation.value?.id
@@ -338,6 +345,9 @@ async function submitApply(f:Item){
    try{await refresh()}catch{err.value='无法刷新应用记录，请重新连接后核对，勿重复提交。'}
  }
 }
+function progressAllowed(action:string,f:Item){
+ return page.value===4&&!rid.value&&action===progressAction(model.value,me.value,f.issue,f.provider)
+}
 async function submit(){
  if(busy.value||blocked.value||checking.value)return
  busy.value=true;err.value=''
@@ -345,6 +355,23 @@ async function submit(){
  if(op.value==='preview'){await preview();return}
  const f={...form.value}
  if(op.value==='apply'){await submitApply(f);return}
+ if(graphProgress.value){
+   const action=op.value
+   const reason=f.reason?.trim().replace(/[\r\n]+/g,' ')
+   if(!reason)return
+   // Background refresh pauses while a dialog is open. Recheck both ends
+   // without silently rebasing the report onto a newer version.
+   if(!await refresh()||op.value!==action||form.value.command!==f.command)return
+   if(f.project!==pid.value||issue(f.issue)?.version!==f.version||
+      issue(f.provider)?.version!==f.providerVersion||!progressAllowed(action,f)){
+     err.value='依赖、问题或负责人已变化，请取消后重新核对。'
+     return
+   }
+   f.action='report_progress'
+   f.reason=action==='报告阻塞'?'阻塞于 #'+f.provider+'：'+reason:'已恢复推进 · '+reason
+   delete f.provider
+   delete f.providerVersion
+ }
  for(const k of ['next','until'])if(f[k])f[k]=Math.floor(Date.parse(f[k])/1000)
  for(const k of ['seconds','period'])if(f[k])f[k]=Number(f[k])
  const result=await api('do',f)
@@ -589,12 +616,16 @@ const info:Record<string,string>={child:'选择 Codex 等智能助手后，可�
 <DevelopDialog v-if="op==='develop'" :state="s" :issue="i" @close="op=''" @done="followDevelopment"/>
 <div v-else-if="op" class="overlay" @keydown.esc="op=''">
 <dialog open aria-modal="true" :aria-label="label(op)"><form @submit.prevent="submit"><div class="line"><h2>{{label(op)}}</h2><span class="spacer"/><button type="button" class="icon" @click="op=''" aria-label="关闭"><X/></button></div>
- <div v-if="op==='depend'||op==='unlink'" class="link-preview">
+ <div v-if="graphProgress||op==='depend'||op==='unlink'" class="link-preview">
    <div><small>依赖方 · #{{form.issue}}</small><b>{{issue(form.issue)?.title}}</b></div>
    <ArrowRight/>
    <div><small>成果提供方 {{form.provider?'· #'+form.provider:''}}</small><b>{{issue(form.provider)?.title||'请选择问题'}}</b></div>
  </div>
  <p v-else-if="form.issue">#{{form.issue}} · {{i.title}}</p><p v-if="info[op]" class="warn">{{info[op]}}</p>
+ <p v-if="graphProgress" class="warn">
+   {{op==='报告阻塞'?'此报告将替换依赖方此前的阻塞标记。':'确认后撤下阻塞标记，保留依赖。'}}
+   本次进展将按项目期限重新计算下次反馈时间，并办结该问题当前的待反馈提醒。
+ </p>
  <p v-if="op==='depend'" class="sub">{{candidates.length?'选择当前问题需要依赖的成果提供方。依赖不会改变双方的管理权限。':'没有其他可选问题。请先新建问题，或查看已建立的依赖。'}}</p>
  <input v-if="op==='depend'&&candidates.length>5" type="search" aria-label="筛选提供方" placeholder="按编号、标题或负责人筛选提供方" v-model.trim="providerSearch" @input="form.provider=undefined">
  <p v-if="op==='unlink'" class="warn">将解除对 #{{form.provider}} {{issue(form.provider)?.title}} 的依赖，并移除附属订阅。历史记录会保留。</p>
@@ -604,14 +635,14 @@ const info:Record<string,string>={child:'选择 Codex 等智能助手后，可�
  <p>{{opening(artifact(req).body)||option(req)}}</p>
  <details><summary>核对准确成果与依据</summary>成果 #{{artifact(req).id}} · {{artifact(req).note_key}} v{{artifact(req).rev}}<p>{{artifact(req).body}}</p><p>{{artifact(req).evidence_ref}}</p></details>
  </template>
- <label v-for="k in keys" :key="k">{{op==='subscribe'&&k==='next'?'触发时间':op==='permission'&&k==='person'?'成员':op==='depend'&&k==='reason'?'依赖原因':fields[k]}}
+ <label v-for="k in keys" :key="k">{{graphProgress?(op==='报告阻塞'?'阻塞原因':'恢复进展'):op==='subscribe'&&k==='next'?'触发时间':op==='permission'&&k==='person'?'成员':op==='depend'&&k==='reason'?'依赖原因':fields[k]}}
  <select v-if="opts(k)" v-model="form[k]" @change="change(k)"><option disabled :value="undefined">请选择</option><option v-for="v in opts(k)" :value="v[0]">{{v[1]}}</option></select>
  <textarea v-else-if="['reason','scope','criteria','body','context','description'].includes(k)" v-model="form[k]" :placeholder="op==='depend'?'例如，重试请求需要依靠计费去重，避免重复扣款。':placeholders[k]" rows="3"></textarea>
  <input v-else :placeholder="placeholders[k]" :type="['next','until'].includes(k)?'datetime-local':['period','seconds'].includes(k)?'number':'text'" v-model="form[k]">
  </label>
  <pre v-if="hint">{{hint}}</pre><p class="error" v-if="err">{{err}}</p>
  <div class="buttons">
- <button class="primary" :disabled="busy||checking||blocked||(op==='apply'&&!form.expected)||(op==='depend'&&(!form.provider||!form.reason?.trim()))">
+ <button class="primary" :disabled="busy||checking||blocked||(graphProgress&&!form.reason?.trim())||(op==='apply'&&!form.expected)||(op==='depend'&&(!form.provider||!form.reason?.trim()))">
  <span v-if="checking||busy" class="spin"/>{{checking?'正在核对分支…':busy?'正在处理…':op==='preview'?'读取差异':'确认'+label(op).replace('确认','')}}
  </button>
  <button v-if="op==='apply'&&!checking&&!form.expected" type="button" @click="preview">重新核对</button>

@@ -4,7 +4,7 @@ import {ArrowDown,ArrowUpRight,BookOpen,Bot,Check,ChevronDown,ChevronRight,Chevr
 import RelationCanvas from './RelationCanvas.vue'
 import Dependencies from './Dependencies.vue'
 import {label} from './model'
-import {indexProject,pathTo,providerOptions,treeRows,type Relations,type IssueNode} from './relations'
+import {indexProject,pathTo,progressAction,type Dependency,providerOptions,treeRows,type Relations,type IssueNode} from './relations'
 import {drawTree,type Drawing} from './layout'
 import {example} from './example'
 import './relations.css'
@@ -38,6 +38,13 @@ const trail=computed(()=>pathTo(data.value,selected.value))
 const visible=computed(()=>shown.value.some(n=>n.id===selected.value))
 const editable=computed(()=>!demo.value&&focus.value?.owner===props.me&&['active','resolved'].includes(focus.value.state))
 const activeEdge=computed(()=>edgeKey.value?links.value.find(d=>d.consumer_id+'-'+d.provider_id===edgeKey.value):undefined)
+function actionFor(edge:Dependency){
+ return demo.value?'':progressAction(data.value,props.me,edge.consumer_id,edge.provider_id)
+}
+function report(edge:Dependency){
+ const action=actionFor(edge)
+ if(action)emit('action',action,{issue:edge.consumer_id,provider:edge.provider_id})
+}
 const assessment=computed(()=>activeEdge.value&&data.value.status(activeEdge.value.consumer_id,activeEdge.value.provider_id))
 const options=computed(()=>rows.value.rows.filter(n=>!hits.value||hits.value.has(n.id)))
 const connected=computed(()=>data.value.ordered.filter(n=>n.incoming.length+n.outgoing.length))
@@ -190,6 +197,7 @@ function blurSearch() {
     </div>
     <p v-if="assessment" :class="assessment.kind">{{assessment.label}} · {{assessment.reason}} {{assessment.next}}</p>
     <p class="sub">依赖只记录工作上的影响，不改变双方的管理权限。</p>
+    <button v-if="actionFor(activeEdge)" class="progress-action" @click="report(activeEdge)">{{actionFor(activeEdge)}}</button>
     <button v-if="!demo" @click="open(activeEdge.provider_id,1)"><BookOpen/>查看提供方认知</button>
     <button class="link" v-if="editable&&selected===activeEdge.consumer_id" @click="emit('action','unlink',{provider:activeEdge.provider_id})"><Unlink2/>解除依赖</button>
    </template>
@@ -205,10 +213,11 @@ function blurSearch() {
      <button v-if="editable" @click="emit('action','child')"><Plus/>子问题</button>
      <button v-else @click="open(selected,1)"><BookOpen/>认知</button>
     </div>
-    <details v-if="editable&&focus.outgoing.length" class="sub"><summary>如何标明阻塞？</summary>
-     在工作页报告进展，整句填写“阻塞于 #{{focus.outgoing[0].provider_id}}：具体原因”，请换成实际编号和原因。恢复后报告新进展。变更依赖或收到唤醒后仍有阻塞，请重新报告。
-    </details>
-    <Dependencies v-if="focus.incoming.length+focus.outgoing.length" :model="data" :node="focus" :editable="editable" :visible="visibleIds" @select="select" @unlink="emit('action','unlink',{provider:$event})"/>
+    <Dependencies v-if="focus.incoming.length+focus.outgoing.length" :model="data" :node="focus" :editable="editable" :visible="visibleIds" @select="select" @unlink="emit('action','unlink',{provider:$event})">
+     <template #progress="{edge}">
+      <button v-if="actionFor(edge)" class="progress-action" @click="report(edge)">{{actionFor(edge)}}</button>
+     </template>
+    </Dependencies>
     <p v-else class="sub">暂无直接依赖</p>
      <details class="panel-section" v-if="focus.criteria"><summary>解决标准</summary><p>{{focus.criteria}}</p></details>
      <div class="panel-section" v-if="focus.children.length">
