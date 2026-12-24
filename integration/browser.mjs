@@ -466,6 +466,13 @@ try{
    for(const [width,height] of [[1440,970],[320,680],[390,844]]){
      await a.setViewportSize({width,height})
      const status=continuation.locator('h3 > strong, strong[role=status]')
+     // After a slow or unavailable target the page must recover by polling,
+     // without a reload, permission change or retry of the write.
+     if((await status.innerText()).includes('目标待核实')){
+       assert.equal(await button.count(),0)
+       await status.filter({hasText:stage}).waitFor({timeout:30000})
+       console.log('PASS automatic recovery following an unconfirmed read')
+     }
      assert.match(await status.innerText(),stage)
      const box=await button.boundingBox()
      assert.equal(await a.evaluate(()=>scrollY),0)

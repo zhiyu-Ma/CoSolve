@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"log"
 	"os/exec"
 	"path/filepath"
 	"strings"
@@ -70,8 +71,11 @@ func (a *App) observeTargets(out Row, targets map[int64]Target) {
 		head, seen := heads[env]
 		if !seen {
 			v, err := gitOutput(ctx, d.Repo, []string{"GIT_NO_LAZY_FETCH=1"}, "rev-parse", "--is-bare-repository", "--verify", d.Branch+"^{commit}")
-			if err == nil && strings.HasPrefix(v, "true\n") {
-				head = strings.TrimPrefix(v, "true\n")
+			fields := strings.Fields(v)
+			if err == nil && len(fields) == 2 && fields[0] == "true" && oidPattern.MatchString(fields[1]) {
+				head = fields[1]
+			} else {
+				log.Printf("target %d: branch unavailable (git=%v, deadline=%v)", env, err, ctx.Err())
 			}
 			heads[env] = head
 		}
@@ -91,6 +95,8 @@ func (a *App) observeTargets(out Row, targets map[int64]Target) {
 			s["relation"] = relation
 			if relation != "unavailable" {
 				a.ancestry.Store(id, observedPair{d, head, s.s("oid"), relation})
+			} else {
+				log.Printf("target %d: ancestry unavailable for result %d (deadline=%v)", env, id, ctx.Err())
 			}
 		}
 	}
