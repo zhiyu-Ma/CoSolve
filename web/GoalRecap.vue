@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import {computed,ref,onUnmounted} from 'vue'
-import {applicationStep,type Item,label,dt,find,parse} from './model'
+import {computed,ref,onUnmounted,nextTick} from 'vue'
+import {type Item,label,dt,find,parse} from './model'
 import type {Relations} from './relations'
 
-const props=defineProps<{state:Item,model:Relations,root:number}>()
+const props=defineProps<{state:Item,model:Relations,root:number,focus:number,follow:Item[]}>()
 const emit=defineEmits<{go:[page:number,id:number,tab?:number,request?:number]}>()
 const all=(name:string):Item[]=>props.state[name]||[]
 const who=(id:number)=>find(all('members'),id)?.name||'待分配'
@@ -14,20 +14,8 @@ const requests=computed(()=>all('requests').filter(r=>issues.value.has(r.issue_i
 const mine=computed(()=>requests.value.filter(r=>r.recipient_id===props.state.me))
 const deliveries=computed(()=>all('deliveries').filter(d=>issues.value.has(d.receiver_id)))
 
-// Descendants perform their own writes. Navigate to the exact executor and artifact.
-const nested=computed(()=>{
-  const receipts=new Map(all('applications').map(a=>[a.artifact_id,a]))
-  const snapshots=new Map(all('snapshots').map(s=>[s.artifact,s]))
-  return all('requests').flatMap(r=>{
-    const executor=issues.value.get(r.to_issue_id||r.issue_id)
-    if(r.decision!=='adopt'||!executor||executor.id===props.root)return []
-    const id=parse(r.details).artifact
-    const env=find(all('environments'),snapshots.get(id)?.environment)
-    const receipt=receipts.get(id)
-    if(!env||receipt?.stage==='applied')return []
-    return [{id,issue:executor.id,step:applicationStep(props.state,executor,env,receipt)}]
-  })
-})
+const writes=computed(()=>props.follow.filter(f=>issues.value.has(f.executor.id)))
+const nested=computed(()=>writes.value.filter(f=>f.executor.id!==props.focus))
 
 // A single event can reach the goal directly, via its origin and via multiple deliveries.
 const changes=computed(()=>{
@@ -69,6 +57,23 @@ const rows=computed(()=>{
   }).sort((a,b)=>a.rank-b.rank||b.i.id-a.i.id)
 })
 
+const picked=ref(0)
+const nodes=computed(()=>props.model.ordered.filter(n=>n.root===props.root))
+const focusId=computed(()=>{
+  if(picked.value)return picked.value
+  if(props.focus!==props.root)return props.focus
+  return mine.value[0]?.issue_id||writes.value.find(f=>f.mine)?.executor.id||nodes.value.find(n=>n.running)?.id||rows.value[0]?.i.id
+})
+const detail=computed(()=>rows.value.filter(row=>row.i.id===focusId.value))
+const node=computed(()=>props.model.byId.get(focusId.value))
+const run=computed(()=>all('runs').filter(r=>r.issue_id===focusId.value).at(-1))
+
+const detailPanel=ref<HTMLElement>()
+function pick(id:number){
+  picked.value=id
+  if(window.innerWidth<700)nextTick(()=>detailPanel.value?.scrollIntoView({block:'nearest'}))
+}
+
 // The parent remounts this component when the member, project or goal changes.
 // Store exact IDs so a late delivery with an older event number stays unread.
 const key=['cosolve.read.v1',props.state.me,props.state.project.id,props.root].join('.')
@@ -99,16 +104,19 @@ function confirmBatch(){
 </script>
 <template>
 <section class="recap">
-  <div class="heading"><strong>目标速览 · {{rows.length}} 个问题</strong>
-    <b>待我决定的请求 {{mine.length}}</b>
+  <div class="heading">
+    <strong>{{mine.length?'需要你决定':writes.some(f=>f.mine)?'查看采用后续':'无需你决定，可以离开'}}</strong>
+    <small>待我决定的请求 {{mine.length}} · {{rows.filter(r=>r.i.state==='active').length}} 个推进中</small>
   </div>
+  <div class="attention" v-if="mine.length||nested.length">
   <button v-for="r in mine" :key="r.id" class="my-request" @click="emit('go',0,r.issue_id,0,r.id)">
     {{label(r.kind)}} · #{{r.issue_id}} {{issues.get(r.issue_id)?.title}}
     {{parse(r.details).artifact?' · 成果 #'+parse(r.details).artifact:''}} →
   </button>
-  <button v-for="n in nested" :key="n.id" class="follow-up" @click="emit('go',1,n.issue,0,n.id)">
-    已采用 · 问题 #{{n.issue}} · 成果 #{{n.id}} · {{n.step}} →
+  <button v-for="n in nested" :key="n.id" class="follow-up" @click="emit('go',1,n.executor.id,0,n.id)">
+    已采用 · 问题 #{{n.executor.id}} · 成果 #{{n.id}} · {{n.step}} →
   </button>
+  </div>
   <details ref="panel" class="changes" @toggle="panel?.open&&showBatch()">
     <summary>变化与反馈 · {{unread.length}} 条未确认</summary>
     <small>仅保存在本浏览器，按成员、项目和目标区分。每次最多显示 10 条，确认不办理请求。</small>
@@ -122,9 +130,17 @@ function confirmBatch(){
     <button v-if="unread[0]&&unread[0].id!==batch[0]?.id" class="link" @click="showBatch">查看最新</button>
     <small v-if="!unread.length">已看完当前变化</small>
   </details>
-  <div class="legend">等待依据请看负责人进展。唤醒条件与反馈约定分列，订阅本身不代表等待。</div>
-  <div class="issues">
-    <div v-for="{i,report,wake,triggered,subs,progress,pending} in rows" :key="i.id" :data-issue="i.id">
+  <div class="terrain">
+   <div class="branches" aria-label="管理关系">
+    <button v-for="n in nodes" :key="n.id" :data-node="n.id" :aria-pressed="focusId===n.id"
+      :style="{'--indent':Math.min(6,n.depth)*14+'px'}" @click="pick(n.id)">
+     <span class="dot"/><span><b>#{{n.id}} {{n.title}}</b>
+     <small>{{n.parent?'上级 #'+n.parent+' · ':''}}{{n.running?'运行中':label(n.state)}} · {{n.name}}</small></span>
+    </button>
+   </div>
+   <div ref="detailPanel" class="issues">
+    <div v-for="{i,report,wake,triggered,subs,progress,pending} in detail" :key="i.id" :data-issue="i.id">
+      <small>当前重点 · {{run?'运行 #'+run.id+' '+label(run.phase):'暂无运行'}}</small>
       <div class="heading">
         <button class="link" @click="emit('go',1,i.id)">#{{i.id}} {{i.title}} ↗</button>
         <small>{{who(i.owner_id)}} · {{i.resolved_rev&&i.resolved_rev!==i.definition_rev?'待复核':label(i.state)}} · v{{i.definition_rev}}</small>
@@ -132,10 +148,13 @@ function confirmBatch(){
       </div>
       <b v-if="i.resolved_rev">按 v{{i.resolved_rev}} 已解决{{i.resolved_rev!==i.definition_rev?' · 当前版待复核':''}}</b>
       <div v-for="r in pending" :key="r.id">待{{who(r.recipient_id)}}办理 · {{label(r.kind)}} {{parse(r.details).artifact?' · 成果 #'+parse(r.details).artifact:''}}</div>
-      <div v-if="progress&&report" class="progress">
+      <b class="next" v-if="writes.some(f=>f.executor.id===i.id)">下一步 · {{writes.find(f=>f.executor.id===i.id)?.step}}</b>
+      <b class="next" v-else>{{pending.length?'下一步 · 查看待办':triggered?'下一步 · 查看唤醒记录':i.state==='active'?subs.length?'下一步 · 核对继续条件':node?.running?'下一步 · 跟踪运行':'下一步 · 查看进展与证据':'下一步 · 核对结论'}}</b>
+      <div v-if="progress&&report&&subs.length" class="progress">
         <button class="link" @click="emit('go',1,i.id,2)">进展 #{{report.id}} · {{who(report.actor_id)}} · {{dt(report.created_at)}}</button>
         <div>{{report.reason}}</div>
       </div>
+      <details v-else-if="progress&&report"><summary>负责人进展 #{{report.id}}</summary>{{report.reason}}</details>
       <button v-if="triggered&&wake" class="link" @click="emit('go',1,i.id,3)">唤醒已触发 #{{wake.event_id}} · {{wake.handled_at?'已处理':'未处理'}} · 查收记录 ↗</button>
       <details v-if="triggered&&report">
         <summary>触发前的进展 #{{report.id}} · 历史记录</summary>
@@ -147,19 +166,40 @@ function confirmBatch(){
         </button>
         <small>下次反馈 {{dt(i.next_feedback_at)}}</small>
       </template>
+      <small v-if="subs.length">订阅不代表等待，请核对负责人进展。</small>
+      <button v-for="d in node?.outgoing" class="link" @click="emit('go',1,d.provider_id)">依赖 → #{{d.provider_id}} · {{d.reason}}</button>
+      <button v-for="d in node?.incoming" class="link" @click="emit('go',1,d.consumer_id)">供给 ← #{{d.consumer_id}} · {{d.reason}}</button>
+      <div><button class="link" @click="emit('go',4,i.id)">查看管理树 ↗</button>
+      <button class="link" @click="emit('go',4,i.id,1)">查看依赖网 ↗</button></div>
     </div>
+   </div>
   </div>
 </section>
 </template>
 <style scoped>
-.recap{margin:16px 0;padding:14px;border:1px solid #d8e1fb;background:#f6f8ff;border-radius:12px;font-size:14px}
+.recap{margin:14px 0 24px;font-size:14px}
+strong{font-size:18px;color:#283d9d}
+.terrain{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:20px;align-items:start}
+.branches{max-height:340px;overflow:auto;padding:4px}
+.branches button{display:flex;justify-content:start;position:relative;width:calc(100% - var(--indent));margin-left:var(--indent);padding:7px 10px;gap:10px;border:none;background:transparent}
+.branches button:hover{background:#f5f7ff}
+.branches button[aria-pressed=true]{background:var(--soft);color:#3044b3;box-shadow:inset 3px 0 var(--blue)}
+.dot{flex:none;width:10px;height:10px;border:2px solid #97a6d8;border-radius:50%}
+[aria-pressed=true] .dot{border-color:var(--blue);background:var(--blue)}
+.branches button+button:before{content:'';position:absolute;left:0;top:-50%;height:100%;width:8px;border-left:1px solid #adbae3;border-bottom:1px solid #adbae3;border-radius:0 0 0 5px;pointer-events:none}
+.branches small,.next{display:block}
+.branches b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.issues{background:#f6f8ff;border-radius:12px;padding:14px;overflow-wrap:anywhere}
+.next{margin:8px 0;color:#344bbc}
+@media(max-width:699px){.terrain{display:flex;flex-direction:column-reverse;gap:8px}.terrain>*{width:100%}.branches{max-height:240px}}
 .heading{justify-content:space-between;gap:4px 10px}
 .recap button{text-align:left;white-space:normal;overflow-wrap:anywhere}
+.attention{max-height:132px;overflow:auto}
 .my-request,.follow-up{display:block;margin-top:8px;color:var(--blue);width:100%}
 .changes{margin:10px 0;padding-top:8px}
-.change,.issues>div{border-top:1px solid #dfe5f3;padding:9px 0}
-.legend{font-size:13px;color:var(--muted);margin-bottom:8px}
-.issues{max-height:48vh;overflow:auto;overscroll-behavior:auto}
+.change{border-top:1px solid #dfe5f3;padding:9px 0}
+
+
 .issues small,.condition{display:block}
 .progress{white-space:pre-wrap;margin-bottom:5px}
 .condition{color:#865100}
