@@ -63,3 +63,38 @@ test('draft accepts edited dependencies, refuses loops and handles non-IM subjec
  assert(!JSON.stringify(general).includes('飞书'))
  assert.equal(invalidPlan(general),'')
 })
+test('122 characters survive sentence breaks, longer text and technical conditions stay reviewable',()=>{
+ const s=fixture(),note=s.notes[6]
+ s.notes=s.notes.slice(0,2)
+ note.body='可查看记录。'.repeat(20)+'好。'
+ note.context='内测成员可用。'
+ const show=()=>decision(s,note)
+ assert.equal(show().text,note.body)
+ assert.equal(show().warning,note.context)
+ note.body+='补充。'
+ assert.equal(show().text.length,122)
+ assert.ok(show().text.endsWith('…'))
+ note.body='可导出。git diff 仅限本人。'
+ note.context=''
+ assert.equal(show().text,'可导出。')
+ assert.ok(show().more)
+ assert.ok(show().warnings.includes('git diff 仅限本人。'))
+ note.body='git diff'
+ assert.doesNotMatch(show().text,/git/)
+})
+test('brief and map follow only the latest exact check, including interrupted retries',()=>{
+ const s=fixture()
+ function append(stage,artifact=7,oid='selected',issue_id=2){
+  s.events.push({id:s.events.length+1,kind:stage==='running'?'verify_result':'verify_finished',issue_id,result:JSON.stringify({artifact,oid,stage})})
+ }
+ append('passed',2)
+ append('passed',7,'different')
+ append('passed',7,'selected',1)
+ const brief=()=>decision(s,s.notes[6])
+ assert.equal(brief().verification,'尚未独立复验')
+ for(const [stage,word] of [['running','复验中'],['failed','未通过'],['passed','通过'],['running','复验中'],['interrupted','中断']]){
+  append(stage)
+  assert.ok(brief().verification.includes(word))
+  assert.ok(deliveryStage(s,2).includes(word))
+ }
+})

@@ -1,0 +1,213 @@
+// npm run build && node --test integration/journey.mjs
+// Serve only the built UI from memory/local files. No backend or account required.
+import {test, before, after} from 'node:test'
+import assert from 'node:assert/strict'
+import {chromium} from 'playwright'
+import {access} from 'node:fs/promises'
+import {fileURLToPath} from 'node:url'
+
+const root = new URL('../web/out/', import.meta.url)
+const origin = 'http://127.0.0.1'
+const conclusion = '财务可以按租户核对账单。'
+const limit = '跨月退款尚未验证。'
+const overview = conclusion + '同一请求只计一次。'.repeat(10) +
+  '明细可供财务逐条核对。' + limit
+const oid = 'b'.repeat(40)
+const branch = 'refs/heads/main'
+const now = () => Math.floor(Date.now()/1000)
+const button = (p,name) => p.getByRole('button',{name,exact:typeof name==='string'})
+const event = (id,kind,result,time=now()) => ({
+  id,kind,actor_id:2,run_id:4,issue_id:2,project_id:1,created_at:time,reason:kind,result:JSON.stringify(result)
+})
+
+function data(adopted=false) {
+  const project = {id:1,name:'账单核对',creator_id:1,feedback_seconds:86400}
+  const goal = {project_id:1,id:1,title:'支持账单核对',criteria:'按租户核对金额',scope:'仅限本月',
+    owner_id:1,owner_epoch:1,decision_person_id:1,state:'active',version:7,definition_rev:1}
+  const state = {
+    project,projects:[project],me:1,user:'负责人',
+    members:[{id:1,name:'负责人',kind:'human',enabled:1},{id:2,name:'开发',kind:'agent',enabled:1}],
+    issues:[goal,{...goal,id:2,parent_id:1,decision_person_id:null,title:'去除重复计费',owner_id:2,
+      state:'resolved',resolved_rev:1,version:9}],
+    notes:[{id:11,issue_id:2,project_id:1,event_id:21,kind:'overview',note_key:'overview',rev:1,body:overview},
+      {id:12,issue_id:2,project_id:1,event_id:22,kind:'artifact',note_key:'code',rev:1,
+        body:'已完成去重。',evidence_ref:oid}],
+    requests:[{id:31,kind:'adoption',issue_id:2,to_issue_id:1,project_id:1,recipient_id:1,actor_id:2,
+      source_event_id:22,details:JSON.stringify({artifact:12}),stage:adopted?'closed':'open',
+      ...(adopted?{decision:'adopt',close_event_id:25}:{})}],
+    events:[event(21,'save_note',{note:11}),event(22,'save_note',{note:12}),
+      event(23,'resolve',{})],
+    snapshots:[{artifact:12,environment:1,oid,base:'a'.repeat(40),diff:''}],
+    environments:[{id:1,project_id:1,location:'账单服务',branch,can_check:true}],
+    permissions:[],deps:[],grants:[],applications:[],workspaces:[],subscriptions:[],runs:[],
+    deliveries:[],revisions:[],selections:[]
+  }
+  if(adopted){
+    state.events.push({...event(25,'adopt',{artifact:12}),issue_id:1})
+    state.selections.push({project_id:1,artifact:12,decision:'adopt',event:25})
+  }else{
+    state.events.push(event(24,'verify_result',{artifact:12,oid,stage:'running'},now()-194))
+  }
+  return state
+}
+
+let browser
+before(async()=>{
+  await access(new URL('index.html',root))
+  browser=await chromium.launch(process.platform==='win32'?{channel:'msedge'}:{})
+})
+after(()=>browser?.close())
+
+async function desktop(t,state,write) {
+  const p=await browser.newPage({viewport:{width:1440,height:960},serviceWorkers:'block'})
+  p.setDefaultTimeout(10000)
+  const writes=[],errors=[]
+  p.on('pageerror',e=>errors.push(e.message))
+  t.after(async()=>{
+    await p.close()
+    assert.deepEqual(errors,[])
+    if(!write) assert.deepEqual(writes,[])
+  })
+  await p.route('**/*',async route=>{
+    const req=route.request(), url=new URL(req.url()), path=url.pathname
+    if(url.origin!==origin) return route.abort()
+    if(req.method()==='GET' && (path==='/' || /^\/assets\/[\w.-]+$/.test(path)))
+      return route.fulfill({path:fileURLToPath(new URL(path==='/'?'index.html':path.slice(1),root))})
+    if(path==='/api/state') return route.fulfill({json:state})
+    if(path==='/api/review') return route.fulfill({json:{head:'a'.repeat(40),checked:now()}})
+    if(path==='/api/do'){
+      const body=req.postDataJSON()
+      writes.push(body)
+      if(write) return route.fulfill(write(body))
+    } else if(req.method()!=='GET') errors.push(path)
+    return route.fulfill({status:404,json:{error:'未预期的接口'}})
+  })
+  const open=async(page=0,id=0)=>{
+    await p.goto(origin+'/?view='+page+'#1/'+page+'/'+id+'/0/0')
+    await p.locator('header nav').waitFor()
+  }
+  return {p,open,writes}
+}
+
+test('待办可进入同一成果的问题页和关系图',async t=>{
+  const {p,open}=await desktop(t,data())
+  await open()
+  await button(p,/进入问题/).first().click()
+  await p.locator('main h1').filter({hasText:'去除重复计费'}).waitFor()
+  await button(p.locator('header nav'),'关系图').click()
+  await p.locator('.relations [data-node="2"][aria-pressed=true]').waitFor()
+})
+
+test('桌面待办与采用后续办均保留第 122 字的限制',async t=>{
+  assert.equal(overview.length,122)
+  const s=data(), {p,open}=await desktop(t,s)
+  for(const adopted of [false,true]){
+    if(adopted) Object.assign(s,data(true))
+    await open()
+    await p.locator('.read-decision .brief').filter({hasText:conclusion}).waitFor()
+    const limits=p.locator('.read-decision .limits').filter({hasText:limit})
+    await limits.waitFor()
+    assert.ok(await limits.evaluate(el=>{
+      const r=el.getBoundingClientRect()
+      return r.top>=0 && r.bottom<=innerHeight && el.scrollHeight<=el.clientHeight+1
+    }),'限制须在首屏完整显示')
+  }
+})
+
+test('核对授权范围后取消，不产生写入',async t=>{
+  const s=data(true), {p,open}=await desktop(t,s)
+  await open()
+  const preview=p.locator('[aria-label="核对授权与应用"]')
+  if(!await preview.isVisible())
+    await button(p.locator('.decision'),/核对授权|授权影响|预览授权|查看授权/).first().click()
+  await preview.filter({hasText:branch}).waitFor()
+  assert.match(await preview.innerText(),/账单服务/)
+  await button(preview,/去授权/).waitFor()
+  await button(preview,/取消/).click()
+  await preview.waitFor({state:'hidden'})
+})
+
+test('关系图区分待授权与已写入',async t=>{
+  const s=data(true), {p,open}=await desktop(t,s)
+  await open(4,2)
+  const graph=p.locator('.relations')
+  await graph.getByText('已采用 · 待授权',{exact:false}).first().waitFor()
+  s.applications.push({id:41,project_id:1,event_id:26,executor_id:1,artifact_id:12,
+    grant_id:51,expected_old:'a'.repeat(40),stage:'applied',finished_at:now()})
+  await p.reload()
+  await graph.getByText(/已写入 · 上线待核实/).first().waitFor()
+  assert.doesNotMatch(await graph.innerText(),/已采用 · 待授权/)
+})
+
+function finishCheck(s){
+  s.events.push({...event(25,'verify_finished',{check:24,artifact:12,oid,stage:'passed'}),reply_to_id:24})
+}
+
+test('完整刷新能识别同一版本的复验结果',async t=>{
+  const s=data(), {p,open}=await desktop(t,s)
+  await open()
+  const summary=p.locator('.decision details.technical > summary')
+  const status=p.locator('.decision details.technical .verify [role=status]')
+  await summary.click()
+  await status.filter({hasText:'独立复验中'}).waitFor()
+  finishCheck(s)
+  await p.reload()
+  await summary.click()
+  await status.filter({hasText:'独立复验通过'}).waitFor()
+})
+
+test('采用弹窗保留理由，194 秒后到达的复验回执停止计时',async t=>{
+  const s=data(), {p,open}=await desktop(t,s)
+  await open()
+  await p.locator('.decision details.technical > summary').click()
+  const status=p.locator('.decision details.technical .verify [role=status]')
+  await status.filter({hasText:'独立复验中'}).waitFor()
+  await button(p.locator('.decision'),'确认采用').click()
+  const reason=p.locator('dialog textarea')
+  await reason.fill('等待同版复验')
+  finishCheck(s)
+  await status.filter({hasText:'独立复验通过'}).waitFor({timeout:16000})
+  assert.doesNotMatch(await status.innerText(),/复验中|\d+ 秒/)
+  assert.equal(await reason.inputValue(),'等待同版复验')
+  await button(p.locator('dialog'),'取消').click()
+})
+
+test('草案取消无写入，提交后未收到回执只重试同一清单',async t=>{
+  const s=data()
+  s.issues=s.issues.slice(0,1)
+  for(const key of ['notes','requests','events','snapshots']) s[key]=[]
+  let first=true
+  const {p,open,writes}=await desktop(t,s,()=>{
+    if(first){first=false;return {status:503,json:{error:'回执丢失'}}}
+    return {json:{version:8}}
+  })
+  await open(1,1)
+  async function draft(){
+    await button(p,'拆解目标').click()
+    const dialog=p.getByRole('dialog')
+    await button(dialog,'生成拆解草案').click()
+    await button(dialog,'预览分工').click()
+    await button(dialog,/确认创建/).waitFor()
+    return dialog
+  }
+  const initial=await draft()
+  await button(initial,'取消').click()
+  await initial.waitFor({state:'hidden'})
+  assert.deepEqual(writes,[])
+  const next=await draft()
+  assert.deepEqual(writes,[])
+  await button(next,/确认创建/).click()
+  await button(next,'重试同一清单').click()
+  await next.waitFor({state:'hidden'})
+  assert.deepEqual(writes.map(b=>b.action),['plan','plan'])
+  assert.deepEqual(writes[0],writes[1])
+  const b=writes[0]
+  assert.deepEqual([b.project,b.issue,b.version],[1,1,7])
+  assert.ok(b.command?.trim())
+  assert.ok(b.items.length>=3)
+  assert.ok(b.items.every(p=>p.criteria.trim()&&p.title.trim()))
+  assert.ok(b.items.flatMap(i=>i.needs).length>=2)
+  for(const i of b.items)for(const n of i.needs){
+    assert.ok(n.reason.trim()&&i.key!==n.provider&&b.items.some(j=>j.key===n.provider))
+  }
+})

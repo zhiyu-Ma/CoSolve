@@ -299,7 +299,7 @@ function refreshInBackground(){
 let polling=false
 async function refreshVerification(){
  const ref=s.value,project=pid.value,epoch=projectEpoch
- if(polling||!op.value||!ref.events?.some((e:Item)=>e.kind==='verify_result'))return
+ if(polling||!op.value||!ref.snapshots?.length)return
  polling=true
  try{
    const fresh=await api('state',{project})
@@ -553,7 +553,7 @@ const info:Record<string,string>={child:'选择 Codex 等智能助手后，可�
  </div></div>
  <div v-if="!req" class="meta"><span><Bot v-if="agent"/><UserRound v-else/>{{who(i.owner_id)}}{{i.owner_id===me?'（我）':''}}</span><span v-if="run"><Activity/>{{run.phase==='exited'?'运行结束':label(run.phase)}}</span><span v-if="i.next_feedback_at&&i.state==='active'"><Clock3/>下次反馈 {{dt(i.next_feedback_at)}}</span>
  </div>
- <RunPulse v-if="page&&tab===0&&run" :state="s" :issue="i"/>
+ <RunPulse v-if="page&&(tab===0||tab===2)&&run" :state="s" :issue="i"/>
  <p class="warn" v-if="page&&i.resolved_rev&&i.resolved_rev!==i.definition_rev">要求已调整，旧结论待复核</p>
  <section class="continuation" v-if="page&&tab===0&&chosen&&showContinuation" aria-label="采用后续">
  <div class="heading"><b>已采用 · 后续 {{outstanding.length}} 项</b>
@@ -735,8 +735,8 @@ const info:Record<string,string>={child:'选择 Codex 等智能助手后，可�
  <p v-if="op==='apply'&&form.artifact">{{issue(find(all('notes'),form.artifact)?.issue_id)?.title}} · {{snap(form.artifact)?.oid}}</p>
  <p v-if="req?.kind==='grant'&&form.request===req.id">{{env(req.environment_id)}} · {{req.operation}} · {{req.resource}}<br>{{req.reason}}<br>{{req.requested_until?'申请至 '+dt(req.requested_until):'未指定结束时间'}}</p>
  <template v-if="req?.kind==='adoption'&&form.request===req.id">
- <p>{{opening(artifact(req).body)||option(req)}}</p>
- <details><summary>核对准确成果与依据</summary>成果 #{{artifact(req).id}} · {{artifact(req).note_key}} v{{artifact(req).rev}}<p>{{artifact(req).body}}</p><p>{{artifact(req).evidence_ref}}</p></details>
+ <DecisionBrief :state="s" :note="artifact(req)" :key="artifact(req).id"/>
+
  </template>
  <label v-for="k in keys" :key="k">{{graphProgress?(op==='报告阻塞'?'阻塞原因':'恢复进展'):op==='subscribe'&&k==='next'?'触发时间':op==='permission'&&k==='person'?'成员':op==='depend'&&k==='reason'?'依赖原因':fields[k]}}
  <select v-if="opts(k)" :disabled="!!form.forNote&&['environment','artifact','delegate'].includes(k)" v-model="form[k]" @change="change(k)"><option disabled :value="undefined">请选择</option><option v-for="v in opts(k)" :value="v[0]">{{v[1]}}</option></select>

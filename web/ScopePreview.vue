@@ -16,6 +16,7 @@ const canGrant=computed(()=>p.state.me===p.state.project.creator_id||p.state.per
   <p class="sub">仅供核对，本页不会授予权限或写入任何内容。</p>
   <h3>{{find(state.issues,note.issue_id)?.title}}</h3>
   <dl v-if="env&&!env.retired_at&&env.branch">
+    <dt>选定成果</dt><dd>#{{note.id}} · {{snapshot?.oid}}</dd>
     <dt>执行方</dt><dd>{{executor.title}} · {{find(state.members,executor.owner_id)?.name}}</dd>
     <dt>写入位置</dt><dd>{{targetName(env)}}<small>{{env.branch}}</small></dd>
     <dt>允许操作</dt><dd>将已采用版本写入此分支。权限属于执行问题，未限定为单次或单个版本。</dd>
@@ -25,13 +26,13 @@ const canGrant=computed(()=>p.state.me===p.state.project.creator_id||p.state.per
     <template v-else><dt>建议期限</dt><dd>30 分钟，可在下一步调整。不可下放。</dd></template>
   </dl>
   <p v-else class="error">目标已不可用，请取消并联系项目管理员核对。</p>
-  <p class="scope-explain">{{grants.length?'下一步核对写入版本，确认后才会实际写入。':'授权后还需单独确认写入，完成后可撤回权限。'}}写入不会自动上线。</p>
+  <p class="scope-explain">{{grants.length?'下一步核对写入版本，确认后才会实际写入。':'授权后还需单独确认写入，完成后可撤回权限。'}}写入不会自动上线。撤回权限不会撤销已有写入。如需恢复，请先核对写入回执和当前内容，再由负责人另行审核恢复方案。</p>
   <div class="buttons"><button class="primary" :disabled="!env?.branch||!!env.retired_at" @click="$emit('proceed')">{{grants.length?'去核对写入':canGrant?'去授权':'去申请授权'}}</button><button @click="$emit('close')">返回</button></div>
  </dialog>
 </div>
 </template>
 <style scoped>
 .scope-card{max-height:90dvh;overflow:auto;padding:24px;overflow-wrap:anywhere}
-dl{display:grid;grid-template-columns:78px 1fr;gap:14px 8px;line-height:1.6}
+dl{display:grid;grid-template-columns:78px minmax(0,1fr);gap:14px 8px;line-height:1.6}
 dt,small{color:#64748b}dd{margin:0}small{display:block}
 </style>
