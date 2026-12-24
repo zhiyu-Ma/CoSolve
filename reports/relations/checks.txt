@@ -1,0 +1,42 @@
+CoSolve #64 · 2026-12-24
+Windows SHA256 189b8f304b10a13e674dd1da7e6e6a6641c34e72807a5c3faa8d8f4823054c96
+
+[platform]
+Verification 314 passed 64 6d1070932d5bbab09f88f45782229f57141b4b2f
+PASS graph progress: cancel, stale provider, report, recovery, permissions and sibling links
+PASS desktop dependencies
+PASS graphs: tree paths, filtering, folding, pan, zoom, cross-goal links, direction, read-only example and mobile
+PASS browser, two isolated sessions, narrow viewport, invite, adoption, project isolation
+PASS CoSolve all
+
+[desktop]
+PASS desktop inbox, knowledge and hierarchy without dependencies
+PASS choosing second provider, cancel without recording, block only that edge, resume without unlinking
+PASS three levels, simultaneous parent and sibling dependencies, focused and global links, blocked to resolved to unlinked
+PASS mixed human and technical text, no repeated history, search by prior evidence, context and terminated issue
+PASS two users, stale conclusion + decision = two tasks, no side effects, recheck removes only its own task, closed link read-only
+
+[selected]
+issue-17-1440 nodes 16 center hits 16,17,18,19 focus true edges 17-18,17-19 overflow 0
+issue-19-1440 nodes 16 center hits 16,17,18,19 focus true edges 19-18,17-19 overflow 0
+issue-15-1440 nodes 16 center hits 13,14,15,16,18 focus true edges 6-5,7-6,17-18,19-18,17-19 overflow 0
+issue-4-1440 nodes 16 center hits 4,9,10,11,12,13 focus true edges  overflow 0
+issue-17-1280 nodes 16 center hits 16,17,18,19 focus true edges 17-18,17-19 overflow 0
+issue-6-1280 nodes 16 center hits 5,6,7 focus true edges 6-5,7-6,17-18,19-18,17-19 overflow 0
+
+[6d1070932d5b-linux]
+PASS branch updated while service still runs ed2179b8f3f5
+PASS independent transition ed2179b8f3f5fe8bd8d6c3743fc887274cf10df7 -> 6d1070932d5bbab09f88f45782229f57141b4b2f history preserved, next workspace at selected revision
+PASS same-page service change with the original receipt intact
+
+[package]
+PASS source archive 149 tracked files
+PASS verified installed package contents 6d1070932d5b
+
+[upgrade]
+verified {'issue': 19, 'activity': 320, 'note': 64, 'snapshot': 14, 'apply_operation': 8, 'access_grant': 8, 'workspace': 14, 'pending_request': 0}
+verified {'issue': 19, 'activity': 320, 'note': 64, 'snapshot': 14, 'apply_operation': 8, 'access_grant': 8, 'workspace': 14, 'pending_request': 0}
+verified {'issue': 19, 'activity': 320, 'note': 64, 'snapshot': 14, 'apply_operation': 8, 'access_grant': 8, 'workspace': 14, 'pending_request': 0}
+PASS verified offline copy 2592 entries backup-ed2179b8f3f5-to-6d1070932d5b-261224112802
+trial updated to 6d1070932d5b, previous binary and data in backup-ed2179b8f3f5-to-6d1070932d5b-261224112802
+PASS /health ok 6d1070932d5b, served Windows binary, app and relation assets
