@@ -85,13 +85,29 @@ def apply_crash(phase,expected,artifact,grant):
     result=state()['applications'][-1]
     print('recovered',phase,'actual',head(),result)
     return result['stage']
+def queued_artifact(folder,body):
+    # Configure the fixture before save_note. The scheduler may run immediately.
+    oid=commit(folder,body)
+    (d/'expected-code').write_text(body)
+    (d/'check-mode').write_text('wait')
+    (d/'checked-archive').unlink(missing_ok=True)
+    note=act('save_note',1,kind='artifact',git=1,key='code',body=body,evidence=oid)
+    assert note['check']=='queued'
+    wait(lambda:((d/'checked-archive').exists() and (d/'present').exists()) or checks(note,oid))
+    assert not checks(note,oid), 'controlled check finished before release: '+oid
+    reject(lambda:act('adopt',1,request=note['request']))
+    assert not checks(note,oid)
+    return note,oid
+
+def checks(note,oid):
+    results=[json.loads(e['result']) for e in state()['events'] if e['kind']=='verify_finished']
+    return [r for r in results if r['artifact']==note['note'] and r['oid']==oid]
+
 def review_cases(note,commit_id,base):
     """Real service crashes, real archive stream, controlled Docker lifecycle."""
     payload=command('verify_result',1,artifact=note['note'],request=note['request'],oid=commit_id)
     def launch():
         return post('/api/do',payload)
-    def checks():
-        return [json.loads(e['result']) for e in state()['events'] if e['kind']=='verify_finished']
     def retry():
         payload['command']=secrets.token_hex(10)
         return launch()
@@ -100,12 +116,7 @@ def review_cases(note,commit_id,base):
         assert head()==base and not s['selections'] and not s['applications'] and not s['grants']
         assert next(r for r in s['requests'] if r['id']==note['request'])['stage']=='open'
     assert state()['environments'][0]['can_check']
-    (d/'check-mode').write_text('wait')
-    first=launch()
-    assert launch()==first
-    reject(retry)
-    wait(lambda:(d/'checked-archive').exists() and (d/'present').exists())
-    assert not checks()
+    reject(launch)
     unchanged()
     crash()
     snapshot=Path(__file__).resolve().parents[1]/'deploy/snapshot.py'
@@ -113,12 +124,14 @@ def review_cases(note,commit_id,base):
     assert result.returncode and b'unconfirmed independent check' in result.stderr
     start()
     assert not (d/'present').exists()
-    assert len(checks())==1 and checks()[0]['stage']=='interrupted'
+    interrupted=checks(note,commit_id)
+    assert len(interrupted)==1 and interrupted[0]['stage']=='interrupted'
     for count,mode,stage in [(2,'fail','failed'),(3,'ok','passed')]:
         (d/'check-mode').write_text(mode)
         attempt=retry()
-        wait(lambda:len(checks())==count)
-        last=checks()[-1]
+        assert launch()==attempt
+        wait(lambda:len(checks(note,commit_id))==count)
+        last=checks(note,commit_id)[-1]
         assert last['check']==attempt['event'] and last['stage']==stage
         assert last['oid']==commit_id and last['artifact']==note['note']
         assert 'controlled '+mode in last['log']
@@ -132,8 +145,7 @@ def git_cases():
     act('workspace',1,environment=1,mode='write')
     folder=next((d/'data'/'work').iterdir())
     first=head()
-    new=commit(folder,'first change')
-    note=act('save_note',1,kind='artifact',git=1,key='code',body='first',evidence=new)
+    note,new=queued_artifact(folder,'first change')
     review_cases(note,new,first)
     act('adopt',1,request=note['request'])
     grant=act('grant',1,environment=1,operation='apply',resource='refs/heads/main')['grant']
@@ -148,8 +160,13 @@ def git_cases():
     print('PASS B14 stale owner and stale version refused, no queued application, public head',first)
     act('assign',1,person=1)
     assert apply_crash('after',first,note['note'],grant)=='applied' and head()==new
-    second=commit(folder,'second change')
-    note=act('save_note',1,kind='artifact',git=1,key='code',body='second',evidence=second)
+    note,second=queued_artifact(folder,'second change')
+    (d/'release-check').touch()
+    wait(lambda:checks(note,second))
+    completed=checks(note,second)
+    assert len(completed)==1 and completed[0]['stage']=='passed', completed
+    assert head()==new and len(state()['applications'])==1
+    print('PASS second revision required its own successful automatic review')
     act('adopt',1,request=note['request'])
     assert apply_crash('before',new,note['note'],grant)=='unknown' and head()==new
     reject(lambda:act('apply',1,artifact=note['note'],grant=grant,expected=new))
@@ -366,14 +383,18 @@ elif '--network=none' in sys.argv:
     assert '--mount' not in sys.argv and '--pull=never' in sys.argv
     assert '--cap-drop=ALL' in sys.argv and 'cosolve-check all' in sys.argv[-1]
     assert 'COSOLVE_TOKEN' not in sys.argv and 'CODEX_HOME' not in sys.argv
+    expected=(p/'expected-code').read_bytes()
     with tarfile.open(fileobj=sys.stdin.buffer,mode='r|') as data:
-        assert any(f.name=='code.txt' and data.extractfile(f).read().strip()==b'first change' for f in data)
+        assert any(f.name=='code.txt' and data.extractfile(f).read()==expected for f in data)
     mode=(p/'check-mode').read_text()
     if mode=='wait':
         flag.write_text(sys.argv[sys.argv.index('--name')+1])
         (p/'checked-archive').touch()
         for _ in range(600):
             if not flag.exists():break
+            if (p/'release-check').exists():
+                flag.unlink()
+                sys.exit(0)
             time.sleep(.05)
         sys.exit(1)
     print('controlled '+mode)

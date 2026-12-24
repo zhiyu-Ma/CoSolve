@@ -1,19 +1,65 @@
 name: Check
-on: [push, pull_request]
+on: [push, pull_request, workflow_dispatch]
 permissions:
   contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
 jobs:
   application:
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-go@v5
         with:
           go-version: 1.27.5
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - run: make test
-      - run: npx playwright install --with-deps chromium
-      - run: SHOTS="$RUNNER_TEMP/cosolve-shots" make test-e2e release
-      - run: python3 integration/faults.py "$PWD/dist/collab"
+          cache: npm
+      - name: Frontend, schema and Go race tests
+        run: make test build
+      - name: Install Chromium
+        run: npx --no-install playwright install --with-deps --only-shell chromium
+      - name: Desktop workflows
+        run: node integration/attention.mjs --desktop
+      - name: End-to-end collaboration
+        env:
+          SHOTS: ${{ runner.temp }}/cosolve-shots
+        run: npm run e2e
+      - name: Collect browser screenshots on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-screenshots
+          path: |
+            ${{ runner.temp }}/cosolve-shots/*.png
+            .local/attention-dev-*/screens/*.png
+          include-hidden-files: true
+          if-no-files-found: ignore
+          retention-days: 5
+
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: 1.27.5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - name: Build Linux release
+        run: make release
+      - name: Check package checksums, installation and two-user access
+        run: python3 integration/package_smoke.py dist "$(git rev-parse --short=12 HEAD)"
+      - name: Check automatic reviews, crash recovery and wakeups
+        run: python3 -u integration/faults.py "$PWD/dist/collab"

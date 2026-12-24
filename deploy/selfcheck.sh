@@ -20,6 +20,9 @@ if [[ "$mode" != browser ]]; then
   go test -count=1 ./...
 fi
 go build -buildvcs=false -o "$scratch/collab" .
+if [[ "$mode" == all ]]; then
+  python3 -u integration/faults.py "$scratch/collab"
+fi
 if [[ "$mode" != quick ]]; then
   COLLAB_BIN="$scratch/collab" node integration/browser.mjs
 fi

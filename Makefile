@@ -1,5 +1,5 @@
 VERSION := $(shell git rev-parse --short=12 HEAD)
-.PHONY: build web test test-e2e test-live release
+.PHONY: build web test test-e2e test-live release test-release
 web:
 	npm ci
 	npm run build
@@ -15,3 +15,6 @@ test-live: build
 	python3 integration/live.py
 release: web
 	python3 deploy/release.py $(VERSION)
+test-release: release
+	python3 integration/package_smoke.py dist $(VERSION)
+	python3 -u integration/faults.py "$(CURDIR)/dist/collab"

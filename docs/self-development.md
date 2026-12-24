@@ -83,7 +83,7 @@ python3 deploy/dev_project.py --port 8181 --user lead --profile test \
 
 ## 镜像内的检查命令
 
-在 `/work` 内执行 `cosolve-check quick` 可检查构建、关系图、SQLite 基线和 Go 测试。`cosolve-check browser` 运行构建、关系图、SQLite 和浏览器测试。`cosolve-check all` 包含两组。检查在临时目录中读取工作树已跟踪文件的当前内容。新文件必须先 `git add`。交付前提交代码并保存具体提交号，审核时独立复验始终读取封存版本。修改依赖或镜像内脚本后，需要更新开发镜像并由管理员更新服务引用。
+在 `/work` 内执行 `cosolve-check quick` 可检查构建、关系图、任务进展、SQLite 基线和 Go 测试。`cosolve-check browser` 运行构建、前端规则、SQLite 和浏览器测试。`cosolve-check all` 包含两组，并对构建出的服务执行 `integration/faults.py`，覆盖自动复验、崩溃恢复和唤醒。检查在临时目录中读取工作树已跟踪文件的当前内容。新文件必须先 `git add`。交付前提交代码并保存具体提交号，审核时独立复验始终读取封存版本。修改依赖或镜像内脚本后，需要更新开发镜像并由管理员更新服务引用。
 
 ## 命令行复验与升级演练
 

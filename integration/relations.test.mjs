@@ -1,5 +1,6 @@
 import './blocking.test.mjs'
 import './human.test.mjs'
+import './progress.test.mjs'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {indexProject,matches,network,pathTo,treeRows} from '../web/relations.ts'

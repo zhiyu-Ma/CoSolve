@@ -52,11 +52,14 @@ Go 1.25+、Node 22.12+、npm、GNU Make、Git 和 Python 3.10+。建议使用 CI
 make build
 make test
 npx playwright install chromium
-make test-e2e
-make release
+npm run check:desktop
+SHOTS="$(mktemp -d)" make test-e2e
+make test-release
 ```
 
 `make release` 需要干净的 Git 检出，输出源码包、Linux amd64 包、独立二进制与 SHA256SUMS。浏览器测试使用短期账号与临时库。仅真实验收需要 Docker 及有效的 Codex 配置。
+
+GitHub Actions 的 Check 并行运行应用和发行包两组检查。应用组覆盖进展与关系图、数据库、Go 竞态检测、桌面和端到端场景。浏览器失败时保留测试截图 5 天。发行组以 Linux 普通账号运行，`make test-release` 可在相同条件下重现打包、校验、双人登录和故障恢复检查。故障测试使用临时 Git 仓库和模拟的容器命令，验证每一版成果必须单独复验后才能采用。
 
 ## 真实接入与随包样例
 
