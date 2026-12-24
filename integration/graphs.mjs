@@ -59,9 +59,14 @@ export async function verifyGraphs({a,b,api,url,shot,confirm}) {
    await act(b,'redefine',target,{title:'避免重复扣款',criteria:'补充跨租户回放'})
    const shared=await act(a,'send_feedback',side,{origin:focus,reason:'跨目标核对结算样本'})
    const recap=a.locator('.recap')
+   const locate=async id=>{
+     await recap.getByLabel('定位问题',{exact:true}).selectOption(String(id))
+     await recap.locator('[data-node="'+id+'"][aria-pressed=true]').waitFor()
+   }
    const visit=async(id,other)=>{
      await a.goto(url+'/#'+[project,1,id,0,0].join('/'))
-     await recap.locator('[data-node="'+id+'"]').waitFor()
+     await locate(id)
+     assert.equal(await recap.locator('.jump option[value="'+other+'"]').count(),0)
      assert.equal(await recap.locator('[data-node="'+other+'"]').count(),0)
      assert.ok(!(await recap.innerText()).includes('核对双端样本'))
      await recap.locator('.changes summary').click()
@@ -78,7 +83,7 @@ export async function verifyGraphs({a,b,api,url,shot,confirm}) {
    await recap.locator('[data-node="'+target+'"]').click()
    assert.match(await recap.locator('[data-issue="'+target+'"]').innerText(),/待复核 · v2[\s\S]*按 v1 已解决/)
    await a.goto(url+'/#'+[project,1,left,0,0].join('/'))
-   await recap.locator('[data-node="'+left+'"]').waitFor()
+   await locate(left)
    assert.equal(await recap.locator('.changes summary').innerText(),remaining)
    console.log('PASS cross-goal read isolation and project switch')
    await a.goto(path(focus))

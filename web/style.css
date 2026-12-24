@@ -218,3 +218,31 @@ main,dialog{padding:16px}
  .tabs{justify-content:space-between;gap:3px}
  .top nav button{padding-inline:1px}
 }
+
+.pulse{max-width:720px;margin:26px 0 38px}
+.balance{display:flex;height:7px;border-radius:8px;overflow:hidden;margin-bottom:12px}
+.balance span{background:#485ddd}
+.balance span:nth-child(2){background:#a7b5ed}
+.balance span:last-child{background:#4aa695}
+.pulse button{width:100%;display:grid;grid-template-columns:auto auto 1fr auto;text-align:left;padding:12px 0;border:none;gap:10px}
+.pulse button svg:first-child{color:var(--blue)}
+.pulse button:last-child svg:first-child{color:#147b66}
+.pulse button span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#526483}
+.layout .decision.audit{margin:8px 0}
+.decision.audit>.buttons{margin:8px 0 14px}
+@media(max-width:600px){
+ .layout .toggle{padding:4px}
+ .layout .actions button{padding:5px 6px}
+ .layout h1{font-size:18px}
+ .layout .meta{margin-bottom:4px}
+ .layout .priority strong{font-size:17px}
+ .pulse button{font-size:13px;gap:5px}
+ .decision.audit>.buttons button{padding:8px}
+}
+@media(max-width:420px){
+ .layout .actions{gap:4px}
+ .layout .actions button{padding:6px 4px;font-size:12px}
+ .layout .actions button svg{display:none}
+ .layout .meta{font-size:12px}
+ .layout .recap{margin-top:6px}
+}

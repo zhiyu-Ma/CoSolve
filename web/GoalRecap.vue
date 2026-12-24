@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import {computed,ref,onUnmounted,nextTick} from 'vue'
+import {computed,ref,onUnmounted} from 'vue'
 import {type Item,label,dt,find,parse} from './model'
+import {Activity,CheckCircle2,Clock3,Circle} from 'lucide-vue-next'
 import type {Relations} from './relations'
 
 const props=defineProps<{state:Item,model:Relations,root:number,focus:number,follow:Item[]}>()
@@ -68,11 +69,25 @@ const detail=computed(()=>rows.value.filter(row=>row.i.id===focusId.value))
 const node=computed(()=>props.model.byId.get(focusId.value))
 const run=computed(()=>all('runs').filter(r=>r.issue_id===focusId.value).at(-1))
 
-const detailPanel=ref<HTMLElement>()
-function pick(id:number){
-  picked.value=id
-  if(window.innerWidth<700)nextTick(()=>detailPanel.value?.scrollIntoView({block:'nearest'}))
-}
+// Keep the selected node on the canvas even on very broad branches.
+const local=computed(()=>{
+ const center=node.value!
+ const parent=props.model.byId.get(center.parent)
+ const siblings=parent?.children.filter(id=>id!==center.id)||[]
+ const cols=[...(parent?[[parent.id]]:[]),[center.id,...siblings.slice(0,1)],center.children.slice(-2)].filter(c=>c.length)
+ const points=cols.flatMap((column,k)=>column.map((id,j)=>({
+   n:props.model.byId.get(id)!,x:100*(k+.5)/cols.length,y:column.length===1?50:25+50*j,
+   pending:requests.value.some(r=>r.issue_id===id)
+ })))
+ const paths=points.flatMap(p=>{
+   const from=points.find(q=>q.n.id===p.n.parent)
+   if(!from)return []
+   const mid=(from.x+p.x)/2
+   return ['M'+from.x+' '+from.y+' C'+mid+' '+from.y+' '+mid+' '+p.y+' '+p.x+' '+p.y]
+ })
+ return {points,paths,width:Math.min(52,78/cols.length),siblings}
+})
+function pick(id:number){picked.value=id}
 
 // The parent remounts this component when the member, project or goal changes.
 // Store exact IDs so a late delivery with an older event number stays unread.
@@ -105,7 +120,7 @@ function confirmBatch(){
 <template>
 <section class="recap">
   <div class="heading">
-    <strong>{{mine.length?'需要你决定':writes.some(f=>f.mine)?'查看采用后续':'无需你决定，可以离开'}}</strong>
+    <strong>{{mine.length?'需要你决定':writes.some(f=>f.mine)?'查看采用后续':'暂无待你处理的事项'}}</strong>
     <small>待我决定的请求 {{mine.length}} · {{rows.filter(r=>r.i.state==='active').length}} 个推进中</small>
   </div>
   <div class="attention" v-if="mine.length||nested.length">
@@ -117,28 +132,30 @@ function confirmBatch(){
     已采用 · 问题 #{{n.executor.id}} · 成果 #{{n.id}} · {{n.step}} →
   </button>
   </div>
-  <details ref="panel" class="changes" @toggle="panel?.open&&showBatch()">
-    <summary>变化与反馈 · {{unread.length}} 条未确认</summary>
-    <small>仅保存在本浏览器，按成员、项目和目标区分。每次最多显示 10 条，确认不办理请求。</small>
-    <p v-if="error" class="warn">本地记录不可用，重新进入时可能再次显示。</p>
-    <div v-for="e in batch" :key="e.id" class="change" :data-event="e.id">
-      <button class="link" @click="emit('go',1,e.target,e.tab)">#{{e.target}} {{issues.get(e.target)?.title}} · {{label(e.kind)}} ↗</button>
-      <small>事件 #{{e.id}} · {{dt(e.created_at)}} · {{e.actor_id?who(e.actor_id):'系统'}}</small>
-      <div>{{e.reason}}</div>
-    </div>
-    <button v-if="batch.length" @click="confirmBatch">确认已看这 {{batch.length}} 条</button>
-    <button v-if="unread[0]&&unread[0].id!==batch[0]?.id" class="link" @click="showBatch">查看最新</button>
-    <small v-if="!unread.length">已看完当前变化</small>
-  </details>
   <div class="terrain">
-   <div class="branches" aria-label="管理关系">
-    <button v-for="n in nodes" :key="n.id" :data-node="n.id" :aria-pressed="focusId===n.id"
-      :style="{'--indent':Math.min(6,n.depth)*14+'px'}" @click="pick(n.id)">
-     <span class="dot"/><span><b>#{{n.id}} {{n.title}}</b>
-     <small>{{n.parent?'上级 #'+n.parent+' · ':''}}{{n.running?'运行中':label(n.state)}} · {{n.name}}</small></span>
-    </button>
+   <div class="map">
+    <div class="branches" aria-label="局部管理关系">
+     <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+      <path v-for="path in local.paths" :d="path" vector-effect="non-scaling-stroke"/>
+     </svg>
+     <button v-for="{n,x,y,pending} in local.points" :key="n.id" :data-node="n.id" :title="n.title"
+       :aria-pressed="focusId===n.id" :style="{left:x+'%',top:y+'%',width:local.width+'%'}" @click="pick(n.id)">
+      <span><Activity v-if="n.running"/><Clock3 v-else-if="pending"/><CheckCircle2 v-else-if="n.state==='resolved'"/><Circle v-else/>
+       #{{n.id}} {{n.running?'运行':pending?'待决':label(n.state)}}</span>
+      <b>{{n.title}}</b>
+     </button>
+    </div>
+    <div class="jump">
+     <select v-if="local.siblings.length" aria-label="切换同级" value="" @change="pick(Number(($event.target as HTMLSelectElement).value))">
+      <option disabled value="">同级 {{local.siblings.length}}</option>
+      <option v-for="id in local.siblings" :value="id">#{{id}} {{issues.get(id)?.title}}</option>
+     </select>
+     <select aria-label="定位问题" :value="focusId" @change="pick(Number(($event.target as HTMLSelectElement).value))">
+      <option v-for="n in nodes" :value="n.id">#{{n.id}} {{n.title}}</option>
+     </select>
+    </div>
    </div>
-   <div ref="detailPanel" class="issues">
+   <div class="issues">
     <div v-for="{i,report,wake,triggered,subs,progress,pending} in detail" :key="i.id" :data-issue="i.id">
       <small>当前重点 · {{run?'运行 #'+run.id+' '+label(run.phase):'暂无运行'}}</small>
       <div class="heading">
@@ -174,24 +191,38 @@ function confirmBatch(){
     </div>
    </div>
   </div>
+  <details ref="panel" class="changes" @toggle="panel?.open&&showBatch()">
+    <summary>变化与反馈 · {{unread.length}} 条未确认</summary>
+    <small>仅保存在本浏览器，按成员、项目和目标区分。每次最多显示 10 条，确认不办理请求。</small>
+    <p v-if="error" class="warn">本地记录不可用，重新进入时可能再次显示。</p>
+    <div v-for="e in batch" :key="e.id" class="change" :data-event="e.id">
+      <button class="link" @click="emit('go',1,e.target,e.tab)">#{{e.target}} {{issues.get(e.target)?.title}} · {{label(e.kind)}} ↗</button>
+      <small>事件 #{{e.id}} · {{dt(e.created_at)}} · {{e.actor_id?who(e.actor_id):'系统'}}</small>
+      <div>{{e.reason}}</div>
+    </div>
+    <button v-if="batch.length" @click="confirmBatch">确认已看这 {{batch.length}} 条</button>
+    <button v-if="unread[0]&&unread[0].id!==batch[0]?.id" class="link" @click="showBatch">查看最新</button>
+    <small v-if="!unread.length">已看完当前变化</small>
+  </details>
 </section>
 </template>
 <style scoped>
 .recap{margin:14px 0 24px;font-size:14px}
 strong{font-size:18px;color:#283d9d}
-.terrain{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:20px;align-items:start}
-.branches{max-height:340px;overflow:auto;padding:4px}
-.branches button{display:flex;justify-content:start;position:relative;width:calc(100% - var(--indent));margin-left:var(--indent);padding:7px 10px;gap:10px;border:none;background:transparent}
-.branches button:hover{background:#f5f7ff}
-.branches button[aria-pressed=true]{background:var(--soft);color:#3044b3;box-shadow:inset 3px 0 var(--blue)}
-.dot{flex:none;width:10px;height:10px;border:2px solid #97a6d8;border-radius:50%}
-[aria-pressed=true] .dot{border-color:var(--blue);background:var(--blue)}
-.branches button+button:before{content:'';position:absolute;left:0;top:-50%;height:100%;width:8px;border-left:1px solid #adbae3;border-bottom:1px solid #adbae3;border-radius:0 0 0 5px;pointer-events:none}
-.branches small,.next{display:block}
-.branches b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
-.issues{background:#f6f8ff;border-radius:12px;padding:14px;overflow-wrap:anywhere}
-.next{margin:8px 0;color:#344bbc}
-@media(max-width:699px){.terrain{display:flex;flex-direction:column-reverse;gap:8px}.terrain>*{width:100%}.branches{max-height:240px}}
+.terrain{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:20px;background:#f5f7ff;border-radius:14px;padding:14px;align-items:center}
+.branches{height:188px;position:relative;background:radial-gradient(#dce3fa 1px,transparent 1px) 0 0/15px 15px}
+.branches>svg{width:100%;height:100%;stroke:#8a9bda;fill:none;stroke-width:1.7}
+.branches button{position:absolute;transform:translate(-50%,-50%);display:block;padding:9px 6px;color:#384872;border:0;box-shadow:0 2px 8px #202e6314}
+.branches button[aria-pressed=true]{background:#4056ce;color:white;box-shadow:0 0 0 4px #dce3ff}
+.branches span,.branches b{display:block;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
+.branches span{font-size:12px}
+.branches span svg{width:13px;height:13px}
+.jump{display:flex;gap:6px;margin-top:6px}
+.jump select{padding:4px 6px;border:0;font-size:13px;background:#e7ecff;color:#3044a8}
+.jump select+select{flex:2}
+.jump select:first-child{flex:1}
+.next{display:block;margin:6px 0;color:#344bbc}
+@media(max-width:1000px){.terrain{display:flex;flex-direction:column;align-items:stretch;padding:9px;gap:2px}.map{display:contents}.jump{order:3}.branches{height:128px}.branches button{padding:6px 3px;font-size:12px}.issues{margin-top:8px}.issues .heading{margin:0}.issues .heading button:first-child{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}}
 .heading{justify-content:space-between;gap:4px 10px}
 .recap button{text-align:left;white-space:normal;overflow-wrap:anywhere}
 .attention{max-height:132px;overflow:auto}
