@@ -262,6 +262,7 @@ try{
  await act(a,'disable',0,{person:2})
  const stale=await b.request.post(url+'/api/state',{data:{project:1}})
  assert.equal(stale.status(),409)
+ const normalFeedback=(await api(a,'state',{project:1})).project.feedback_seconds
  await act(a,'settings',0,{seconds:12})
  await act(a,'report_progress',1,{next:Math.floor(Date.now()/1000)+2})
  await a.goto(url+'/#1/0/0/0/0')
@@ -279,6 +280,9 @@ try{
  await process('上层取舍','提交评价','12-escalation')
  await act(a,'resolve',1)
  await process('根问题评价','提交评价','13-evaluation')
+ // Keep the accelerated reminder clock scoped to the preceding scenario.
+ // A slow checkout must not create new reminders that take focus in the map.
+ await act(a,'settings',0,{seconds:normalFeedback})
  await reload(a)
  await goal(a)
  await click(a,'更多')
@@ -705,6 +709,9 @@ try{
  await reload(a)
  await openMap(a)
  const focus=a.locator('.branches [aria-pressed=true]')
+ const fresh=await api(a,'state',{project:1})
+ assert.equal(fresh.project.feedback_seconds,normalFeedback)
+ assert.deepEqual(fresh.requests.filter(r=>r.issue_id>=root&&r.stage==='open').map(r=>r.kind),[])
  assert.equal(await focus.getAttribute('data-node'),String(last))
  assert.equal(await a.locator('.branches svg path').count()>=2,true)
  for(const width of [1440,390,320]){
