@@ -117,6 +117,12 @@ func (x *Action) createIssue() {
 		require(x.has("select 1 from participant where project_id=? and human_id=? and enabled", x.p, person), "需要人工决策人")
 	} else {
 		require(x.owns(x.id), "只有当前负责人可以拆分")
+		if source := x.c.n("integration"); source != 0 {
+			x.integrationSource(x.p, x.id, source)
+			require(x.run == 0 && x.has("select 1 from participant where project_id=? and id=? and kind='agent' and enabled", x.p, x.c.n("person")), "请选择可用助手")
+			require(!x.has(`select 1 from activity a join issue i on a.issue_id=i.id where a.project_id=? and i.parent_id=? and a.kind='child' and json_extract(a.result,'$.integration')=? and i.state!='terminated'`, x.p, x.id, source), "已有整合任务，请刷新查看进展")
+			x.res["integration"] = source
+		}
 	}
 	x.id = x.exec("insert into issue(project_id,parent_id,decision_person_id,created_at) values(?,?,?,unixepoch())", x.p, null(x.id), null(person))
 	x.exec("update activity set issue_id=? where id=?", x.id, x.event)

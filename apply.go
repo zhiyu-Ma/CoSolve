@@ -24,7 +24,15 @@ func (a *App) apply(x *Action, post *func()) {
 			head := d.head()
 			require(head == old, "分支已变化，当前 "+head+"，请重新检查差异")
 			oid := r.s("oid")
-			require(oid != old, "公共分支已是此版本")
+			switch a.relation(d, Row{"oid": oid, "environment": r.n("environment_id")}, head) {
+			case "included":
+				panic(invalid("已合入，无需再次写入"))
+			case "diverged":
+				panic(invalid("需要重新整合，请交给助手处理"))
+			case "ready":
+			default:
+				panic(invalid("暂时无法核实，请稍后重试"))
+			}
 			git(d.Repo, "fetch", "--no-auto-maintenance", "--no-tags", "--no-write-fetch-head", a.vault(r.n("environment_id")), oid)
 			_, e := rawGit(d.Repo, "merge-base", "--is-ancestor", old, oid)
 			require(e == nil, "不是快进，需集成后重新采用")

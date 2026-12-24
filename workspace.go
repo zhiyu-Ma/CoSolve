@@ -18,6 +18,9 @@ var oidPattern = regexp.MustCompile("^[0-9a-f]{40}([0-9a-f]{24})?$")
 func rawGit(dir string, args ...string) (string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 	defer cancel()
+	return gitOutput(ctx, dir, nil, args...)
+}
+func gitOutput(ctx context.Context, dir string, env []string, args ...string) (string, error) {
 	cmd := exec.CommandContext(ctx, "git", append([]string{"-C", dir, "-c", "core.hooksPath=" + os.DevNull, "-c", "protocol.allow=never", "-c", "protocol.file.allow=always", "-c", "fetch.fsckObjects=true", "-c", "core.autocrlf=false"}, args...)...)
 	// A Git helper may outlive its parent while holding an output pipe open.
 	// Keep a timed-out fetch from holding the application's command lock.
@@ -25,6 +28,7 @@ func rawGit(dir string, args ...string) (string, error) {
 		cmd.WaitDelay = 5 * time.Second
 	}
 	cmd.Env = append(os.Environ(), "GIT_CONFIG_GLOBAL="+os.DevNull, "GIT_CONFIG_NOSYSTEM=1", "GIT_TERMINAL_PROMPT=0", "GIT_NO_REPLACE_OBJECTS=1")
+	cmd.Env = append(cmd.Env, env...)
 	b, e := cmd.Output()
 	return strings.TrimSpace(string(b)), e
 }
@@ -127,6 +131,10 @@ func (a *App) importCommit(w Row, oid string) string {
 	require(git(tmp, "cat-file", "-t", oid) == "commit", "无效成果提交")
 	base := w.s("base")
 	git(tmp, "merge-base", "--is-ancestor", base, oid)
+	if source := w.s("integration_oid"); source != "" {
+		_, err := rawGit(tmp, "merge-base", "--is-ancestor", source, oid)
+		require(err == nil, "整合结果缺少原成果，请合并 refs/integration/source 并保留双方历史后提交")
+	}
 	git(tmp, "update-ref", "refs/heads/result", oid)
 	git(tmp, "fsck", "--strict", "--no-dangling", oid)
 	v := a.vault(w.n("environment"))
@@ -172,11 +180,16 @@ type prepared struct{ folder, base, diff string }
 
 func (a *App) prepare(auth Identity, c Row) prepared {
 	var out prepared
+	if c.s("action") == "child" && c.n("integration") != 0 {
+		a.checkIntegration(auth, c)
+		return out
+	}
 	if !(c.s("action") == "workspace" || c.s("action") == "save_note" && c.n("git") == 1) {
 		return out
 	}
 	var d Target
 	var w Row
+	var source Row
 	var skip bool
 	a.tx(func(t Tx) {
 		x := t.bind(auth, c.n("project"))
@@ -194,6 +207,14 @@ func (a *App) prepare(auth Identity, c Row) prepared {
 		} else {
 			require(x.owns(x.id) && w.s("mode") == "write" && c.s("kind") == "artifact", "需要可写工作区和成果版本")
 		}
+		if id := t.one("select json_extract(result,'$.integration') source from activity where project_id=? and issue_id=? and kind='child'", x.p, x.id).n("source"); id != 0 {
+			source = t.integrationSource(x.p, x.issue.n("parent_id"), id)
+			if w == nil {
+				require(source.n("environment") == c.n("environment") && c.s("mode") == "write", "请使用原成果对应的可写目标")
+			} else {
+				w["integration_oid"] = source.s("oid")
+			}
+		}
 	})
 	if skip {
 		return out
@@ -201,6 +222,11 @@ func (a *App) prepare(auth Identity, c Row) prepared {
 	if d.Repo != "" {
 		out.folder = token()
 		out.base = a.checkout(d, c.n("environment"), out.folder)
+		if source != nil {
+			oid := source.s("oid")
+			require(a.relation(d, source, out.base) == "diverged", "目标已变化，请刷新后核对原成果")
+			git(a.work(out.folder), "fetch", "--no-auto-maintenance", "--no-write-fetch-head", "--no-tags", a.vault(source.n("environment")), oid+":refs/integration/source")
+		}
 	} else {
 		out.diff = a.importCommit(w, required(c, "evidence"))
 	}
@@ -242,12 +268,13 @@ func (a *App) review(auth Identity, c Row) Row {
 	result := Row{"version": version}
 	if bindingErr == nil {
 		target := d
-		var head string
-		err := protect(func() { head = d.head() })
+		var head, relation string
+		err := protect(func() { head = d.head(); relation = a.relation(d, c, head) })
 		result["checked"] = now()
 		a.tx(validate)
 		if err == nil && bindingErr == nil && d.Repo == target.Repo && d.Branch == target.Branch && oidPattern.MatchString(head) {
 			result["head"] = head
+			result["relation"] = relation
 			result["branch"] = d.Branch
 			return result
 		}

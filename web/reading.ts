@@ -1,4 +1,5 @@
 import {type Item,recent,find} from './model'
+import {publication} from './stage'
 
 // Quote verbatim. Only drop a technical suffix at a sentence or line boundary.
 const technical=/[{}`]|(?:^|\s)[$>#]|#\d|\b(?:git|sha\w*|diff|commit|refs|head|npm|node|python\d*|go test|cosolve-check|json|v\d+|[a-f\d]{7,64})\b|\w+_\w+|[\w-]+\.[a-z]{1,10}\b|\/[\w.-]+\/|--\w|分支|提交号|命令|代码差异|日志|复验通过|文件树|版本号|基线|构建|事件号|第\s*\d+\s*版|测试全过|测试通过|回归通过|通过全部测试|[a-z]+:\/\/|\b(?:PASS|FAIL|stderr|stdout|docker|curl|make|pytest|pnpm|yarn)\b/i
@@ -55,6 +56,8 @@ export function statusOf(state:Item,n:Item){
  const decision=state.selections.find((s:Item)=>s.artifact===n.id)?.decision
  if(decision==='decline_result')return '已放弃'
  if(decision!=='adopt')return '候选成果'
+ const live=publication(state,state.snapshots.find((s:Item)=>s.artifact===n.id),recent(state.applications).find(a=>a.artifact_id===n.id))
+ if(live)return live.title
  if(state.applications.some((a:Item)=>a.artifact_id===n.id&&a.stage==='applied'))return '已写入 · 上线情况未核实'
  return state.snapshots.some((s:Item)=>s.artifact===n.id)?'已采用 · 尚未确认写入':'已采用'
 }
@@ -75,7 +78,7 @@ export function personal(state:Item,follow:Item[]){
    if(!f.mine||!['active','resolved'].includes(i.state))continue
    const matches=(g:Item)=>g.issue_id===i.id&&g.operation==='apply'&&g.environment_id===f.env.id&&g.resource===f.env.branch
    // While permission is outstanding only its recipient can move this forward.
-   if(!f.unknown&&!f.writing&&!state.grants.some((g:Item)=>g.valid&&matches(g))&&open.some(r=>r.kind==='grant'&&matches(r)))continue
+   if(!f.live&&!f.unknown&&!f.writing&&!state.grants.some((g:Item)=>g.valid&&matches(g))&&open.some(r=>r.kind==='grant'&&matches(r)))continue
    items.push({id:-4*f.id,issue_id:i.id,kind:'continuation',follow:f})
  }
  const runs=new Map<number,Item>()

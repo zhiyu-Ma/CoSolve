@@ -12,7 +12,7 @@ import RunPulse from './RunPulse.vue'
 import Delegations from './Delegations.vue'
 import ResultReader from './ResultReader.vue'
 import {myWork} from './progress'
-import {deliveryStage,targetName} from './stage'
+import {deliveryStage,targetName,publication} from './stage'
 import './human.css'
 import Dependencies from './Dependencies.vue'
 import {indexProject,progressAction,matches as matchesIssue,providerOptions} from './relations'
@@ -157,13 +157,16 @@ const latest=computed(()=>{
  for(const a of all('applications'))map.set(a.artifact_id,a)
  return map
 })
-const outstanding=computed(()=>results.value.filter(n=>latest.value.get(n.id)?.stage!=='applied'))
+const liveFor=(id:number)=>publication(s.value,snap(id),latest.value.get(id))
+const handled=(id:number)=>latest.value.get(id)?.stage==='applied'||['included','assigned'].includes(liveFor(id)?.kind||'')
+const outstanding=computed(()=>results.value.filter(n=>!handled(n.id)))
 const chosen=computed(()=>find(results.value,selectedCode.value)||outstanding.value[0]||results.value[0])
+const liveChosen=computed(()=>liveFor(chosen.value?.id))
 const receipt=computed(()=>latest.value.get(chosen.value?.id))
 const writingChosen=computed(()=>applying.value&&form.value.project===pid.value&&form.value.artifact===chosen.value?.id)
 const step=computed(()=>writingChosen.value?'正在写入，请等待回执':
  applicationStep(s.value,i.value,find(all('environments'),snap(chosen.value.id).environment)!,receipt.value))
-const showContinuation=computed(()=>chosen.value&&(outstanding.value.length>0||justApplied.value===chosen.value.id))
+const showContinuation=computed(()=>chosen.value&&(liveChosen.value||outstanding.value.length>0||justApplied.value===chosen.value.id))
 const versions=computed(()=>recent(all('notes')).filter(n=>snap(n.id)))
 const replay=computed(()=>rid.value?find(versions.value,rid.value):versions.value.find(n=>n.issue_id===i.value.id)||versions.value[0])
 function playback(id:number){
@@ -176,11 +179,12 @@ const follow=computed(()=>recent(all('requests')).flatMap(r=>{
  const id=parse(r.details).artifact
  const env=find(all('environments'),snap(id)?.environment)
  const a=latest.value.get(id)
- if(!executor||!env||a?.stage==='applied')return []
+ if(!executor||!env||handled(id))return []
+ const live=liveFor(id)
  const writing=applying.value&&form.value.project===pid.value&&form.value.artifact===id
- const step=writing?'正在写入，请等待回执':(a?.stage==='failed'?'写入失败 · ':'')+applicationStep(s.value,executor,env,a)
- const title=a?.stage==='unknown'?'写入待核查':a?.stage==='failed'?'写入失败':writing||a?.stage==='pending'?'正在写入':step.startsWith('待应用')?'待应用':'待授权'
- return [{id,executor,env,note:artifact(r),title,unknown:a?.stage==='unknown',writing:writing||a?.stage==='pending',mine:executor.owner_id===me.value,step,check:a?.stage==='unknown'||a?.stage==='failed'}]
+ const step=writing?'正在写入，请等待回执':live?.title||((a?.stage==='failed'?'写入失败 · ':'')+applicationStep(s.value,executor,env,a))
+ const title=live?.title||(a?.stage==='unknown'?'写入待核查':a?.stage==='failed'?'写入失败':writing||a?.stage==='pending'?'正在写入':step.startsWith('待应用')?'待应用':'待授权')
+ return [{id,executor,env,note:artifact(r),title,live,unknown:a?.stage==='unknown',writing:writing||a?.stage==='pending',mine:executor.owner_id===me.value,step,check:a?.stage==='unknown'||a?.stage==='failed'}]
 }).sort((a,b)=>Number(b.mine)-Number(a.mine)||Number(b.check)-Number(a.check)))
 watch(()=>req.value?.id,id=>{
  if(page.value===0&&form.value.issue&&op.value)op.value=''
@@ -212,7 +216,7 @@ function viewResult(){
 }
 const scopedNote=computed(()=>find(all('notes'),form.value.forNote))
 function applyStep(n:Item){
- if(!owner.value||!snap(n.id))return
+ if(!owner.value||!snap(n.id)||liveFor(n.id))return
  show('scopePreview',{forNote:n.id})
 }
 function matchingGrants(state:Item,executor:number,environment:number,branch:string){
@@ -227,7 +231,7 @@ function scopeFingerprint(data:Item,id:number,executor:number){
     !data.requests.some((r:Item)=>r.kind==='adoption'&&r.decision==='adopt'&&
       (r.to_issue_id||r.issue_id)===executor&&parse(r.details).artifact===id))return ''
  const receipt=recent(data.applications).find(a=>a.artifact_id===id)
- if(receipt&&receipt.stage!=='failed')return ''
+ if(receipt&&receipt.stage!=='failed'||publication(data,target,receipt))return ''
  const grants=matchingGrants(data,executor,env.id,env.branch)
  const canGrant=data.project.creator_id===data.me||data.permissions.some((p:Item)=>p.person_id===data.me&&p.action==='grant_resources')
  return JSON.stringify([data.project.id,data.me,actor.version,target.oid,env.id,env.location,env.branch,canGrant,grants,receipt?.id])
@@ -409,7 +413,7 @@ const opts=(k:string):any[][]|undefined=>{
  case 'delegate':case 'on':return [[0,'否'],[1,'是']]
  case 'source':return codes(['issue','timer','external'])
  case 'environment':return all('environments').map(r=>[r.id,targetName(r)])
- case 'artifact':return all('notes').filter(r=>adopted.value.includes(r.id)&&snap(r.id)?.environment===form.value.environment).map(r=>[r.id,'#'+r.id+' '+r.note_key+' v'+r.rev+' · '+r.evidence_ref])
+ case 'artifact':return all('notes').filter(r=>adopted.value.includes(r.id)&&snap(r.id)?.environment===form.value.environment&&!liveFor(r.id)&&(!latest.value.has(r.id)||latest.value.get(r.id)?.stage==='failed')).map(r=>[r.id,'#'+r.id+' '+r.note_key+' v'+r.rev+' · '+r.evidence_ref])
  case 'grant':return [...(op.value==='grant'?[[0,'直接授予']]:[]),...all('grants').filter(g=>g.valid&&(op.value==='grant'?g.can_delegate:g.issue_id===i.value.id&&(op.value!=='apply'||g.operation==='apply'&&g.environment_id===form.value.environment&&g.resource===find(all('environments'),form.value.environment)?.branch))).map(g=>[g.id,'#'+g.id+' · '+g.operation+' '+g.resource])]
  }
 }
@@ -431,7 +435,7 @@ async function submitApply(f:Item){
      if(result.stage==='applied')justApplied.value=f.artifact
    }
    if(result.stage==='applied')msg.value='已写入团队共用内容'
-   else err.value='写入未确认，请核对应用记录。'
+   else err.value=result.detail||'写入未确认，请核对应用记录。'
  }catch(e:any){
    err.value=e instanceof TypeError||e instanceof SyntaxError?'连接中断，写入结果待核对。请先查看应用记录，勿重复提交。':e.message
  }finally{
@@ -570,9 +574,15 @@ const info:Record<string,string>={child:'选择 Codex 等智能助手后，可�
  <button class="link" @click="seeResult(chosen.id)">查看结果</button>
  <button class="link" @click="viewResult">核对原文 ↗</button></div>
  <select v-if="results.length>1" aria-label="切换已采用成果" :value="chosen.id" @change="selectedCode=Number(($event.target as HTMLSelectElement).value)">
- <option v-for="n in results" :key="n.id" :value="n.id">{{latest.get(n.id)?.stage==='applied'?'历史':'跟进'}} · {{results.indexOf(n)+1}} · {{opening(n.body)||issue(n.issue_id)?.title}}</option></select>
+ <option v-for="n in results" :key="n.id" :value="n.id">{{handled(n.id)?'历史':'跟进'}} · {{results.indexOf(n)+1}} · {{opening(n.body)||issue(n.issue_id)?.title}}</option></select>
  <small>{{opening(chosen.body)||issue(chosen.issue_id)?.title}}</small>
- <div class="heading">
+ <div v-if="liveChosen" class="heading">
+ <strong role="status">{{liveChosen.title}}</strong>
+ <button v-if="liveChosen.task" @click="go(1,liveChosen.task)">查看整合任务</button>
+ <button v-else-if="liveChosen.kind==='diverged'&&canDevelop" class="primary" @click="show('develop',{forNote:chosen.id})">交给助手整合</button>
+ </div>
+ <small v-if="liveChosen">{{liveChosen.text}}{{liveChosen.kind==='diverged'&&!canDevelop?'请先确认负责人并配置可用助手。':''}}</small>
+ <div v-else class="heading">
  <strong role="status">{{receipt?.stage==='failed'?'写入失败 · ':receipt?.stage==='applied'?'已应用 · ':''}}{{receipt?.stage==='applied'?'已完成写入':step.replace('分支','')}}</strong>
  <button v-if="owner&&(!receipt||receipt.stage==='failed')" class="primary" @click="applyStep(chosen)">核对授权与应用 <ArrowRight/></button>
  </div>
@@ -602,14 +612,16 @@ const info:Record<string,string>={child:'选择 Codex 等智能助手后，可�
   <h3><strong>{{requestLabel(req)}}</strong> · {{req.actor_id?who(req.actor_id):req.follow?who(issue(taskNote.issue_id)?.owner_id):who(i.owner_id)}}</h3>
   <DecisionBrief v-if="taskNote" :key="taskNote.id" :state="s" :note="taskNote"/>
   <p v-else class="brief">{{summary}}</p>
-  <small v-if="req.follow">{{req.follow.writing?'正在写入，请等待回执':req.follow.title==='写入待核查'?'请先核对实际结果，勿重复写入。':req.follow.title==='待授权'?'授权后仍需单独确认写入。':'确认写入会改变团队共用的内容。'}}</small>
+  <small v-if="req.follow?.live">{{req.follow.live.text}}{{req.follow.live.kind==='diverged'&&!canDevelop?'请先配置可用助手。':''}}</small>
+  <small v-else-if="req.follow">{{req.follow.writing?'正在写入，请等待回执':req.follow.title==='写入待核查'?'请先核对实际结果，勿重复写入。':req.follow.title==='待授权'?'授权后仍需单独确认写入。':'确认写入会改变团队共用的内容。'}}</small>
   <small v-else>{{impact[req.kind]}}</small>
   <p v-if="req.kind==='recheck'">{{opening(notes.find(n=>n.kind==='overview')?.body)||opening(related('events').find(e=>e.kind==='resolve')?.reason)}}</p>
   <p v-if="req.stage==='processing'">邀请已逾期，请及时处理。</p>
   <div class="buttons">
    <button v-if="taskNote" @click="seeResult(taskNote.id)"><BookOpen/>查看结果</button>
    <template v-if="req.follow">
-    <button v-if="!req.follow.writing&&req.follow.title!=='写入待核查'" class="primary" @click="applyStep(taskNote)">核对授权与应用 <ArrowRight/></button>
+    <button v-if="req.follow.live?.kind==='diverged'&&canDevelop" class="primary" @click="show('develop',{forNote:taskNote.id})">交给助手整合</button>
+    <button v-else-if="!req.follow.live&&!req.follow.writing&&req.follow.title!=='写入待核查'" class="primary" @click="applyStep(taskNote)">核对授权与应用 <ArrowRight/></button>
     <button v-else @click="viewResult">核对写入记录</button>
    </template>
    <template v-else-if="req.kind==='recheck'">
@@ -727,7 +739,7 @@ const info:Record<string,string>={child:'选择 Codex 等智能助手后，可�
 <ResultReader v-if="resultNote&&!op&&!awaitingProject" :key="pid+'-'+resultNote.id" :note="resultNote" :state="s" @close="inspecting=0"/>
 <ScopePreview v-if="op==='scopePreview'&&scopedNote" :state="s" :note="scopedNote" :executor="i" @close="op=''" @proceed="confirmScope"/>
 <PlanDraft v-else-if="op==='plan'" :state="s" :issue="i" @close="op=''" @done="finishPlan"/>
-<DevelopDialog v-else-if="op==='develop'" :state="s" :issue="i" @close="op=''" @done="followDevelopment"/>
+<DevelopDialog v-else-if="op==='develop'" :state="s" :issue="i" :integration="snap(form.forNote)" @close="op=''" @done="followDevelopment"/>
 <div v-else-if="op" class="overlay" @keydown.esc="op=''">
 <dialog open aria-modal="true" :aria-label="label(op)"><form @submit.prevent="submit"><div class="line"><h2>{{label(op)}}</h2><span class="spacer"/><button type="button" class="icon" @click="op=''" aria-label="关闭"><X/></button></div>
  <div v-if="graphProgress||op==='depend'||op==='unlink'" class="link-preview">

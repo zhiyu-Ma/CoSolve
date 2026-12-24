@@ -2,6 +2,7 @@ package main
 
 func (a *App) read(id Identity, p int64) Row {
 	out := Row{"user": id.User, "version": version}
+	targets := map[int64]Target{}
 	a.tx(func(t Tx) {
 		if id.Key == "" {
 			projects := t.all("select j.* from project j join participant m on m.project_id=j.id where m.kind='human' and m.enabled and m.ref=? order by j.id", id.User)
@@ -47,6 +48,27 @@ func (a *App) read(id Identity, p int64) Row {
 		}
 		out["workspaces"] = t.all("select w.issue,w.environment,w.base,w.mode from workspace w join issue i on i.id=w.issue where i.project_id=?", p)
 		out["snapshots"] = t.all("select s.* from snapshot s join note n on n.id=s.artifact where n.project_id=?", p)
+		if id.Key == "" {
+			checks := map[int64]bool{}
+			for _, r := range out["selections"].([]Row) {
+				checks[r.n("artifact")] = r.s("decision") == "adopt"
+			}
+			for _, r := range out["applications"].([]Row) {
+				if r.s("stage") != "failed" {
+					delete(checks, r.n("artifact_id"))
+				}
+			}
+			for _, s := range out["snapshots"].([]Row) {
+				if !checks[s.n("artifact")] {
+					continue
+				}
+				s["relation"] = "unavailable"
+				env := s.n("environment")
+				if _, ok := targets[env]; !ok {
+					_ = protect(func() { targets[env] = t.bound(p, env) })
+				}
+			}
+		}
 		// An unavailable optional verifier must not prevent access to project history.
 		if envs := out["environments"].([]Row); len(envs) > 0 {
 			_ = protect(func() {
@@ -60,5 +82,6 @@ func (a *App) read(id Identity, p int64) Row {
 			})
 		}
 	})
+	a.observeTargets(out, targets)
 	return out
 }

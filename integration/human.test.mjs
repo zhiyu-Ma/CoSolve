@@ -51,6 +51,24 @@ test('handoff, review, permission and writes do not imply a deployment',()=>{
  assert.match(targetName(s.environments[0]),/主干分支 main/)
  assert.doesNotMatch(targetName({...s.environments[0],branch:'refs/heads/bootstrap'}),/主干/)
 })
+test('live ancestry replaces old failures but never settles an uncertain write',()=>{
+ const s=fixture()
+ s.requests[0].decision='adopt'
+ const receipt={id:1,artifact_id:7,stage:'failed'}
+ s.applications.push(receipt)
+ const status=relation=>{
+   s.snapshots[0].relation=relation
+   return deliveryStage(s,2)
+ }
+ assert.equal(status('diverged'),'需要重新整合')
+ assert.equal(status('included'),'已合入')
+ assert.equal(status('unavailable'),'目标待核实')
+ assert.equal(receipt.stage,'failed')
+ receipt.stage='unknown'
+ assert.match(status('included'),/待核查/)
+ receipt.stage='pending'
+ assert.equal(status('included'),'写入中')
+})
 test('draft accepts edited dependencies, refuses loops and handles non-IM subjects',()=>{
  const opts={objects:'飞书、企业微信',scope:'权限',criteria:'实测',exclude:'换绑',prepare:'测试租户'}
  const parts=template('支持接入各种 IM',opts)

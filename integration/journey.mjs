@@ -74,6 +74,7 @@ async function desktop(t,state,write) {
     if(req.method()==='GET' && (path==='/' || /^\/assets\/[\w.-]+$/.test(path)))
       return route.fulfill({path:fileURLToPath(new URL(path==='/'?'index.html':path.slice(1),root))})
     if(path==='/api/state') return route.fulfill({json:state})
+    if(path==='/api/preview') return route.fulfill({json:{branch,head:'a'.repeat(40)}})
     if(path==='/api/review') return route.fulfill({json:{head:'a'.repeat(40),checked:now()}})
     if(path==='/api/do'){
       const body=req.postDataJSON()
@@ -88,6 +89,56 @@ async function desktop(t,state,write) {
   }
   return {p,open,writes}
 }
+
+test('旧写入失败后，已合入不再催办，分叉只能整合，未知不重试',async t=>{
+  const s=data(true)
+  s.applications=[{id:12,artifact_id:12,executor_id:1,stage:'failed',event_id:27}]
+  s.snapshots[0].relation='included'
+  const {p,open}=await desktop(t,s)
+  await open()
+  await p.locator('.priority .clear').waitFor()
+  await open(1,1)
+  await p.locator('.continuation [role=status]').filter({hasText:'已合入'}).waitFor()
+  assert.equal(await button(p,'核对授权与应用').count(),0)
+  s.snapshots[0].relation='diverged'
+  await open()
+  await button(p,'交给助手整合').click()
+  const dialog=p.locator('.dev-dialog')
+  assert.equal(await dialog.getByLabel('开发起点').isDisabled(),true)
+  assert.match(await dialog.getByLabel('开发任务').inputValue(),/整合/)
+  assert.match(await dialog.innerText(),/已完成去重/)
+  await button(dialog,'取消').click()
+  s.snapshots[0].relation='unavailable'
+  await open(1,1)
+  await p.locator('.continuation').filter({hasText:'目标待核实'}).waitFor()
+  assert.equal(await button(p,'核对授权与应用').count(),0)
+})
+
+test('整合委派绑定准确成果和环境，启动后回到原任务可查看进展',async t=>{
+  const s=data(true)
+  s.snapshots[0].relation='diverged'
+  const {p,open,writes}=await desktop(t,s,cmd=>{
+    if(cmd.action==='child'){
+      s.issues.push({...s.issues[0],id:3,parent_id:1,owner_id:2,title:cmd.title,criteria:cmd.criteria,scope:cmd.scope})
+      s.events.push({...event(28,'child',{integration:cmd.integration}),issue_id:3})
+      return {json:{issue:3,epoch:1}}
+    }
+    if(cmd.action==='workspace')return {json:{version:8}}
+    if(cmd.action==='start')return {json:{run:4}}
+    return {status:409,json:{error:'不应写入'}}
+  })
+  await open()
+  await button(p,'交给助手整合').click()
+  await button(p,'确认委派并启动').click()
+  await p.waitForURL(/#1\/1\/3\//)
+  assert.deepEqual(writes.map(w=>w.action),['child','workspace','start'])
+  assert.equal(writes[0].integration,12)
+  assert.equal(writes[1].environment,1)
+  assert.ok(writes[2].reason.includes(oid))
+  await open(1,1)
+  await button(p,'查看整合任务').click()
+  await p.waitForURL(/#1\/1\/3\//)
+})
 
 test('待办可进入同一成果的问题页和关系图',async t=>{
   const {p,open}=await desktop(t,data())

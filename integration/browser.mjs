@@ -569,7 +569,7 @@ try{
  console.log('Receipt',evidence,'actual main',head())
  await panel.locator('.reference code').filter({hasText:later}).waitFor()
  assert.ok((await a.locator('main').innerText()).includes(later),'审核页缺少当前分支提交')
- assert.match(await panel.innerText(),/当前与此成果不同/)
+ assert.match(await panel.innerText(),/当前版本已合入此成果/)
  const reviewArgs={project:1,issue:2,artifact:result.note,oid:evidence,environment:1}
  assert.equal((await b.request.post(url+'/api/review',{data:reviewArgs})).status(),409)
  assert.equal(await panel.locator('.next details').evaluate(el=>el.open),false)
@@ -588,6 +588,9 @@ try{
  assert.ok((await panel.innerText()).includes(evidence))
  git(repo,'update-ref','refs/heads/main',later)
  // A short service tag and an old successful check must never certify a new result.
+ // This scenario exercises a real fast-forward from the current public head.
+ git(work,'fetch',repo,later)
+ git(work,'merge','--ff-only',later)
  git(work,'commit','--allow-empty','-m','revision two')
  const revision=git(work,'rev-parse','HEAD')
  const second=await act(a,'save_note',2,{kind:'artifact',key:'code',body:'第二版',git:1,evidence:revision})

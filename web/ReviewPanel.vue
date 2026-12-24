@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import {computed,onUnmounted,ref,watch} from 'vue'
 import {applicationStep,api,dt,find,label,parse,recent,type Item} from './model'
+import {publication} from './stage'
 import DiffView from './DiffView.vue'
 import VerificationPanel from './VerificationPanel.vue'
 
@@ -19,7 +20,9 @@ const next=computed(()=>{
  if(!r)return '未找到取舍请求'
  if(!r.decision)return ['open','processing'].includes(r.stage)?'待取舍 · '+who(r.recipient_id):label(r.stage)
  if(r.decision!=='adopt')return label(r.decision)
- return applicationStep(props.state,executor.value,env.value,applications.value[0])
+ const target=check.value?{...props.snapshot,relation:check.value.error?'unavailable':check.value.relation}:props.snapshot
+ const live=publication(props.state,target,applications.value[0])
+ return live?live.title+' · '+live.text:applicationStep(props.state,executor.value,env.value,applications.value[0])
 })
 const opened=ref(!props.compact)
 const check=ref<Item>()
@@ -71,7 +74,7 @@ watch(()=>[props.state.project.id,props.snapshot.artifact,props.snapshot.oid,pro
    <template v-else>
     <details v-if="compare"><summary>完整分支提交</summary><code>{{check.head}}</code></details>
     <code v-else>{{check.head}}</code>
-    <strong>{{check.head===snapshot.oid?'当前指向此成果':'当前与此成果不同'}}</strong>
+    <strong>{{check.head===snapshot.oid?'当前指向此成果':check.relation==='included'?'当前版本已合入此成果':check.relation==='diverged'?'需要重新整合':check.relation==='unavailable'?'暂时无法核实':'当前与此成果不同'}}</strong>
    </template>
    <small>只读 Git 核对 · {{env.location}} {{check?.checked?dt(check.checked):''}}
     <button class="link" :disabled="!check" @click="inspect">重新核对分支</button>
