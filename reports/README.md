@@ -1,5 +1,9 @@
 # CoSolve V1.0 · 本机验收记录
 
+## 9c2fe26 · 委派进展与只读交付
+
+[从提交到查看结果的桌面验收](progress/README.md)覆盖启动等待、执行活动、进展更新和再次运行。仅在开发副本验证。
+
 ## 294abefc0137 · 决策依据与目标拆解
 
 [桌面验收图册](human/index.html) · [分工和使用边界](human/README.md) · [验收摘录](human/checks.txt)
