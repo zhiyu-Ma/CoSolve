@@ -11,6 +11,7 @@ import PlanDraft from './PlanDraft.vue'
 import RunPulse from './RunPulse.vue'
 import Delegations from './Delegations.vue'
 import ResultReader from './ResultReader.vue'
+import MessageChannels from './MessageChannels.vue'
 import {myWork} from './progress'
 import {deliveryStage,targetName,publication} from './stage'
 import './human.css'
@@ -733,6 +734,7 @@ const info:Record<string,string>={child:'选择 Codex 等智能助手后，可�
 </section></component><p v-if="!groups.length">暂无匹配记录</p>
 </main>
 <main v-else class="wide"><small class="build">CoSolve · {{s.version}}</small><h1>项目设置</h1>
+<MessageChannels :key="pid+'-'+s.me" :project="pid" />
 <h3>团队与智能助手</h3><p v-if="!all('members').some(m=>m.kind==='agent')">未配置 Agent，可先由人负责问题。</p>
 <article class="line" v-for="m in all('members').filter(m=>m.enabled)"><b>{{m.name}}</b> <em>{{m.kind==='human'?'成员':m.is_default?'默认 Agent':'Agent'}}</em><small>{{parse(m.settings).description}} {{all('permissions').filter(r=>r.person_id===m.id).map(r=>label(r.action)).join('、')}}</small><span class="spacer"/>
 <button v-if="m.kind==='agent'&&can('manage_agents')&&!m.is_default" @click="show('default',{person:m.id})">设为默认</button>

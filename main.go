@@ -42,6 +42,8 @@ func main() {
 		if err := feishu.Register(mux, a.db, os.Stdin, nil); err != nil {
 			log.Fatal(err)
 		}
+	} else {
+		a.enableChannels(func(app, secret string) channelClient { return feishu.Client{App: app, Secret: secret} })
 	}
 	a.recoverRuns()
 	go a.loop()

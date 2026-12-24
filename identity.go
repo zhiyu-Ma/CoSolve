@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"golang.org/x/crypto/bcrypt"
+	"net"
 	"net/http"
 	"strings"
 	"sync"
@@ -78,6 +79,10 @@ func (a *App) routes(m *http.ServeMux) {
 				res = Row{"ok": true}
 			case "state":
 				res = a.read(id, c.n("project"))
+			case "channel":
+				host, _, _ := net.SplitHostPort(r.RemoteAddr)
+				require(r.TLS != nil || secureCookies || net.ParseIP(host).IsLoopback(), "请使用本机地址或 HTTPS 管理消息渠道")
+				res = a.channel(r.Context(), id, c)
 			case "do":
 				res = a.command(id, c)
 			case "document":

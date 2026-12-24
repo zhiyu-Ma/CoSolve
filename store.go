@@ -83,6 +83,7 @@ func protect(fn func()) (err error) {
 }
 
 type App struct {
+	channels *channelHub
 	db       *sql.DB
 	dir      string
 	lock     *flock.Flock
@@ -134,7 +135,13 @@ func open(dir string) *App {
 	ready = true
 	return a
 }
-func (a *App) close() { a.db.Close(); a.lock.Unlock() }
+func (a *App) close() {
+	if a.channels != nil {
+		a.channels.stop()
+	}
+	a.db.Close()
+	a.lock.Unlock()
+}
 
 type Tx struct{ *sql.Tx }
 

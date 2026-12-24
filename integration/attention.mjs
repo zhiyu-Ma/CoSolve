@@ -110,6 +110,18 @@ try{
  await login(names[0])
  await project('顾客服务')
  await act('member',0,{name:names[1]})
+ if(desktop){
+   await page.goto(url+'/#1/3/0/0/0')
+   const card=page.locator('.channels')
+   await card.getByRole('button',{name:'配置飞书'}).click()
+   await shot('channel')
+   await card.getByLabel('应用 ID').fill('invalid')
+   await card.getByLabel('应用密钥').fill('local-only')
+   await card.getByRole('button',{name:'测试连接'}).click()
+   await card.getByRole('alert').filter({hasText:'cli_'}).waitFor()
+   assert.equal((await post('channel',{action:'status',project:1})).enabled,false)
+   assert.equal(JSON.stringify(await state()).includes('local-only'),false)
+ }
  const root=await goal('减少重复通知')
  const topic='多人值班时谁会收到通知'
  const owner=await child(root,topic)

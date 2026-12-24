@@ -1,7 +1,8 @@
-// Package feishu supports unencrypted v2 direct text events over HTTPS.
+// Package feishu handles v2 direct text events via HTTPS or a long connection.
 package feishu
 
 import (
+	"context"
 	"cosolve/internal/im"
 	"crypto/subtle"
 	"encoding/json"
@@ -68,24 +69,30 @@ func (a Adapter) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		json.NewEncoder(w).Encode(map[string]string{"challenge": e.Challenge})
 		return
 	}
-	s, m := e.Event.Sender, e.Event.Message
-	if h.App != a.App || h.Tenant != a.Tenant || s.Tenant != a.Tenant {
+	if h.App != a.App || h.Tenant != a.Tenant || e.Event.Sender.Tenant != a.Tenant {
 		w.WriteHeader(403)
 		return
 	}
+	if status := e.deliver(r.Context(), a.Handler); status != 200 {
+		w.WriteHeader(status)
+		return
+	}
+	io.WriteString(w, "{}")
+}
+
+func (e envelope) deliver(ctx context.Context, handler im.Callback) int {
+	h, s, m := e.Header, e.Event.Sender, e.Event.Message
 	if e.Schema == "2.0" && h.Type == "im.message.receive_v1" && s.Type == "user" && m.Chat == "p2p" && m.Type == "text" {
 		var body struct{ Text string }
 		if !identifier.MatchString(h.ID) || !identifier.MatchString(m.ID) || !identifier.MatchString(s.ID.Open) || json.Unmarshal([]byte(m.Content), &body) != nil {
-			w.WriteHeader(400)
-			return
+			return 400
 		}
-		err = a.Handler.Receive(r.Context(), im.Message{
+		err := handler.Receive(ctx, im.Message{
 			Account: im.Account{Channel: "feishu", App: h.App, Tenant: h.Tenant, User: s.ID.Open},
 			EventID: h.ID, MessageID: m.ID, Text: strings.TrimSpace(body.Text)})
 		if err != nil {
-			w.WriteHeader(503)
-			return
+			return 503
 		}
 	}
-	io.WriteString(w, "{}")
+	return 200
 }

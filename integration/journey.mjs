@@ -90,6 +90,63 @@ async function desktop(t,state,write) {
   return {p,open,writes}
 }
 
+test('消息渠道由人配置，绑定后自选通知，凭据不回显',async t=>{
+  const {p,open}=await desktop(t,data())
+  const channel={admin:true,revision:'',enabled:false,bound:false,online:false,app:'',todo:false,progress:false}
+  const actions=[]
+  await p.route('**/api/channel',route=>{
+    const body=route.request().postDataJSON()
+    assert.equal(body.project,1)
+    if(body.action!=='status')actions.push(body.action)
+    switch(body.action){
+      case 'check':return route.fulfill({json:{checked:true}})
+      case 'enable':
+        assert.equal(body.secret,'test-value')
+        Object.assign(channel,{revision:'1',app:body.app,enabled:true,online:true})
+        break
+      case 'code':
+        channel.expires=now()+300
+        return route.fulfill({json:{...channel,code:'1234567890abcdef12345678'}})
+      case 'preferences':Object.assign(channel,{todo:body.todo,progress:body.progress});break
+      case 'unbind':Object.assign(channel,{bound:false,todo:false});break
+      case 'pause':Object.assign(channel,{enabled:false,online:false,revision:'2'});break
+    }
+    return route.fulfill({json:channel})
+  })
+  await open(3)
+  await button(p,'配置飞书').click()
+  await p.getByLabel('应用 ID').fill('cli_demo')
+  await p.getByLabel('应用密钥').fill('test-value')
+  await button(p,'测试连接').click()
+  await p.getByText(/应用凭据有效/).waitFor()
+  const shot=async name=>{
+    if(process.env.CHANNEL_SHOTS)await p.locator('.channels').screenshot({path:process.env.CHANNEL_SHOTS+'/'+name+'.png'})
+  }
+  await shot('setup')
+  await button(p,'保存并启用').click()
+  await button(p,'生成一次性绑定码').click()
+  await p.getByText('绑定 1234567890abcdef12345678').waitFor()
+  channel.bound=true
+  await button(p,'给我发测试消息').click()
+  await p.getByText(/飞书已接受/).waitFor()
+  await p.locator('.binding input').first().click()
+  await p.getByText('通知选择已保存。').waitFor()
+  assert.equal(channel.todo,true)
+  assert.equal(channel.progress,false)
+  await shot('bound')
+  assert.doesNotMatch(await p.content(),/1234567890abcdef12345678|test-value/)
+  await button(p,'解除绑定').click()
+  await button(p,'暂停收发').click()
+  await button(p,'恢复连接').waitFor()
+  assert.deepEqual(actions,['check','enable','code','test','preferences','unbind','pause'])
+  Object.assign(channel,{admin:false,online:true,enabled:true,app:''})
+  await p.reload()
+  await button(p,'绑定账号').click()
+  await button(p,'生成一次性绑定码').waitFor()
+  assert.equal(await button(p,'暂停收发').count(),0)
+  assert.equal(await button(p,'恢复连接').count(),0)
+})
+
 test('旧写入失败后，已合入不再催办，分叉只能整合，未知不重试',async t=>{
   const s=data(true)
   s.applications=[{id:12,artifact_id:12,executor_id:1,stage:'failed',event_id:27}]

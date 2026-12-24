@@ -44,12 +44,20 @@ func post(ctx context.Context, path, token string, body map[string]string) (stri
 	return result.Token, nil
 }
 
+func (c Client) accessToken(ctx context.Context) (string, error) {
+	token, err := post(ctx, "auth/v3/tenant_access_token/internal", "", map[string]string{"app_id": c.App, "app_secret": c.Secret})
+	if err != nil || token == "" {
+		return "", unavailable
+	}
+	return token, nil
+}
+
 func (c Client) Reply(ctx context.Context, m im.Message, text string) error {
 	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
 	defer cancel()
-	token, err := post(ctx, "auth/v3/tenant_access_token/internal", "", map[string]string{"app_id": c.App, "app_secret": c.Secret})
-	if err != nil || token == "" {
-		return unavailable
+	token, err := c.accessToken(ctx)
+	if err != nil {
+		return err
 	}
 	content, _ := json.Marshal(map[string]string{"text": text})
 	_, err = post(ctx, "im/v1/messages/"+m.MessageID+"/reply", token, map[string]string{"msg_type": "text", "content": string(content)})
