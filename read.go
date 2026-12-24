@@ -56,6 +56,7 @@ func (a *App) readProject(id Identity, p int64, brief bool) Row {
 			columns = "s.artifact,s.environment,s.oid"
 		}
 		out["snapshots"] = t.all("select "+columns+" from snapshot s join note n on n.id=s.artifact where n.project_id=?", p)
+		annotateHandoffs(out)
 		if id.Key == "" {
 			checks := map[int64]bool{}
 			for _, r := range out["selections"].([]Row) {

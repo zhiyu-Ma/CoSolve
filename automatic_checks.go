@@ -9,10 +9,15 @@ func (x *Action) enqueueCheck(artifact int64) {
 	if s == nil {
 		return
 	}
+	if x.res == nil {
+		x.res = Row{}
+	}
 	image := x.checkImage(s.n("environment"))
 	if !imageID.MatchString(image) {
+		x.res["check"] = "unconfigured"
 		return
 	}
+	x.res["check"] = "queued"
 	id, _ := x.record(x.p, 0, 0, 0, x.id, Row{"action": "verify_queued", "command": token(), "reason": "已安排独立复验"})
 	x.finish(id, Row{"stage": "queued", "artifact": artifact, "oid": s.s("oid"), "image": image})
 }
@@ -24,7 +29,7 @@ func (x *Action) checkImage(env int64) string {
 
 const waitingCheck = `select a.id,a.project_id,a.issue_id,s.environment,s.artifact,s.oid,json_extract(a.result,'$.image') image
  from activity a join snapshot s on s.artifact=json_extract(a.result,'$.artifact') and s.oid=json_extract(a.result,'$.oid')
- join pending_request q on q.project_id=a.project_id and q.issue_id=a.issue_id and q.kind='adoption' and json_extract(q.details,'$.artifact')=s.artifact
+ join note n on n.id=s.artifact and n.project_id=a.project_id and n.issue_id=a.issue_id
  where a.kind='verify_queued' and not exists(
  select 1 from activity v where v.kind='verify_result' and v.id>a.id and v.project_id=a.project_id and v.issue_id=a.issue_id
  and json_extract(v.result,'$.artifact')=s.artifact) order by a.id limit 1`

@@ -148,6 +148,7 @@ func (a *App) finishCheck(event int64, stage, reason, tail string) {
 			id, _ := t.record(start.n("project_id"), 0, 0, 0, start.n("issue_id"), Row{"action": "verify_finished", "reason": note, "command": token()})
 			t.exec("update activity set reply_to_id=? where id=?", event, id)
 			t.finish(id, Row{"check": event, "stage": stage, "detail": reason, "artifact": start.n("artifact"), "oid": start.s("oid"), "image": start.s("image"), "log": tail})
+			t.feedbackCheck(start, id)
 		})
 	}); err != nil {
 		log.Print("verify: ", err)

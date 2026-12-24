@@ -75,6 +75,9 @@ func (a *App) command(auth Identity, c Row) Row {
 		switch {
 		case op == "delegate_task":
 			x.delegateTask(a, &post)
+			if c.n("independent") == 0 {
+				x.res["handoff"] = true
+			}
 		case op == "plan":
 			x.createPlan(a)
 		case op == "goal" || op == "child":
@@ -317,7 +320,11 @@ func (x *Action) act(a *App, post *func()) {
 		require(owner || (op == "apply" || op == "request_grant") && x.run == 0 && x.writer(c.n("artifact")) == x.me, "仅当前问题负责人可以操作")
 		switch op {
 		case "await_provider":
-			x.awaitProvider()
+			if c.s("kind") == "check" {
+				x.awaitCheck()
+			} else {
+				x.awaitProvider()
+			}
 		case "collect_artifact":
 			require(x.pre.receipt != nil, "缺少领取记录")
 			x.res = x.pre.receipt
@@ -345,7 +352,11 @@ func (x *Action) act(a *App, post *func()) {
 						x.res["sources"] = x.pre.sources
 					}
 				}
-				x.up("adoption", Row{"artifact": n})
+				if c.n("independent") == 0 && x.has(`select 1 from activity where project_id=? and issue_id=? and kind='delegate_task' and json_extract(result,'$.handoff')=1`, x.p, x.id) {
+					x.res["handoff"] = true
+				} else {
+					x.up("adoption", Row{"artifact": n})
+				}
 				x.enqueueCheck(n)
 			}
 		case "depend", "unlink":

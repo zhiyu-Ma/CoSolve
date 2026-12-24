@@ -153,12 +153,12 @@ func (a *App) context(auth Identity) Row {
 var specs = map[string]string{
 	"get_issue": "读取当前问题上下文、版本和待办", "search": "读取项目问题、认知和证据历史",
 	"read_evidence":    "只读，指定来源 issue 和 note 或 event 编号，查一条认知及封存预览或一条事件",
-	"await_provider":   "等待已有依赖 provider，kind=resolved 当前标准已解决或 git 已封存任意提交；ready=false 时可结束本轮，唤醒后重新检查并核对版本",
-	"delegate_task":    "一次创建直接子问题、分配助手并准备独立副本和启动，填写 title scope criteria person environment mode=read/write，返回子题 issue/version 和 run。依赖另用 depend",
+	"await_provider":   "等待已有依赖 provider，kind=check 需 artifact 等待指定版本复验结束（核对 stage，ready 不代表通过），kind=resolved 当前标准已解决或 git 已封存任意提交；ready=false 时可结束本轮，唤醒后重新检查并核对版本",
+	"delegate_task":    "一次创建直接子问题、分配助手并准备独立副本和启动，填写 title scope criteria person environment mode=read/write，返回子题 issue/version 和 run。默认项目内交接，须独立人工取舍用 independent=1，依赖另用 depend",
 	"collect_artifact": "在自己的可写副本领取同环境直接子题或依赖 provider 的封存成果 artifact，expected=完整提交号。用 git bundle verify、fetch 返回的 file 和 ref 并核对 FETCH_HEAD，移除包，自行合并测试。无采用授权",
 	"child":            "拆分子问题 title criteria scope person", "assign": "指定子问题负责人 person", "withdraw": "撤回邀请 request",
 	"report_progress": "报告自身进展 reason，可选 next 为下次反馈 UTC 秒", "send_feedback": "向任意问题 issue 反馈 reason",
-	"save_note": "追加认知版本 key kind(overview/detail/artifact) body context evidence，概览 key=overview，提交Git成果 git=1 且 evidence 为完整提交号",
+	"save_note": "追加认知版本 key kind(overview/detail/artifact) body context evidence，概览 key=overview，单份成果须独立人工取舍用 independent=1，提交Git成果 git=1 且 evidence 为完整提交号",
 	"resolve":   "显式解决自身问题，必须 reason", "reopen": "重开，必须 reason", "confirm_resolution": "确认旧结论仍适用，必须 reason",
 	"pause": "暂停直接子问题", "resume": "恢复直接子问题", "terminate": "终止直接子问题", "redefine": "更改子问题定义 title scope criteria reason",
 	"start": "启动子问题 Agent", "stop": "停止子问题 Agent", "depend": "建立依赖 provider", "unlink": "解除依赖 provider",
@@ -176,11 +176,11 @@ func schema(name, desc string) Row {
 	if name == "get_issue" || name == "search" {
 		fields = ""
 	} else if name == "await_provider" {
-		fields += " provider kind"
+		fields += " provider kind artifact"
 	} else if name == "collect_artifact" {
 		fields += " provider artifact expected"
 	} else if name == "delegate_task" {
-		fields += " title scope criteria person environment mode"
+		fields += " title scope criteria person environment mode independent"
 	} else if name == "read_evidence" {
 		fields = "issue note event"
 	} else if name == "preview" {
@@ -188,7 +188,7 @@ func schema(name, desc string) Row {
 	} else {
 		fields += " " + desc
 	}
-	for _, k := range strings.Fields("command issue version reason title criteria scope person request next key kind body context evidence git provider source ref event_kind mode period once subscription event environment operation resource until grant delegate confirm artifact expected note") {
+	for _, k := range strings.Fields("command issue version reason title criteria scope person request next key kind body context evidence git provider source ref event_kind mode period once subscription event environment operation resource until grant delegate confirm artifact expected note independent") {
 		if !strings.Contains(fields, k) {
 			continue
 		}

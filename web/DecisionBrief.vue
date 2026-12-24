@@ -2,8 +2,10 @@
 import {computed} from 'vue'
 import {decision} from './brief'
 import type {Item} from './model'
+import {handoffsFor,handoffStage} from "./stage"
 const p=defineProps<{state:Item,note:Item}>()
 const d=computed(()=>decision(p.state,p.note))
+const sources=computed(()=>handoffsFor(p.state,p.note))
 </script>
 <template>
  <section class="read-decision" aria-label="决策摘要">
@@ -13,6 +15,11 @@ const d=computed(()=>decision(p.state,p.note))
    <span v-if="d.warning||d.more" class="limited">使用限制</span>
   </div>
   <p v-if="d.warning||d.more" class="limits">{{d.warning}}<strong v-if="d.more"> 另有条件，决定前请展开核对。</strong></p>
+  <details v-if="sources.length">
+   <summary>项目内交接 · {{sources.length}} 份，{{sources.filter(s=>!s.included).length}} 份未确认纳入</summary>
+   <p>按本次候选的领取记录和提交历史核对。未确认的版本仍保留在原问题中。</p>
+   <p v-for="s in sources" :key="s.id">问题 #{{s.issue_id}} · 成果 #{{s.id}} · {{handoffStage(s)}} · {{s.included?'提交可追溯':'未确认纳入'}}<br>{{s.evidence_ref}}</p>
+  </details>
   <details>
    <summary>完整说明与验证依据<span v-if="d.files.length"> · {{d.files.length}} 个文件</span></summary>
    <p>成果 #{{note.id}} · {{note.note_key}} v{{note.rev}}</p>

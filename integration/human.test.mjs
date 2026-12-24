@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {decision} from '../web/brief.ts'
-import {deliveryStage,targetName} from '../web/stage.ts'
+import {deliveryStage,targetName,handoffsFor} from '../web/stage.ts'
 import {invalidPlan,template} from '../web/plan.ts'
 
 function fixture(){
@@ -115,4 +115,13 @@ test('brief and map follow only the latest exact check, including interrupted re
   assert.ok(brief().verification.includes(word))
   assert.ok(deliveryStage(s,2).includes(word))
  }
+})
+
+test('internal versions stay visible even when only one is included',()=>{
+ const state=fixture()
+ state.notes=[{id:5,issue_id:2,handoff:true,kind:'artifact',evidence_ref:'old'},
+ {id:6,issue_id:2,handoff:true,kind:'artifact',evidence_ref:'new',check:'failed'}]
+ state.events=[{id:8,result:JSON.stringify({sources:[{provider:2,artifact:5,oid:'old'}]})}]
+ assert.equal(deliveryStage(state,2),'项目内交接 · 复验未通过')
+ assert.deepEqual(handoffsFor(state,{issue_id:1,event_id:8}).map(s=>s.included),[true,false])
 })
