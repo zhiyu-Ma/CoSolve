@@ -1,22 +1,36 @@
+// npm run check:desktop builds the current checkout and exercises all three desktop views.
 // node integration/attention.mjs /path/to/collab <12-character-version> [browser-executable]
 // Test another build from the same working folder as this script.
 // Keep user changes out of this test; only a fresh temporary database and accounts.
 import {randomBytes,randomUUID} from 'node:crypto'
 import {strict as assert} from 'node:assert'
-import {mkdtempSync,writeFileSync,mkdirSync} from 'node:fs'
+import {existsSync,mkdtempSync,writeFileSync,mkdirSync,unlinkSync} from 'node:fs'
 import {resolve,join} from 'node:path'
 import {devNull} from 'node:os'
 import {once} from 'node:events'
 import net from 'node:net'
-import {spawn,spawnSync} from 'node:child_process'
+import {execFileSync,spawn,spawnSync} from 'node:child_process'
 import {setTimeout as sleep} from 'node:timers/promises'
 import {chromium} from 'playwright'
-const [executable,version,executablePath]=process.argv.slice(2)
-assert(executable,'Provide an isolated test executable and its version')
-assert.match(version,/^[0-9a-f]{12}$/)
-const bin=resolve(executable)
+const [executable,revision,browserPath]=process.argv.slice(2)
+const desktop=executable==='--desktop'
+const version=desktop?'dev':revision
+if(!desktop){
+ assert(executable,'Provide an isolated test executable and its version')
+ assert.match(version,/^[0-9a-f]{12}$/)
+}
+const windows=process.platform==='win32'
+const edge='C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'
+const executablePath=browserPath||process.env.BROWSER_PATH||(windows&&existsSync(edge)?edge:undefined)
 mkdirSync('.local',{recursive:true})
 const temp=mkdtempSync(resolve('.local/attention-'+version+'-'))
+const bin=desktop?join(temp,windows?'check.exe':'check'):resolve(executable)
+if(desktop){
+ const localGo=resolve('.local/go/bin/go.exe')
+ const local=windows&&existsSync(localGo)
+ const env=local?{...process.env,GOPATH:resolve('.local/gopath'),GOCACHE:resolve('.local/cache')}:process.env
+ execFileSync(local?localGo:'go',['build','-buildvcs=false','-o',bin,'.'],{env,stdio:'inherit',windowsHide:true})
+}
 const config=join(temp,'trial.json')
 writeFileSync(config,JSON.stringify({targets:{},profiles:{}}))
 const env={...process.env,COLLAB_CONFIG:config,GIT_CONFIG_GLOBAL:devNull,GIT_CONFIG_NOSYSTEM:'1'}
@@ -69,10 +83,13 @@ try{
  const child=async(parent,title)=>(await act('child',parent,{title,person:1,criteria:'有据可查。'})).issue
  const shot=async name=>{
    await page.waitForTimeout(380)
-   const size=await page.evaluate(()=>[innerWidth,document.documentElement.scrollWidth,document.querySelector('main')?.clientWidth,document.querySelector('main')?.scrollWidth])
+   if(desktop)assert.equal(page.viewportSize().width,1440)
+   const size=await page.locator('main, .relations').evaluate(area=>[
+     innerWidth,document.documentElement.scrollWidth,area.clientWidth,area.scrollWidth
+   ])
    await page.screenshot({path:join(out,name+'.png')})
    console.log('screenshot',name,size)
-   assert(size[0]>=size[1]&&size[2]>=size[3])
+   assert(size[0]>=size[1]&&size[2]>0&&size[2]>=size[3])
  }
  const home=async()=>{
    await page.goto(url+'/#1/0/0/0/0')
@@ -132,7 +149,7 @@ try{
  assert.doesNotMatch(await text(),/所有人都会收到消息|npm test|完整依据4729|first\.ts|refs\/heads|技术日志/)
  assert.equal((await text()).split(latest).length-1,1)
  const search=page.getByRole('searchbox')
- await page.setViewportSize({width:320,height:680})
+ if(!desktop)await page.setViewportSize({width:320,height:680})
  await shot('new-conclusion')
  for(const q of ['撤回依据4921','周末试行','所有人都会收到','检查批次197']){
    await search.fill(q)
@@ -146,6 +163,16 @@ try{
  await shot('archive')
  await search.fill('无匹配的随机内容')
  assert(!(await text()).includes(topic))
+ if(desktop){
+   await page.getByRole('button',{name:'关系图',exact:true}).click()
+   await page.locator('.map-inspector').waitFor()
+   await page.locator('.map-switch button[aria-pressed=true]').filter({hasText:'管理树'}).waitFor()
+   await shot('tree')
+   await page.getByRole('button',{name:'依赖网',exact:true}).click()
+   await page.locator('.map-switch button[aria-pressed=true]').filter({hasText:'依赖网'}).waitFor()
+   await shot('dependencies')
+   console.log('PASS desktop inbox, knowledge, management tree and dependency graph')
+ }
  await post('logout')
  await login(names[1])
  await home()
@@ -179,4 +206,5 @@ try{
 } finally {
  await browser?.close()
  if(service.exitCode===null&&service.signalCode===null){const exit=once(service,'close');service.kill();await exit}
+ if(desktop)unlinkSync(bin)
 }
