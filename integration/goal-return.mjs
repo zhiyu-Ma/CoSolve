@@ -127,12 +127,32 @@ try{
  const changes=recap.locator('.change')
  const read=recap.getByRole('button',{name:/确认已看/})
  const count=async()=>Number((await summary.innerText()).match(/(\d+) 条未确认/)[1])
+ const mapNode=id=>recap.locator('[data-node="'+id+'"]')
+ const choose=async id=>{
+   const node=mapNode(id)
+   if(await node.isVisible())await node.click()
+   else await recap.getByLabel('定位问题',{exact:true}).selectOption(String(id))
+   await recap.locator('[data-issue="'+id+'"]').waitFor()
+   assert.equal(await node.getAttribute('aria-pressed'),'true')
+ }
+ const showWait=async()=>{
+   await choose(waiting)
+   const toggle=row.locator('details:not([open]) summary').filter({hasText:'负责人进展'})
+   if(await toggle.count())await toggle.first().click()
+ }
  const reenter=async()=>{
    await page.reload()
-   await row.waitFor()
+   await recap.waitFor()
+   await showWait()
  }
  const verifyWait=async()=>{
-   assert.equal(await recap.locator('[data-issue]').count(),4)
+   await showWait()
+   const ids=await recap.locator('[data-node]').evaluateAll(nodes=>nodes.map(n=>Number(n.dataset.node)))
+   assert(ids.includes(waiting)&&!ids.includes(other)&&!ids.includes(elsewhere))
+   const available=await recap.getByLabel('定位问题',{exact:true}).locator('option').evaluateAll(options=>options.map(o=>Number(o.value)).filter(Boolean))
+   assert.deepEqual(available.sort(),[root,mid,reviewed,waiting].sort())
+   for(const id of [root,mid,reviewed,waiting])await choose(id)
+   assert.equal(await recap.locator('[data-issue]').count(),1)
    assert(!(await recap.innerText()).includes('其他目标信息'))
    assert.equal(await mine.count(),1)
    assert((await mine.innerText()).includes('#'+reviewed))
@@ -151,6 +171,7 @@ try{
  await page.waitForURL(url+'/#1/0/'+reviewed+'/0/'+request)
  await open(root,home)
  assert.equal(await count(),original)
+ await showWait()
  await summary.click()
  await changes.first().waitFor()
  assert.equal(await changes.count(),original)
@@ -161,7 +182,9 @@ try{
  // Deliver the same signal twice while the first ten items are open.
  // Confirmation must leave all later events unread and keep the request open.
  const signal=await ready()
- await row.getByText('双端证据已收到',{exact:false}).waitFor({timeout:30000})
+ await row.getByText('双端证据已收到',{exact:false}).first().waitFor({timeout:30000,state:'attached'})
+ await showWait()
+ await row.getByText('双端证据已收到',{exact:false}).first().waitFor()
  assert(!(await row.innerText()).includes(reason))
  assert.equal(await row.locator('.condition').count(),0)
  assert.deepEqual(await changes.evaluateAll(list=>list.map(row=>row.dataset.event)),initialIds)

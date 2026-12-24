@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import {ref,computed,onMounted,nextTick,watch,defineAsyncComponent} from 'vue'
 import ReviewPanel from "./ReviewPanel.vue"
+import Replay from './Replay.vue'
 import GoalRecap from "./GoalRecap.vue"
 import DevelopDialog from './DevelopDialog.vue'
 import Dependencies from './Dependencies.vue'
@@ -21,8 +22,17 @@ const issue=(id:number)=>find(all('issues'),id)
 const me=computed(()=>s.value.me)
 const can=(key:string)=>me.value===s.value.project?.creator_id||all('permissions').some(r=>r.person_id===me.value&&r.action===key)
 const open=(r:Item)=>['open','processing'].includes(r.stage)
-const pending=computed(()=>recent(all('requests').filter(r=>r.recipient_id===me.value&&open(r))))
-const req=computed(()=>page.value===0?(pending.value.find(r=>r.id===rid.value)||pending.value[0]):undefined)
+// Surface overdue invitations and escalations before routine requests of equal urgency.
+const urgency=(r:Item)=>r.stage==='processing'?2:r.kind==='escalation'?1:0
+const pending=computed(()=>recent(all('requests').filter(r=>r.recipient_id===me.value&&open(r)))
+ .sort((a,b)=>urgency(b)-urgency(a)))
+const req=computed(()=>page.value===0?(rid.value?find(pending.value,rid.value):pending.value[0]):undefined)
+const expired=computed(()=>page.value===0&&!!rid.value&&!req.value)
+const previous=computed(()=>all('requests').find(r=>r.id===rid.value&&r.recipient_id===me.value))
+const requestLabel=(r:Item)=>r.kind==='adoption'?'成果 #'+parse(r.details).artifact+' · 成果取舍':label(r.kind)
+watch(()=>req.value?.id,id=>{
+ if(form.value.request&&form.value.request!==id)op.value=''
+})
 const mine=computed(()=>all('issues').filter(i=>i.owner_id===me.value))
 const current=computed(()=>issue(req.value?.issue_id||sel.value)||(page.value===0?mine.value[0]:all('issues')[0]))
 const i=computed<Item>(()=>current.value||{})
@@ -125,6 +135,37 @@ const writingChosen=computed(()=>applying.value&&form.value.project===pid.value&
 const step=computed(()=>writingChosen.value?'正在写入，请等待回执':
  applicationStep(s.value,i.value,find(all('environments'),snap(chosen.value.id).environment)!,receipt.value))
 const showContinuation=computed(()=>chosen.value&&(outstanding.value.length>0||justApplied.value===chosen.value.id))
+const versions=computed(()=>recent(all('notes')).filter(n=>snap(n.id)))
+const replay=computed(()=>rid.value?find(versions.value,rid.value):versions.value.find(n=>n.issue_id===i.value.id)||versions.value[0])
+function playback(id:number){
+ const n=find(versions.value,id)
+ go(1,n?.issue_id||i.value.id,4,id)
+}
+const follow=computed(()=>recent(all('requests')).flatMap(r=>{
+ if(r.decision!=='adopt')return []
+ const executor=issue(r.to_issue_id||r.issue_id)
+ const id=parse(r.details).artifact
+ const env=find(all('environments'),snap(id)?.environment)
+ const a=latest.value.get(id)
+ if(!executor||!env||a?.stage==='applied')return []
+ const writing=applying.value&&form.value.project===pid.value&&form.value.artifact===id
+ const step=writing?'正在写入，请等待回执':(a?.stage==='failed'?'写入失败 · ':'')+applicationStep(s.value,executor,env,a)
+ return [{id,executor,mine:executor.owner_id===me.value,step,check:a?.stage==='unknown'||a?.stage==='failed'}]
+}).sort((a,b)=>Number(b.mine)-Number(a.mine)||Number(b.check)-Number(a.check)))
+const pulse=computed(()=>{
+ const ordered=recent(all('issues'))
+ const live=new Set(all('runs').filter(r=>!r.ended_at).map(r=>r.issue_id))
+ const completed=recent(all('events')).filter(e=>e.kind==='resolve').map(e=>issue(e.issue_id))
+   .filter((i,k,list)=>i?.state==='resolved'&&list.indexOf(i)===k)
+ return [
+  {name:'运行中',icon:Activity,items:ordered.filter(i=>live.has(i.id))},
+  {name:'推进中 · 未运行',icon:Clock3,items:ordered.filter(i=>i.state==='active'&&!live.has(i.id))},
+  {name:'已解决',icon:CheckCircle2,items:completed}
+ ]
+})
+const impact:Record<string,string>={
+ invite:'接受后由你负责推进这个问题。',adoption:'取舍只记录选择，写入还需单独授权和应用。',grant:'授予后可在指定范围内执行操作。',reminder:'报告后更新反馈期限，问题仍需单独解决。',evaluation:'评价将记录对根问题的判断。',escalation:'你的判断会作为上层意见留档。'
+}
 const reviewSection=ref<HTMLElement>()
 function viewResult(){
  reviewSection.value?.scrollIntoView({block:'start'})
@@ -341,10 +382,10 @@ const info:Record<string,string>={child:'选择 Codex 等智能助手后，可�
  <h4>待我决定 <small>{{pending.length}} 项</small></h4>
  <p v-if="!pending.length" class="sub">目前没有待处理的请求</p>
  <button v-for="r in pending" class="row" :class="{chosen:r.id===req?.id}" @click="go(0,r.issue_id,0,r.id)">
- <div class="line"><em :class="r.kind">{{label(r.kind)}}</em><small>{{dt(r.created_at).split(' ')[1]}}</small></div>
+ <div class="line"><em :class="r.kind">{{requestLabel(r)}}</em><small>{{dt(r.created_at).split(' ')[1]}}</small></div>
  <b>{{issue(r.issue_id)?.title}}</b><small>{{who(r.actor_id)}} · #{{r.issue_id}}</small></button>
  <h4>我负责的 <small>{{mine.length}} 项</small></h4><button v-for="r in mine" class="row" @click="go(1,r.id)"><div class="line"><Target/>{{r.title}}</div><small>#{{r.id}} · {{label(r.state)}}</small></button>
- <details><summary>已处理</summary><button v-for="r in recent(all('requests')).filter(q=>q.recipient_id===me&&!open(q))" class="row" @click="go(1,r.issue_id,2)">{{label(r.kind)}} · {{label(r.decision)}}<small>{{r.outcome}}</small></button></details>
+ <details><summary>已处理</summary><button v-for="r in recent(all('requests')).filter(q=>q.recipient_id===me&&!open(q))" class="row" @click="snap(artifact(r)?.id)?playback(artifact(r).id):go(1,r.issue_id,2)">{{requestLabel(r)}} · {{label(r.decision)}}<small>{{r.outcome}}</small></button></details>
 </template>
 <template v-else>
  <h4>目标与问题<button v-if="can('manage_goals')" class="link" @click="show('goal')"><Plus/>新建目标</button></h4>
@@ -358,8 +399,62 @@ const info:Record<string,string>={child:'选择 Codex 等智能助手后，可�
 </template>
 <p class="sub" v-if="page&&term&&!tree.length">没有找到匹配的问题</p>
 </aside>
-<main v-if="current">
- <div class="line crumb"><button class="link" @click="go(1,i.parent_id||i.id)">{{i.parent_id?issue(i.parent_id)?.title:'项目目标'}} <ArrowUpRight/></button><ChevronRight/> #{{i.id}}<em :class="i.state">{{label(i.state)}}</em></div>
+<main v-if="current||(!page&&all('issues').length)">
+ <nav class="modes" aria-label="工作视图">
+   <button :class="{selected:page===1&&tab!==4}" @click="go(1,tab===4?replay?.issue_id:i.id)"><Network/>任务地图</button>
+   <button :class="{selected:!page}" @click="go(0)"><ClipboardCheck/>只看决定</button>
+   <button :class="{selected:tab===4}" @click="tab!==4&&playback(reviewSnapshot?.artifact||chosen?.id||0)"><History/>版本回放</button>
+ </nav>
+ <template v-if="tab===4&&page===1">
+  <h1>版本回放</h1>
+  <select v-if="versions.length" aria-label="选择封存成果" :value="replay?.id||0" @change="playback(Number(($event.target as HTMLSelectElement).value))">
+    <option disabled value="0">成果不可用</option>
+    <option v-for="n in versions" :key="n.id" :value="n.id">#{{n.id}} · {{issue(n.issue_id)?.title}} · {{n.note_key}} v{{n.rev}} · {{snap(n.id).oid.slice(0,12)}}</option>
+  </select>
+  <Replay v-if="replay" :key="replay.id" :note="replay" :snapshot="snap(replay.id)" :state="s" @go="go" @refresh="refreshInBackground"/>
+  <p v-else>暂无可回放的封存成果。</p>
+ </template>
+ <template v-else>
+ <section v-if="!page" class="priority">
+  <div class="heading"><strong>{{pending.length?'待你决定 · '+pending.length+' 项':follow.some(f=>f.mine||f.check)?'有采用后续需跟进':'暂无待你处理的事项'}}</strong>
+   <select v-if="pending.length>1||expired&&pending.length" aria-label="切换待办" :value="req?.id||0" @change="go(0,0,0,Number(($event.target as HTMLSelectElement).value))">
+    <option v-if="expired" disabled value="0">选择其他待办</option>
+    <option v-for="r in pending" :key="r.id" :value="r.id">{{requestLabel(r)}} · #{{r.issue_id}} {{issue(r.issue_id)?.title}}</option>
+   </select>
+  </div>
+  <div class="expired" v-if="expired">
+   <b>请求 #{{rid}} · {{previous&&!open(previous)?label(previous.stage):'已失效或不可办理'}} · 只读</b>
+   <template v-if="previous">
+    <p>{{requestLabel(previous)}} · {{previous.outcome||label(previous.stage)}}</p>
+    <button v-if="snap(artifact(previous)?.id)" @click="playback(artifact(previous).id)">查看成果历史</button>
+    <button v-if="previous.decision==='adopt'&&snap(artifact(previous)?.id)" @click="go(1,previous.to_issue_id||previous.issue_id,0,artifact(previous).id)">查看采用后续</button>
+    <button v-else @click="go(1,previous.issue_id,2)">查看问题记录</button>
+   </template>
+   <button @click="go(0)">前往待办</button>
+  </div>
+  <template v-if="follow.length">
+   <button class="next-write" @click="go(1,follow[0].executor.id,0,follow[0].id)">采用后续 {{follow.length}} · 成果 #{{follow[0].id}} · {{follow[0].step}} ↗</button>
+   <details v-if="follow.length>1"><summary>其他后续 · {{follow.length-1}}</summary>
+    <button class="next-write" v-for="f in follow.slice(1)" @click="go(1,f.executor.id,0,f.id)">成果 #{{f.id}} · {{f.executor.title}} · {{f.step}} ↗</button>
+   </details>
+  </template>
+  <template v-if="!req&&!expired">
+   <p v-if="!follow.length">可以离开，普通反馈保留在任务地图中。</p>
+   <div class="pulse">
+    <div class="balance"><span v-for="group in pulse" :style="{flex:group.items.length}"/></div>
+    <template v-for="group in pulse">
+     <button v-if="group.items.length" @click="go(1,group.items[0]!.id)">
+      <component :is="group.icon"/><b>{{group.name}} · {{group.items.length}}</b>
+      <span>{{group.items[0]!.title}}</span><ChevronRight/>
+     </button>
+    </template>
+   </div>
+   <h3>项目目标</h3>
+   <button v-for="id in model.roots" class="list" @click="go(1,id)"><Target/>{{issue(id)?.title}}<span class="spacer"/>{{label(issue(id)?.state)}}<ChevronRight/></button>
+  </template>
+ </section>
+ <template v-if="page||req">
+ <div v-if="!req" class="line crumb"><button class="link" @click="go(1,i.parent_id||i.id)">{{i.parent_id?issue(i.parent_id)?.title:'项目目标'}} <ArrowUpRight/></button><ChevronRight/> #{{i.id}}<em :class="i.state">{{label(i.state)}}</em></div>
  <div class="heading"><h1>{{i.title}}</h1>
  <div v-if="!req" class="buttons actions">
  <button v-for="k in shortcuts" :class="{primary:k===primary}" @click="show(k)"><Plus v-if="k==='child'"/>{{k==='start'?'启动 '+who(i.owner_id):label(k)}}</button>
@@ -367,8 +462,8 @@ const info:Record<string,string>={child:'选择 Codex 等智能助手后，可�
  <button v-if="extra.length" @click="moreOpen=!moreOpen" :aria-expanded="moreOpen">更多<ChevronDown/></button>
  <div v-if="moreOpen" class="dismiss" @click="moreOpen=false"></div><div v-if="moreOpen" class="menu"><button v-for="k in extra" :class="{danger:k==='terminate'}" @click="show(k)">{{label(k)}}</button></div>
  </div></div>
- <div class="meta"><span><Bot v-if="agent"/><UserRound v-else/>{{who(i.owner_id)}}{{i.owner_id===me?'（我）':''}}</span><span v-if="run"><Activity/>{{run.phase==='exited'?'运行结束':label(run.phase)}}</span><span v-if="i.next_feedback_at&&i.state==='active'"><Clock3/>下次反馈 {{dt(i.next_feedback_at)}}</span>
- <button class="link" v-if="req" @click="go(1,i.id)">进入问题 <ArrowUpRight/></button></div>
+ <div v-if="!req" class="meta"><span><Bot v-if="agent"/><UserRound v-else/>{{who(i.owner_id)}}{{i.owner_id===me?'（我）':''}}</span><span v-if="run"><Activity/>{{run.phase==='exited'?'运行结束':label(run.phase)}}</span><span v-if="i.next_feedback_at&&i.state==='active'"><Clock3/>下次反馈 {{dt(i.next_feedback_at)}}</span>
+ </div>
  <p class="warn" v-if="i.resolved_rev&&i.resolved_rev!==i.definition_rev">按第 {{i.resolved_rev}} 版已解决 · 第 {{i.definition_rev}} 版待复核</p>
  <section class="continuation" v-if="!req&&tab===0&&chosen&&showContinuation" aria-label="采用后续">
  <div class="heading"><b>已采用 · 后续 {{outstanding.length}} 项</b>
@@ -383,7 +478,7 @@ const info:Record<string,string>={child:'选择 Codex 等智能助手后，可�
  <button class="link" v-if="receipt?.stage==='applied'&&outstanding.length" @click="selectedCode=outstanding[0].id">继续核对成果 #{{outstanding[0].id}} →</button>
  <small v-if="receipt?.stage==='failed'">{{receipt.detail}}</small>
  </section>
- <GoalRecap v-if="page===1&&tab===0&&!i.parent_id" :key="[s.project.id,me,i.id].join('.')" :state="s" :model="model" :root="i.id" @go="go"/>
+ <GoalRecap v-if="page===1&&tab===0&&selectedNode" :key="[s.project.id,me,i.id].join('.')" :state="s" :model="model" :root="selectedNode.root" :focus="i.id" :follow="follow" @go="go"/>
  <section ref="reviewSection" v-if="!req&&tab===0&&chosen" :class="receipt?['receipt',receipt.stage]:'decision'">
  <label v-if="results.length>1&&!showContinuation">核对已采用成果
  <select v-model="selectedCode"><option disabled :value="0">最近处理 · #{{results[0]?.id}}</option>
@@ -392,33 +487,45 @@ const info:Record<string,string>={child:'选择 Codex 等智能助手后，可�
  <summary>{{receipt?.stage==='applied'?'历史写入回执':'已采用'}} · 查看成果说明</summary>
  <p>{{chosen.body}}</p><p v-if="chosen.context">{{chosen.context}}</p>
  </details>
+ <button class="link" @click="playback(chosen.id)">回放成果 #{{chosen.id}} ↗</button>
  <ReviewPanel :key="chosen.id" :snapshot="snap(chosen.id)" :state="s" @refresh="refreshInBackground"/>
  </section>
  <div class="decision" :class="{audit:reviewSnapshot}" v-if="req">
- <div class="line"><span class="tile"><ClipboardCheck/></span><div><h3>{{req.kind==='adoption'?'审核成果':label(req.kind)}} · {{who(req.actor_id)}}</h3><small>{{dt(req.created_at)}} 提交</small></div><span class="spacer"/><em>等待你决定</em></div>
+ <div class="line"><span class="tile"><ClipboardCheck/></span><div><h3>{{req.kind==='adoption'?'成果 #'+review?.id+' · 审核成果':label(req.kind)}} · {{req.actor_id?who(req.actor_id):'系统提醒'}}</h3><small>{{dt(req.created_at)}} 提交</small></div><span class="spacer"/><em>等待你决定</em></div>
+ <small>{{impact[req.kind]}}</small>
+ <button class="link" @click="go(1,i.id)">进入问题 ↗</button>
+ <small v-if="!req.actor_id"> · 负责人 {{who(i.owner_id)}}</small>
+ <button class="link" @click="go(1,i.id,1)">查看问题证据 ↗</button>
+ <button v-if="reviewSnapshot" class="link" @click="playback(review.id)">回放成果 #{{review.id}} ↗</button>
  <p v-if="!reviewSnapshot">{{req.reason||'请核对该问题的要求和负责人安排。'}}</p>
  <p v-if="req.kind==='grant'">{{env(req.environment_id)}} · {{req.operation}} · {{req.resource}} · {{req.requested_until?dt(req.requested_until):'未指定期限'}}</p>
  <p v-if="req.stage==='processing'">邀请已逾期，请及时处理。</p>
+ <template v-if="review">
+ <p class="brief">{{review.body}}</p>
+ </template>
+ <div class="buttons"><button v-for="(k,index) in answer[req.kind]" :class="{primary:!index}" @click="show(k,{request:req.id})">{{label(k)}}</button><small v-if="review&&snap(review.id)">采用只记录选择，公共分支保持不变。</small></div>
  <template v-if="review&&reviewSnapshot">
- <p>{{review.body}}</p>
  <ReviewPanel :key="review.id" :snapshot="reviewSnapshot" :state="s" :request="req" @refresh="refreshInBackground"/>
- <details class="submission" v-if="req.reason||review.context"><summary>提交说明</summary><p>{{req.reason}}</p><p>{{review.context}}</p></details>
+ <details class="submission"><summary>提交说明</summary><p>{{review.body}}</p><p>{{req.reason}}</p><p>{{review.context}}</p></details>
  </template>
  <article v-else-if="review"><b>{{review.note_key}} · v{{review.rev}}</b><p>{{review.body}}</p><p v-if="review.context">{{review.context}}</p>
  <small><GitCommitHorizontal/> {{review.evidence_ref}}</small></article>
- <div class="buttons"><button v-for="(k,index) in answer[req.kind]" :class="{primary:!index}" @click="show(k,{request:req.id})">{{label(k)}}</button><small v-if="review&&snap(review.id)">采用只记录选择，公共分支保持不变。</small></div></div>
- <template v-else>
- <button class="list" v-for="r in requests.filter(q=>open(q)&&q.recipient_id===me)" @click="go(0,r.issue_id,0,r.id)"><ClipboardCheck/>待我处理 · {{label(r.kind)}}<ChevronRight/></button>
- <p class="warn" v-if="agent&&!run&&upper">{{ws?'已准备工作区，可以启动':'如需修改代码，先创建独立可写环境，再启动'}} {{who(i.owner_id)}}。<button v-if="!ws" class="link" @click="go(1,i.id,3)">查看环境</button></p>
+</div>
+ <template v-else-if="tab!==0">
+ <button class="list" v-for="r in requests.filter(q=>open(q)&&q.recipient_id===me)" @click="go(0,r.issue_id,0,r.id)"><ClipboardCheck/>待我处理 · {{requestLabel(r)}}<ChevronRight/></button>
  </template>
+ <p class="warn" v-if="!req&&agent&&!run&&upper">{{ws?'已准备工作区，可以启动':'如需修改代码，先创建独立可写环境，再启动'}} {{who(i.owner_id)}}。<button v-if="!ws" class="link" @click="go(1,i.id,3)">查看环境</button></p>
  <p v-if="invitation&&req?.id!==invitation.id" class="warn">已邀请 {{who(invitation.to_person_id)}} · 待本人接受</p>
  <nav class="tabs"><button v-for="(n,k) in tabs" :class="{selected:k===tab}" @click="go(page,i.id,k,req?.id)"><component :is="tabIcons[k]"/>{{n}}</button></nav>
  <template v-if="tab===0">
- <h3>解决标准 <small>v{{i.definition_rev}}</small></h3><p>{{i.criteria}}</p><p v-if="i.scope"><b>范围与约束　</b>{{i.scope}}</p>
+ <details :key="i.id"><summary>解决标准 <small>v{{i.definition_rev}}</small></summary><p>{{i.criteria}}</p><p v-if="i.scope"><b>范围与约束　</b>{{i.scope}}</p>
  <details v-if="i.definition_rev>1"><summary>定义历史 · {{i.definition_rev}} 版</summary><p v-for="v in recent(all('revisions').filter(r=>r.issue_id===i.id))">v{{v.rev}} · {{v.title}} · {{v.criteria}} · {{v.scope}}<br>{{v.reason}} · {{who(v.author_id)}}</p></details>
- <h3 v-if="feedback.length">最近反馈</h3>
+ </details>
+ <details v-if="feedback.length"><summary>最近反馈 · {{feedback.length}}</summary>
  <article v-for="e in feedback"><b>{{who(e.actor_id)}} · {{label(e.kind)}}</b><p>{{e.reason}}</p><small>{{dt(e.created_at)}}</small></article>
- <h3 v-if="children.length">子问题</h3><button class="list" v-for="r in children" @click="go(1,r.id)">#{{r.id}}　<b>{{r.title}}</b><span class="spacer"/>{{who(r.owner_id)}} <em :class="r.state">{{label(r.state)}}</em><ChevronRight/></button>
+ </details>
+ <details v-if="children.length"><summary>子问题 · {{children.length}}</summary><button class="list" v-for="r in children" @click="go(1,r.id)">#{{r.id}}　<b>{{r.title}}</b><span class="spacer"/>{{who(r.owner_id)}} <em :class="r.state">{{label(r.state)}}</em><ChevronRight/></button>
+ </details>
  <div class="line dep-heading"><h3>问题依赖</h3><div class="spacer"/><button class="link" @click="graph(i.id,true)"><Waypoints/>依赖网</button>
  <button v-if="owner" @click="show('depend')"><Plus/>建立依赖</button></div>
  <Dependencies v-if="selectedNode" :model="model" :node="selectedNode" :editable="owner" @select="goFromGraph" @unlink="show('unlink',{provider:$event})"/>
@@ -428,6 +535,7 @@ const info:Record<string,string>={child:'选择 Codex 等智能助手后，可�
  <div class="buttons" v-if="owner"><button class="primary" @click="show('save_note')">保存认知</button><button @click="show('artifact')">提交成果</button></div>
  <p v-if="!notes.length">还没有认知或证据。</p>
  <article v-for="n in notes" :key="n.id"><h3>{{n.note_key}} · v{{n.rev}} <em v-if="adopted.includes(n.id)">已采用</em></h3><p>{{n.body}}</p><p>{{n.context}}</p><small>#{{n.id}} · {{n.evidence_ref}} · 事件 #{{n.event_id}}</small>
+ <button class="link" v-if="snap(n.id)" @click="playback(n.id)">回放成果 #{{n.id}} ↗</button>
  <ReviewPanel compact v-if="snap(n.id)" :snapshot="snap(n.id)" :state="s" @refresh="refreshInBackground"/>
  </article>
  </template>
@@ -446,6 +554,7 @@ const info:Record<string,string>={child:'选择 Codex 等智能助手后，可�
  <h3>接收记录</h3><article v-for="r in all('deliveries').filter(r=>r.receiver_id===i.id)">#{{r.event_id}} {{label(r.mode)}} · {{notice(r.event_id)?.reason}} · {{r.handled_at?'已处理':r.delivered_at?'已送达':'已保存'}} <button v-if="owner&&!r.handled_at" @click="show(r.delivered_at?'handle':'receive',{event:r.event_id})">{{r.delivered_at?'标为已处理':'确认送达'}}</button></article>
  </template>
 
+</template></template>
 </main>
 <main v-else class="empty"><CheckCircle2/><h2>{{all('issues').length?'暂无待处理请求':'先创建一个目标'}}</h2><p>目标与根问题共用一个工作页，可以直接推进，也可以继续拆分。</p><button v-if="can('manage_goals')" class="primary" @click="show('goal')">新建目标</button><button v-else @click="go(1)">查看管理树</button></main>
 </div>

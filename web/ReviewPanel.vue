@@ -4,7 +4,7 @@ import {applicationStep,api,dt,find,label,parse,recent,type Item} from './model'
 import DiffView from './DiffView.vue'
 import VerificationPanel from './VerificationPanel.vue'
 
-const props=defineProps<{state:Item,snapshot:Item,request?:Item,compact?:boolean}>()
+const props=defineProps<{state:Item,snapshot:Item,request?:Item,compact?:boolean,compare?:boolean}>()
 const emit=defineEmits<{refresh:[]}>()
 const note=computed(()=>find(props.state.notes,props.snapshot.artifact)!)
 const issue=computed(()=>find(props.state.issues,note.value.issue_id)!)
@@ -51,9 +51,15 @@ watch(()=>[props.state.project.id,props.snapshot.artifact,props.snapshot.oid,pro
 <template>
 <button v-if="!opened" @click="opened=true">核对成果与版本</button>
 <section v-else-if="!denied" class="review" aria-label="成果与版本核对">
+ <div v-if="compare" class="comparison">
+   <div><b>候选提交</b><code>{{snapshot.oid.slice(0,12)}}</code><small>封存版本</small></div>
+   <div><b>公共分支</b><code>{{check?.head?.slice(0,12)||'未知'}}</code><small>{{check?.head?check.head===snapshot.oid?'与候选一致':'与候选不同':'尚未核实'}}</small></div>
+   <div><b>运行服务</b><code>{{state.version?.slice(0,12)||'未知'}}</code><small>部署未核实</small></div>
+ </div>
  <div class="candidate">
   <b>封存提交 · 成果 #{{note.id}} · {{note.note_key}} v{{note.rev}}</b>
-  <code>{{snapshot.oid}}</code>
+  <details v-if="compare"><summary>完整候选提交</summary><code>{{snapshot.oid}}</code></details>
+  <code v-else>{{snapshot.oid}}</code>
   <VerificationPanel :snapshot="snapshot" :issue="issue" :state="state" :request="request" @refresh="emit('refresh')"/>
   <DiffView :diff="snapshot.diff"/>
  </div>
@@ -63,7 +69,8 @@ watch(()=>[props.state.project.id,props.snapshot.artifact,props.snapshot.oid,pro
    <span v-if="!check" role="status">正在核对…</span>
    <span v-else-if="check.error" class="error">{{check.error}} · 当前提交未知</span>
    <template v-else>
-    <code>{{check.head}}</code>
+    <details v-if="compare"><summary>完整分支提交</summary><code>{{check.head}}</code></details>
+    <code v-else>{{check.head}}</code>
     <strong>{{check.head===snapshot.oid?'当前指向此成果':'当前与此成果不同'}}</strong>
    </template>
    <small>只读 Git 核对 · {{env.location}} {{check?.checked?dt(check.checked):''}}
@@ -108,4 +115,8 @@ watch(()=>[props.state.project.id,props.snapshot.artifact,props.snapshot.oid,pro
  .review{grid-template-columns:minmax(0,1fr);padding:10px}
  .live{border-top:1px solid var(--line);padding-top:9px}
 }
+.comparison{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));text-align:center;background:linear-gradient(#a4b2e1,#a4b2e1) center 6px/67% 2px no-repeat}
+.comparison div:before{content:'';display:block;margin:0 auto 7px;border-radius:50%;background:var(--blue);height:13px;width:13px}
+.comparison div:last-child:before{background:white;box-shadow:inset 0 0 0 2px #8995ba}
+@media(max-width:480px){.comparison b,.comparison small,.comparison code{font-size:12px}}
 </style>
