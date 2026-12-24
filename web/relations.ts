@@ -14,6 +14,8 @@ export type IssueNode = {
   agent: boolean
   review: boolean
   running: boolean
+  runLabel?:string
+  stage?:string
   children: number[]
   incoming: Dependency[]
   outgoing: Dependency[]
@@ -27,15 +29,19 @@ export const branchColors = ['#495ce3','#008979','#9752d3','#c95639','#1c7eac','
 export function indexProject(data: Item) {
   const rows: Item[] = data.issues || []
   const members = new Map<number,Item>((data.members||[]).map((m:Item)=>[m.id,m]))
-  const active = new Set((data.runs||[]).filter((r:Item)=>!r.ended_at).map((r:Item)=>r.issue_id))
+  const active = new Map<number,Item>()
+  for(const r of data.runs||[])if(!r.ended_at)active.set(r.issue_id,r)
   const byId = new Map<number,IssueNode>()
   const roots:number[] = []
   const edges:Dependency[] = []
   for(const r of rows) {
     const person = members.get(r.owner_id)
+    const job=active.get(r.id)
+    const runLabel=job&&(!job.agent_id||job.agent_id===r.owner_id)&&(!job.owner_epoch||job.owner_epoch===r.owner_epoch)?
+      ({starting:'启动中',unknown:'待核查',stopping:'停止中'} as Record<string,string>)[job.phase]||'运行中':''
     byId.set(r.id, {
       id:r.id, title:r.title, review:!!r.resolved_rev&&r.resolved_rev!==r.definition_rev, state:r.state, criteria:r.criteria, parent:r.parent_id||0,
-      owner:r.owner_id||0, name:person?.name||'待分配', agent:person?.kind==='agent', running:active.has(r.id),
+      owner:r.owner_id||0, name:person?.name||'待分配', agent:person?.kind==='agent', running:!!runLabel,runLabel,
       children:[], incoming:[], outgoing:[], root:0, depth:0, color:''
     })
   }

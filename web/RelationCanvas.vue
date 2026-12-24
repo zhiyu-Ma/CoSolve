@@ -97,11 +97,12 @@ defineExpose({locate,fit})
       @focus="onFocus($event,b.id)" @click="emit('select',b.id)" @dblclick="emit('open',b.id)">
       <span class="node-line"><span class="node-id"><Target v-if="!b.n.parent"/><Workflow v-else/>{{!b.n.parent?'目标 ':''}}#{{b.id}}</span>
        <em v-if="blockedNodes.has(b.id)" class="blocked">阻塞</em>
+       <em v-else-if="b.n.stage&&!b.n.review" class="delivery" :title="b.n.stage">{{b.n.stage}}</em>
        <em v-else :class="b.n.state">{{b.n.review?'待复核':label(b.n.state)}}</em>
       </span>
       <b>{{b.n.title}}</b>
       <span class="node-line"><span class="node-owner" :class="{agent:b.n.agent}"><Bot v-if="b.n.agent"/><UserRound v-else/>{{b.n.name}}</span>
-       <small v-if="b.n.running" class="live">运行中</small>
+       <small v-if="b.n.running" class="live">{{b.n.runLabel}}</small>
        <small v-else-if="b.n.incoming.length+b.n.outgoing.length" class="degree"><Waypoints/> {{b.n.incoming.length+b.n.outgoing.length}}</small>
       </span>
     </button>

@@ -1,0 +1,22 @@
+.goal-context,.scope-explain,.dev-source,.delivery-note{
+  margin:10px 0;padding:12px 15px;border:1px solid #e1e7fa;
+  background:#f6f8ff;border-radius:12px;color:#304271;font-size:14px;
+  line-height:1.6;overflow-wrap:anywhere
+}
+.goal-context{max-height:160px;overflow:auto}
+.goal-context p{margin:3px 0}
+.dev-source{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center}
+.delivery-note{margin:0 0 12px;padding:7px 12px}
+.map-node em.delivery,.neighbor em.delivery{
+  background:#eef2ff;color:#414cbb;max-width:72%;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis
+}
+.neighbor em.delivery{max-width:136px}
+.standards[open] p{white-space:pre-line;overflow-wrap:anywhere;max-height:10rem;overflow:auto}
+.standards[open] p:first-of-type{font-size:15px;line-height:1.7}
+.glossary{font-size:14px;color:#425477;background:#f6f8ff;border-radius:12px;padding:12px 16px;margin:0 0 12px}
+.glossary summary{cursor:pointer;font-weight:600}
+.glossary p{margin:6px 0 0;line-height:1.65}
+@media(prefers-color-scheme:dark){
+ .goal-context,.scope-explain,.dev-source,.delivery-note,.glossary{background:#e9efff;color:#1a3356}
+}

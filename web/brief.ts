@@ -1,0 +1,51 @@
+import type {Item} from './model'
+const split=(s='')=>s.split(/(?<=[。！？])|\r?\n/).map(x=>x.trim()).filter(Boolean)
+const boundary=/未接|未连|未上|未验证|未在|尚未|暂未|不支持|不包含|不包括|仅限|仅在|仍在|仍需|前提|除外|无法|不适用|未覆盖|未实现|不能|仅支持|必须|只有|受限|限制|待确认|仅供|只限|只支持|暂不|例外|只在|尚需|仅通过|仍由|尚无|但|除非|需要在/
+const technical=/\b(?:git|npm|diff|sha|commit|refs|node|docker|curl|go test|pytest|python|PASS|FAIL|[a-f0-9]{7,64})\b|[{}\x60]|[\w-]+\.[a-z]{1,9}\b|--\w|https?:\/\/|[\\/][\w.-]+[\\/]|日志|命令|提交号|文件树|基线/i
+const historical=/^(原来|以前|此前|过去|之前|原先|旧版|原本)/
+const human=(p:string)=>/[一-鿿]/.test(p)&&!technical.test(p)
+function shorten(s:string,max:number){
+ if(s.length<=max)return s
+ return s.slice(0,max-1).replace(/[\uD800-\uDBFF]$/,'')+'…'
+}
+// Bind evidence to this submission window. Don't silently reuse a summary
+// from a later revision or another run of the same issue.
+export function decision(state:Item,note:Item){
+ const events:Item[]=state.events||[]
+ const history:Item[]=(state.notes||[]).filter((n:Item)=>n.issue_id===note.issue_id&&n.event_id<note.event_id).sort((a:Item,b:Item)=>b.event_id-a.event_id)
+ const start=history.find(n=>n.kind==='artifact')?.event_id||0
+ const source=events.find(e=>e.id===note.event_id)
+ const related=history.filter(n=>{
+   const e=events.find(e=>e.id===n.event_id)
+   return n.event_id>start&&e&&source&&source.actor_id===e.actor_id&&source.run_id===e.run_id
+ })
+ const overview=related.find(n=>n.kind==='overview')
+ const details=related.filter(n=>n.kind==='detail')
+ const abstract=split(overview?.body).filter(human)
+ const content=split(note.body).filter(human)
+ const summary=(abstract.length?abstract:content).filter(t=>!historical.test(t))
+ const title=state.issues.find((i:Item)=>i.id===note.issue_id)
+ const context=events.filter(e=>e.issue_id===title?.parent_id&&e.kind==='report_progress').sort((a,b)=>b.id-a.id)[0]
+ const snap=state.snapshots?.find((s:Item)=>s.artifact===note.id)
+ const check=snap&&events.filter(e=>e.issue_id===note.issue_id&&['verify_result','verify_finished'].includes(e.kind)).sort((a,b)=>b.id-a.id).map(e=>{
+   try{return JSON.parse(e.result)}catch{return {}}
+ }).find(r=>r.artifact===note.id&&r.oid===snap.oid)
+ const verification=({passed:'独立复验通过',failed:'独立复验未通过',running:'独立复验中'} as Item)[check?.stage]||(snap?'尚未独立复验':'')
+ const evidence=[overview,note,...details].filter((n):n is Item=>!!n)
+ const warnings=[...new Set(evidence.flatMap(n=>[...split(n.body),...split(n.context)]).filter(t=>boundary.test(t)))]
+ const current=warnings.filter(t=>!historical.test(t))
+ const safe=current.filter(t=>human(t)&&!/(?:verification token|encrypt key|webhook|sdk|[a-z]+_id)\b/i.test(t))
+ const rank=(s:string)=>/未上|未连|未接|未验证/.test(s)?3:/未实现|不支持|仍在|仍由/.test(s)?2:1
+ const restrictions=safe.sort((a,b)=>rank(b)-rank(a))
+ const intro=summary.filter(s=>!restrictions.includes(s)).slice(0,2).join('')||summary[0]
+ const text=shorten(intro||title?.title||'请核对交付说明',125)
+ const compact=restrictions.filter(t=>!text.includes(t))
+ const warning=compact.slice(0,4).map(t=>shorten(t,96)).join(' ')
+ const more=current.length>safe.length||compact.length>4||compact.some(s=>s.length>96)
+ const files:string[]=[]
+ for(const line of (snap?.diff||'').split('\n')){
+   const match=line.match(/^diff --git a\/(.*?) b\/(.*)$/)
+   if(match)files.push(match[2])
+ }
+ return {text,warning,more,warnings,overview,details,context,verification,files,check}
+}
