@@ -3,6 +3,8 @@ import {computed,nextTick,ref,watch} from 'vue'
 import {ArrowDown,ArrowUpRight,BookOpen,Bot,Check,ChevronDown,ChevronRight,ChevronUp,Eye,Network,Plus,Search,Target,Unlink2,UserRound,Waypoints,X} from 'lucide-vue-next'
 import RelationCanvas from './RelationCanvas.vue'
 import Dependencies from './Dependencies.vue'
+import RunPulse from './RunPulse.vue'
+import type {Item} from './model'
 import {label} from './model'
 import {indexProject,pathTo,progressAction,type Dependency,providerOptions,treeRows,type Relations,type IssueNode} from './relations'
 import {drawTree,type Drawing} from './layout'
@@ -10,7 +12,7 @@ import {example} from './example'
 import './relations.css'
 
 const props=defineProps<{
- model:Relations,project:string,id:number,me:number,net:boolean,sample:number,canCreate:boolean
+ model:Relations,project:string,id:number,me:number,net:boolean,sample:number,canCreate:boolean,stateData:Item
 }>()
 const emit=defineEmits<{
  navigate:[id:number,net:boolean,sample:number],open:[id:number,tab?:number],
@@ -202,11 +204,13 @@ function blurSearch() {
     <button class="link" v-if="editable&&selected===activeEdge.consumer_id" @click="emit('action','unlink',{provider:activeEdge.provider_id})"><Unlink2/>解除依赖</button>
    </template>
    <template v-else-if="visible">
-    <div class="panel-head"><span :style="{color:focus.color}"><Target/>{{focus.parent?'问题':'目标'}} #{{selected}}</span><em :class="focus.state">{{focus.review?'待复核':label(focus.state)}}</em></div>
+    <div class="panel-head"><span :style="{color:focus.color}"><Target/>{{focus.parent?'问题':'目标'}} #{{selected}}</span><em :class="focus.state">{{focus.review?'待复核':focus.stage?'已交接':label(focus.state)}}</em></div>
     <div v-if="trail.length>1" class="map-trail"><button v-for="n in trail.slice(0,-1)" @click="select(n.id)">{{n.title}}<ChevronRight/></button></div>
     <h2>{{focus.title}}</h2>
+    <p v-if="focus.stage" class="delivery-note">{{focus.stage}}</p>
+    <RunPulse v-if="!demo&&focus.running" :key="selected" :state="stateData" :issue="stateData.issues.find((n:Item)=>n.id===selected)"/>
     <div class="map-owner"><span :class="{agent:focus.agent}"><Bot v-if="focus.agent"/><UserRound v-else/></span>
-     <div><small>负责人</small><b>{{focus.name}}</b></div><em class="live" v-if="focus.running">运行中</em>
+     <div><small>负责人</small><b>{{focus.name}}</b></div><em class="live" v-if="focus.running">{{focus.runLabel}}</em>
     </div>
     <div class="panel-cta" v-if="!demo">
      <button class="primary" @click="open(selected)">进入工作页<ArrowUpRight/></button>
@@ -219,10 +223,10 @@ function blurSearch() {
      </template>
     </Dependencies>
     <p v-else class="sub">暂无直接依赖</p>
-     <details class="panel-section" v-if="focus.criteria"><summary>解决标准</summary><p>{{focus.criteria}}</p></details>
+     <details class="panel-section" :key="selected" :open="!focus.parent" v-if="focus.criteria"><summary>解决标准</summary><p>{{focus.criteria}}</p></details>
      <div class="panel-section" v-if="focus.children.length">
       <h3>直接子问题 <small>{{focus.children.length}}</small></h3>
-      <button class="neighbor" v-for="id in focus.children" @click="select(id)"><span>{{data.byId.get(id)?.title}}</span><em :class="data.byId.get(id)?.state">{{label(data.byId.get(id)!.state)}}</em><ChevronRight/></button>
+      <button class="neighbor" v-for="id in focus.children" @click="select(id)"><span>{{data.byId.get(id)?.title}}</span><em :class="data.byId.get(id)?.stage?'delivery':data.byId.get(id)?.state">{{data.byId.get(id)?.stage||label(data.byId.get(id)!.state)}}</em><ChevronRight/></button>
      </div>
      <div v-if="!focus.incoming.length&&!focus.outgoing.length" class="network-tip">
       <div v-if="providers.length" class="provider-list">

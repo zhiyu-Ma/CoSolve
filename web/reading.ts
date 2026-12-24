@@ -13,8 +13,11 @@ export function opening(value?:string){
  if(qualification.test(tail))return ''
  const business=boundary<0?parts:parts.slice(0,boundary)
  const quote=business.join('\n').replace(/([。！？])\n/g,'$1').trim()
- if(!quote||quote.length>120||!/[一-鿿]/.test(quote)||/[，、：；]$/.test(quote))return ''
- return quote
+ if(!quote||!/[一-鿿]/.test(quote)||/[，、：；]$/.test(quote))return ''
+ if(quote.length<=170)return quote
+ const key=business.filter(line=>qualification.test(line))
+ const summary=[...new Set([business[0],...key])].join('')
+ return summary.length<=230?summary+'（完整说明见原文）':'有较长的结论和适用条件，请展开原文核对。'
 }
 
 export function knowledge(state:Item,query:string){

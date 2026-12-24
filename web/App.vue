@@ -5,6 +5,12 @@ import ReviewPanel from "./ReviewPanel.vue"
 import Replay from './Replay.vue'
 import GoalRecap from "./GoalRecap.vue"
 import DevelopDialog from './DevelopDialog.vue'
+import DecisionBrief from './DecisionBrief.vue'
+import ScopePreview from './ScopePreview.vue'
+import PlanDraft from './PlanDraft.vue'
+import RunPulse from './RunPulse.vue'
+import {deliveryStage,targetName} from './stage'
+import './human.css'
 import Dependencies from './Dependencies.vue'
 import {indexProject,progressAction,matches as matchesIssue,providerOptions} from './relations'
 import {Bot,ArrowRight,ChevronDown,Waypoints,ClipboardCheck,Inbox,Settings2,Layers,ChevronRight,UserRound,Clock3,Plus,LogOut,CheckCircle2,ArrowUpRight,X,History,BookOpen,FolderGit2,Activity} from 'lucide-vue-next'
@@ -18,6 +24,11 @@ const s=ref<Item>({}),auth=ref({user:'',password:''}),err=ref(''),msg=ref(''),op
 const all=(k:string):Item[]=>s.value[k]||[]
 const awaitingProject=computed(()=>!!pid.value&&s.value.project?.id!==pid.value)
 const projectFailure=ref('')
+const placeholders:Record<string,string>={
+ title:'例如，让成员在常用聊天工具里收到待办',criteria:'谁在什么场景下操作，看到什么结果？',
+ scope:'先覆盖哪些人或渠道？什么必须保留？哪些事情暂时不做？',
+ reason:'说明判断依据或操作原因',context:'在哪些条件下可以复用这个结论？',description:'说明擅长的任务和使用限制'
+}
 const who=(id:number)=>find(all('members'),id)?.name||'待分配'
 const issue=(id:number)=>find(all('issues'),id)
 const me=computed(()=>s.value.me)
@@ -58,7 +69,11 @@ const ws=computed(()=>all('workspaces').find(r=>r.issue===i.value.id))
 const notes=computed(()=>related('notes'))
 const invitation=computed(()=>related('requests').find(r=>r.kind==='invite'&&open(r)))
 const adopted=computed(()=>all('selections').filter(r=>r.decision==='adopt').map(r=>r.artifact))
-const model=computed(()=>indexProject(s.value))
+const model=computed(()=>{
+ const data=indexProject(s.value)
+ for(const node of data.ordered)node.stage=deliveryStage(s.value,node.id)
+ return data
+})
 const selectedNode=computed(()=>model.value.byId.get(i.value.id))
 const providerSearch=ref('')
 const candidates=computed(()=>selectedNode.value?providerOptions(model.value,selectedNode.value):[])
@@ -172,7 +187,7 @@ const summary=computed(()=>{
    const related=follow.value.find(f=>f.executor.id===r.issue_id&&f.env.id===r.environment_id&&r.operation==='apply'&&f.env.branch===r.resource)
    if(related)return opening(related.note.body)||issue(related.note.issue_id)?.title
  }
- if(taskNote.value)return opening(taskNote.value.body)||'这份成果只有详细说明，请展开原文核对。'
+ if(taskNote.value)return issue(taskNote.value.issue_id)?.title
  return opening(r.reason)||opening(i.value.criteria)||'请展开原文核对具体要求。'
 })
 function feedbackOn(id:number){
@@ -187,16 +202,55 @@ function viewResult(){
  if(reviewSection.value)(reviewSection.value as HTMLDetailsElement).open=true
  reviewSection.value?.scrollIntoView({block:'start'})
 }
+const scopedNote=computed(()=>find(all('notes'),form.value.forNote))
 function applyStep(n:Item){
- const environment=snap(n.id).environment
- const resource=find(all('environments'),environment)?.branch
- const grants=related('grants').filter(g=>g.valid&&g.operation==='apply'&&g.environment_id===environment&&g.resource===resource)
- if(grants.length)show('apply',{environment,artifact:n.id,grant:grants.length===1?grants[0].id:undefined})
- else show(can('grant_resources')?'grant':'request_grant',{environment})
+ if(!owner.value||!snap(n.id))return
+ show('scopePreview',{forNote:n.id})
+}
+function matchingGrants(state:Item,executor:number,environment:number,branch:string){
+ return state.grants.filter((g:Item)=>g.issue_id===executor&&g.valid&&g.operation==='apply'&&g.environment_id===environment&&g.resource===branch)
+}
+function scopeFingerprint(data:Item,id:number,executor:number){
+ const target=data.snapshots.find((r:Item)=>r.artifact===id)
+ const env=find(data.environments,target?.environment)
+ const actor=find(data.issues,executor)
+ if(!env||env.retired_at||!env.branch||!actor||actor.owner_id!==data.me||
+    !['active','resolved'].includes(actor.state)||
+    !data.requests.some((r:Item)=>r.kind==='adoption'&&r.decision==='adopt'&&
+      (r.to_issue_id||r.issue_id)===executor&&parse(r.details).artifact===id))return ''
+ const receipt=recent(data.applications).find(a=>a.artifact_id===id)
+ if(receipt&&receipt.stage!=='failed')return ''
+ const grants=matchingGrants(data,executor,env.id,env.branch)
+ const canGrant=data.project.creator_id===data.me||data.permissions.some((p:Item)=>p.person_id===data.me&&p.action==='grant_resources')
+ return JSON.stringify([data.project.id,data.me,actor.version,target.oid,env.id,env.location,env.branch,canGrant,grants,receipt?.id])
+}
+async function confirmScope(){
+ if(busy.value||op.value!=='scopePreview')return
+ const original=form.value
+ const key=scopeFingerprint(s.value,original.forNote,original.issue)
+ busy.value=true
+ try{
+   if(!await refreshInBackground()||op.value!=='scopePreview'||form.value!==original)return
+   if(!key||i.value.id!==original.issue||key!==scopeFingerprint(s.value,original.forNote,original.issue)){
+     op.value='';err.value='目标或权限发生变化，请重新查看授权范围。';return
+   }
+   const environment=snap(original.forNote).environment
+   const branch=find(all('environments'),environment)!.branch
+   const grants=matchingGrants(s.value,original.issue,environment,branch)
+   const scope={environment,forNote:original.forNote}
+   if(grants.length)show('apply',{...scope,artifact:original.forNote,grant:grants.length===1?grants[0].id:undefined})
+   else show(can('grant_resources')?'grant':'request_grant',scope)
+ }finally{busy.value=false}
+}
+async function finishPlan(){
+ form.value.confirmed=true
+ const {project,issue}=form.value
+ op.value=''
+ if(project===pid.value&&await refreshInBackground()&&project===pid.value)graph(issue)
 }
 const graphProgress=computed(()=>op.value==='报告阻塞'||op.value==='更新进展')
 function route(){
- if(graphProgress.value)op.value=''
+ if(graphProgress.value||form.value.forNote||op.value==='plan')op.value=''
  moreOpen.value=false;inspect.value=false
  window.scrollTo(0,0)
  document.querySelector('main')?.scrollTo(0,0)
@@ -240,9 +294,37 @@ async function firstProject(){
 function refreshInBackground(){
  return refresh().catch(e=>{err.value=e.message})
 }
+// Keep edits bound to the version that opened the dialog. Refresh verification
+// events only. A full state replacement could retarget an open decision.
+let polling=false
+async function refreshVerification(){
+ const ref=s.value,project=pid.value,epoch=projectEpoch
+ if(polling||!op.value||!ref.events?.some((e:Item)=>e.kind==='verify_result'))return
+ polling=true
+ try{
+   const fresh=await api('state',{project})
+   if(epoch!==projectEpoch||ref!==s.value||!op.value||fresh.me!==ref.me||fresh.project?.id!==project)return
+   const known=new Set(ref.events.map((e:Item)=>e.id))
+   const updates=fresh.events.filter((e:Item)=>{
+     if(known.has(e.id)||!['verify_result','verify_finished'].includes(e.kind))return false
+     const v=parse(e.result)
+     return ref.snapshots.some((sn:Item)=>sn.artifact===v.artifact&&sn.oid===v.oid&&find(ref.notes,sn.artifact)?.issue_id===e.issue_id)
+   })
+   if(updates.length)ref.events=[...ref.events,...updates].sort((a,b)=>a.id-b.id)
+ }catch(e:any){
+   if(epoch===projectEpoch&&ref===s.value&&(e.status===401||e.status===409))await refreshInBackground()
+ }finally{polling=false}
+}
+watch(op,(current,prior)=>{
+ if(prior&&!current&&!busy.value&&!applying.value&&s.value.user&&(prior!=='plan'||!form.value.confirmed))refreshInBackground()
+})
 onMounted(async()=>{
  try{if(await refresh())route()}catch{}finally{loading.value=false}
- setInterval(()=>{if(s.value.user&&!op.value&&!busy.value)refreshInBackground()},6000)
+ setInterval(()=>{
+   if(!s.value.user||busy.value)return
+   if(!op.value)refreshInBackground()
+   else refreshVerification()
+ },6000)
 })
 async function login(){
  busy.value=true;err.value=''
@@ -276,6 +358,10 @@ function show(k:string,more:Item={}){
  if(k==='grant'||k==='request_grant'){f.operation='apply';f.resource=find(all('environments'),more.environment??all('environments')[0]?.id)?.branch||''}
  if(k==='apply'||k==='preview'||k==='workspace'||k==='grant'||k==='request_grant')f.environment=more.environment??all('environments')[0]?.id
  if(k==='grant'&&can('grant_resources'))f.grant=0
+ if(more.forNote&&['grant','request_grant'].includes(k)){
+   const until=new Date(Date.now()+30*60*1000)
+   f.until=new Date(until.getTime()-until.getTimezoneOffset()*60000).toISOString().slice(0,16)
+ }
  if(k==='send_feedback')f.origin=0
  if(k==='apply')preview()
  nextTick(()=>document.querySelector<HTMLElement>('dialog input,dialog textarea,dialog select')?.focus())
@@ -313,7 +399,7 @@ const opts=(k:string):any[][]|undefined=>{
  case 'once':return [[1,'仅一次'],[0,'持续']]
  case 'delegate':case 'on':return [[0,'否'],[1,'是']]
  case 'source':return codes(['issue','timer','external'])
- case 'environment':return all('environments').map(r=>[r.id,r.location])
+ case 'environment':return all('environments').map(r=>[r.id,targetName(r)])
  case 'artifact':return all('notes').filter(r=>adopted.value.includes(r.id)&&snap(r.id)?.environment===form.value.environment).map(r=>[r.id,'#'+r.id+' '+r.note_key+' v'+r.rev+' · '+r.evidence_ref])
  case 'grant':return [...(op.value==='grant'?[[0,'直接授予']]:[]),...all('grants').filter(g=>g.valid&&(op.value==='grant'?g.can_delegate:g.issue_id===i.value.id&&(op.value!=='apply'||g.operation==='apply'&&g.environment_id===form.value.environment&&g.resource===find(all('environments'),form.value.environment)?.branch))).map(g=>[g.id,'#'+g.id+' · '+g.operation+' '+g.resource])]
  }
@@ -354,6 +440,10 @@ async function submit(){
  try{
  if(op.value==='preview'){await preview();return}
  const f={...form.value}
+ if(f.forNote&&['grant','request_grant'].includes(op.value)&&(!f.until||Date.parse(f.until)<=Date.now())){
+   err.value='请选择未来的到期时间。';return
+ }
+ delete f.forNote
  if(op.value==='apply'){await submitApply(f);return}
  if(graphProgress.value){
    const action=op.value
@@ -388,7 +478,6 @@ async function submit(){
  }catch(e:any){err.value=e.message;await refreshInBackground()}finally{busy.value=false}
 }
 const answer:Record<string,string[]>={invite:['accept','reject'],adoption:['adopt','decline_result'],grant:['approve_grant','decline_grant'],reminder:['report_progress'],evaluation:['evaluate'],escalation:['evaluate']}
-const placeholders:Record<string,string>={title:'例如，修复回放中的重复计费',criteria:'怎样判断已解决？写下可验证的结果',scope:'限定可修改的文件、资源或处理范围',reason:'简要说明判断依据或操作原因',context:'在哪些条件下可以复用这个结论？',description:'说明擅长的任务和使用限制'}
 const info:Record<string,string>={child:'选择 Codex 等智能助手后，可进入子问题准备独立环境并启动。',workspace:'修改代码请选择独立可写。这里的修改不会自动进入公共分支。',grant:'授权给当前问题。请核对目标、操作和分支，授权后还需单独应用。',adopt:'仅记录选择，不会授权或写入。',approve_grant:'仅授予本次范围内的权限，写入仍须单独操作。',apply:'请核对已采用版本、所选授权和公共分支。确认后将实际执行快进写入。',terminate:'终止后停止订阅和催问，历史记录保留。',recycle:'请先核对差异。回收会移除工作区中尚未保存的内容。',report_progress:'报告进展会重新计算反馈期限。解决问题需要单独操作。',assign:'邀请人后需待本人接受。分配 Agent 后另行启动。',preaccept:'为本项目预先接受发给自己的负责邀请。'}
 </script>
 <template>
@@ -457,12 +546,14 @@ const info:Record<string,string>={child:'选择 Codex 等智能助手后，可�
  <div class="heading"><h1>{{req?.follow?issue(req.follow.note.issue_id)?.title:i.title}}</h1>
  <div v-if="!req" class="buttons actions">
  <button v-for="k in shortcuts" :class="{primary:k===primary}" @click="show(k)"><Plus v-if="k==='child'"/>{{k==='start'?'启动 '+who(i.owner_id):label(k)}}</button>
+ <button v-if="owner" @click="show('plan')"><Waypoints/>拆解目标</button>
  <button v-if="canDevelop" @click="show('develop')"><Bot/>委派开发</button>
  <button v-if="extra.length" @click="moreOpen=!moreOpen" :aria-expanded="moreOpen">更多<ChevronDown/></button>
  <div v-if="moreOpen" class="dismiss" @click="moreOpen=false"></div><div v-if="moreOpen" class="menu"><button v-for="k in extra" :class="{danger:k==='terminate'}" @click="show(k)">{{label(k)}}</button></div>
  </div></div>
  <div v-if="!req" class="meta"><span><Bot v-if="agent"/><UserRound v-else/>{{who(i.owner_id)}}{{i.owner_id===me?'（我）':''}}</span><span v-if="run"><Activity/>{{run.phase==='exited'?'运行结束':label(run.phase)}}</span><span v-if="i.next_feedback_at&&i.state==='active'"><Clock3/>下次反馈 {{dt(i.next_feedback_at)}}</span>
  </div>
+ <RunPulse v-if="page&&tab===0&&run" :state="s" :issue="i"/>
  <p class="warn" v-if="page&&i.resolved_rev&&i.resolved_rev!==i.definition_rev">要求已调整，旧结论待复核</p>
  <section class="continuation" v-if="page&&tab===0&&chosen&&showContinuation" aria-label="采用后续">
  <div class="heading"><b>已采用 · 后续 {{outstanding.length}} 项</b>
@@ -498,7 +589,8 @@ const info:Record<string,string>={child:'选择 Codex 等智能助手后，可�
  </details>
  <div class="decision" :class="{audit:reviewSnapshot,continuation:req.follow}" v-if="req" :key="req.id">
   <h3><strong>{{requestLabel(req)}}</strong> · {{req.actor_id?who(req.actor_id):req.follow?who(issue(taskNote.issue_id)?.owner_id):who(i.owner_id)}}</h3>
-  <p class="brief">{{summary}}</p>
+  <DecisionBrief v-if="taskNote" :key="taskNote.id" :state="s" :note="taskNote"/>
+  <p v-else class="brief">{{summary}}</p>
   <small v-if="req.follow">{{req.follow.writing?'正在写入，请等待回执':req.follow.title==='写入待核查'?'请先核对实际结果，勿重复写入。':req.follow.title==='待授权'?'授权后仍需单独确认写入。':'确认写入会改变团队共用的内容。'}}</small>
   <small v-else>{{impact[req.kind]}}</small>
   <p v-if="req.kind==='recheck'">{{opening(notes.find(n=>n.kind==='overview')?.body)||opening(related('events').find(e=>e.kind==='resolve')?.reason)}}</p>
@@ -538,7 +630,7 @@ const info:Record<string,string>={child:'选择 Codex 等智能助手后，可�
  <p v-if="invitation&&req?.id!==invitation.id" class="warn">已邀请 {{who(invitation.to_person_id)}} · 待本人接受</p>
  <nav class="tabs"><button v-for="(n,k) in tabs" :class="{selected:k===tab}" @click="go(page,i.id,k,req?.id)"><component :is="tabIcons[k]"/>{{n}}</button></nav>
  <template v-if="tab===0">
- <details :key="i.id"><summary>解决标准</summary><p>{{i.criteria}}</p><p v-if="i.scope"><b>范围与约束　</b>{{i.scope}}</p>
+ <details :key="i.id" open class="standards"><summary>解决标准</summary><p>{{i.criteria}}</p><p v-if="i.scope"><b>范围与约束　</b>{{i.scope}}</p>
  <details v-if="i.definition_rev>1"><summary>定义历史 · {{i.definition_rev}} 版</summary><p v-for="v in recent(all('revisions').filter(r=>r.issue_id===i.id))">v{{v.rev}} · {{v.title}} · {{v.criteria}} · {{v.scope}}<br>{{v.reason}} · {{who(v.author_id)}}</p></details>
  </details>
  <details v-if="feedback.length"><summary>最近反馈 · {{feedback.length}}</summary>
@@ -580,17 +672,23 @@ const info:Record<string,string>={child:'选择 Codex 等智能助手后，可�
 </main>
 <main v-else class="empty"><CheckCircle2/><h2>{{all('issues').length?'暂无待处理请求':'先创建一个目标'}}</h2><p>目标与根问题共用一个工作页，可以直接推进，也可以继续拆分。</p><button v-if="can('manage_goals')" class="primary" @click="show('goal')">新建目标</button><button v-else @click="go(1)">查看管理树</button></main>
 </div>
-<RelationView v-else-if="page===4" :key="pid" :project="s.project.name" :model="model" :me="me" :id="i.id||0" :sample="rid" :net="tab===1" :can-create="can('manage_goals')"
+<RelationView v-else-if="page===4" :key="pid" :state-data="s" :project="s.project.name" :model="model" :me="me" :id="i.id||0" :sample="rid" :net="tab===1" :can-create="can('manage_goals')"
   @navigate="graph" @open="goFromGraph" @action="show"/>
 <main v-else-if="page===2" class="wide">
 <h1>认知</h1>
+<details class="glossary"><summary>第一次使用？看一个从目标到上线的例子</summary>
+ <p>比如接入聊天工具，可以拆成确定范围、接收消息和实际验证。每一项都是一个子问题，需要别人先交付的内容就是依赖。</p>
+ <p>负责人交接成果后，独立复验会在隔离环境再检查一次。通过只说明这些检查成功，真实送达还需要在目标环境验证。</p>
+ <p>采用是选定方案，授权是允许写入，应用才会改动团队共用版本。只有完成部署并核实，才算上线。这里保留项目的结论、条件与依据。</p>
+</details>
 <input type="search" aria-label="搜索认知" v-model="search" placeholder="搜索问题、判断、条件或原始依据">
 <component v-for="group in groups" :is="group.fold?'details':'div'" :key="String(group.fold)" class="readings">
 <summary v-if="group.fold">其他记录（{{group.rows.length}}）</summary>
 <section class="insight" v-for="{issue:q,current:n,text,hits,notes:history} in group.rows" :key="q.id">
  <em v-if="q.state==='terminated'">已终止</em>
  <em v-if="q.resolved_rev&&q.resolved_rev!==q.definition_rev">旧结论需复核</em>
- <p v-if="n"><b>{{n.kind==='artifact'?'已采用的内容':n.kind==='conclusion'?'解决判断':'认知'}}</b>{{text}}</p>
+ <p v-if="n"><b>{{n.kind==='artifact'?'已采用的内容':n.kind==='conclusion'?'解决判断':n.kind==='overview'&&q.state==='resolved'?'当前结论':'认知'}}</b>{{text}}</p>
+ <small v-if="!q.parent_id&&q.criteria">要达到 · {{q.criteria}}</small>
  <button class="link hit" @click="go(1,q.id,1)">{{q.title}} <ArrowUpRight/></button>
  <details :key="search"><summary>{{search?'匹配 '+hits.length+' 条 · ':''}}历次判断、条件与原文</summary>
  <article v-for="item in history" :key="item.id">
@@ -613,7 +711,9 @@ const info:Record<string,string>={child:'选择 Codex 等智能助手后，可�
 <div class="buttons" v-if="can('manage_settings')"><button v-for="k in ['settings','register','external']" @click="show(k)">{{label(k)}}</button></div>
 </main>
 </div>
-<DevelopDialog v-if="op==='develop'" :state="s" :issue="i" @close="op=''" @done="followDevelopment"/>
+<ScopePreview v-if="op==='scopePreview'&&scopedNote" :state="s" :note="scopedNote" :executor="i" @close="op=''" @proceed="confirmScope"/>
+<PlanDraft v-else-if="op==='plan'" :state="s" :issue="i" @close="op=''" @done="finishPlan"/>
+<DevelopDialog v-else-if="op==='develop'" :state="s" :issue="i" @close="op=''" @done="followDevelopment"/>
 <div v-else-if="op" class="overlay" @keydown.esc="op=''">
 <dialog open aria-modal="true" :aria-label="label(op)"><form @submit.prevent="submit"><div class="line"><h2>{{label(op)}}</h2><span class="spacer"/><button type="button" class="icon" @click="op=''" aria-label="关闭"><X/></button></div>
  <div v-if="graphProgress||op==='depend'||op==='unlink'" class="link-preview">
@@ -622,6 +722,9 @@ const info:Record<string,string>={child:'选择 Codex 等智能助手后，可�
    <div><small>成果提供方 {{form.provider?'· #'+form.provider:''}}</small><b>{{issue(form.provider)?.title||'请选择问题'}}</b></div>
  </div>
  <p v-else-if="form.issue">#{{form.issue}} · {{i.title}}</p><p v-if="info[op]" class="warn">{{info[op]}}</p>
+ <p class="scope-explain" v-if="form.forNote&&['grant','request_grant','apply'].includes(op)">
+  {{targetName(find(all('environments'),form.environment)!)}} · {{op==='apply'?'此步将写入团队共用内容，不会自动上线。':'此权限授予当前问题，在有效期内可用于该分支的写入。默认 30 分钟，不允许下放。授权后仍需单独确认写入。'}}
+ </p>
  <p v-if="graphProgress" class="warn">
    {{op==='报告阻塞'?'此报告将替换依赖方此前的阻塞标记。':'确认后撤下阻塞标记，保留依赖。'}}
    本次进展将按项目期限重新计算下次反馈时间，并办结该问题当前的待反馈提醒。
@@ -636,9 +739,9 @@ const info:Record<string,string>={child:'选择 Codex 等智能助手后，可�
  <details><summary>核对准确成果与依据</summary>成果 #{{artifact(req).id}} · {{artifact(req).note_key}} v{{artifact(req).rev}}<p>{{artifact(req).body}}</p><p>{{artifact(req).evidence_ref}}</p></details>
  </template>
  <label v-for="k in keys" :key="k">{{graphProgress?(op==='报告阻塞'?'阻塞原因':'恢复进展'):op==='subscribe'&&k==='next'?'触发时间':op==='permission'&&k==='person'?'成员':op==='depend'&&k==='reason'?'依赖原因':fields[k]}}
- <select v-if="opts(k)" v-model="form[k]" @change="change(k)"><option disabled :value="undefined">请选择</option><option v-for="v in opts(k)" :value="v[0]">{{v[1]}}</option></select>
+ <select v-if="opts(k)" :disabled="!!form.forNote&&['environment','artifact','delegate'].includes(k)" v-model="form[k]" @change="change(k)"><option disabled :value="undefined">请选择</option><option v-for="v in opts(k)" :value="v[0]">{{v[1]}}</option></select>
  <textarea v-else-if="['reason','scope','criteria','body','context','description'].includes(k)" v-model="form[k]" :placeholder="op==='depend'?'例如，重试请求需要依靠计费去重，避免重复扣款。':placeholders[k]" rows="3"></textarea>
- <input v-else :placeholder="placeholders[k]" :type="['next','until'].includes(k)?'datetime-local':['period','seconds'].includes(k)?'number':'text'" v-model="form[k]">
+ <input v-else :readonly="!!form.forNote&&['resource','operation','expected'].includes(k)" :placeholder="placeholders[k]" :type="['next','until'].includes(k)?'datetime-local':['period','seconds'].includes(k)?'number':'text'" v-model="form[k]">
  </label>
  <pre v-if="hint">{{hint}}</pre><p class="error" v-if="err">{{err}}</p>
  <div class="buttons">

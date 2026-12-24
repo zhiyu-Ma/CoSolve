@@ -1,21 +1,43 @@
 <script setup lang="ts">
-import {computed,ref} from 'vue'
+import {computed,ref,watch} from 'vue'
+import {targetName} from './stage'
 import {Bot,Check,ChevronRight,X} from 'lucide-vue-next'
-import {api,makeId,type Item} from './model'
+import {api,makeId,parse,type Item} from './model'
 
 const props=defineProps<{state:Item,issue:Item}>()
 const emit=defineEmits<{close:[],done:[id:number,run:number]}>()
 // Freeze the scope when the user opens the form. Never change agent, target
 // or issue version while the workspace is being prepared.
 const parent=props.issue,project=props.state.project.id,me=props.state.me
+// A reviewed plan already has child issues. Keep dependencies when handing
+// off one such child, while allowing a finer task to be created instead.
+const planned=parent.parent_id&&parent.state==='active'&&parent.owner_id===me&&
+ props.state.issues.some((i:Item)=>i.id===parent.parent_id&&i.owner_id===me&&['active','resolved'].includes(i.state))&&
+ props.state.events.some((e:Item)=>e.kind==='plan'&&e.issue_id===parent.parent_id&&Object.values(parse(e.result).issues||{}).includes(parent.id))&&
+ !props.state.runs.some((r:Item)=>r.issue_id===parent.id)&&!props.state.workspaces.some((w:Item)=>w.issue===parent.id)
+const existing=ref(!!planned)
 const agents:Item[]=props.state.members.filter((m:Item)=>m.kind==='agent'&&m.enabled)
 const targets:Item[]=props.state.environments.filter((e:Item)=>!e.retired_at)
 const agent=ref(agents.find(a=>a.is_default)?.id??(agents.length===1?agents[0].id:0))
 const target=ref(targets.length===1?targets[0].id:0)
+const selected=computed(()=>targets.find(e=>e.id===target.value))
+const revision=ref(''),unavailable=ref(false)
+let generation=0
+async function checkTarget(){
+ const check=++generation
+ revision.value=''
+ unavailable.value=false
+ if(!target.value)return
+ try{
+   const result=await api('preview',{project,issue:parent.id,environment:target.value})
+   if(generation===check&&selected.value?.branch===result.branch)revision.value=result.head
+ }catch{if(generation===check)unavailable.value=true}
+}
+watch(target,checkTarget,{immediate:true})
 const title=ref(''),criteria=ref(''),scope=ref(''),busy=ref(false),error=ref('')
 const child=ref(0),stage=ref(0),seconds=ref(0)
-const valid=computed(()=>target.value&&agent.value&&title.value.trim()&&criteria.value.trim())
-const steps=['创建子问题','准备可写副本','启动开发']
+const valid=computed(()=>target.value&&agent.value&&(existing.value||title.value.trim()&&criteria.value.trim()))
+const steps=computed(()=>[existing.value?'转交此项':'创建子问题','准备可写副本','启动开发'])
 const key=makeId()
 let draft:Item|undefined
 function close(){
@@ -29,16 +51,18 @@ async function submit(){
  const timer=window.setInterval(()=>seconds.value++,1000)
  try{
    if(!child.value){
-     const input={action:'child',project,issue:parent.id,version:parent.version,person:agent.value,title:title.value,criteria:criteria.value,scope:scope.value,reason:'委派开发'}
+     const input=existing.value?{action:'assign',project,issue:parent.id,version:parent.version,person:agent.value,reason:'转交已确认的分工，保留原有依赖'}:{action:'child',project,issue:parent.id,version:parent.version,person:agent.value,title:title.value,criteria:criteria.value,scope:scope.value,reason:'委派开发'}
      if(!draft)draft={...input,command:key+'-child'}
      const result=await api('do',draft)
-     child.value=result.issue
+     child.value=existing.value?parent.id:result.issue
      stage.value=1
    }
    const current=await api('state',{project})
    const row=current.issues?.find((r:Item)=>r.id===child.value)
-   const upper=current.issues?.find((r:Item)=>r.id===parent.id)
-   if(current.me!==me||upper?.owner_id!==me||row?.parent_id!==parent.id||row.owner_id!==agent.value||row.state!=='active'||row.title!==title.value||row.criteria!==criteria.value||row.scope!==scope.value)
+   const parentId=existing.value?parent.parent_id:parent.id
+   const upper=current.issues?.find((r:Item)=>r.id===parentId)
+   const expected=existing.value?parent:{title:title.value,criteria:criteria.value,scope:scope.value}
+   if(current.me!==me||upper?.owner_id!==me||row?.parent_id!==parentId||row.owner_id!==agent.value||row.state!=='active'||row.title!==expected.title||row.criteria!==expected.criteria||(row.scope||'')!==(expected.scope||''))
      throw Error('任务或负责人已发生变化，请进入子问题核对。')
    const base={project,issue:child.value}
    const workspace=current.workspaces?.find((w:Item)=>w.issue===child.value)
@@ -70,23 +94,37 @@ async function submit(){
  <dialog open aria-modal="true" aria-label="委派开发" class="dev-dialog">
   <form @submit.prevent="submit">
    <div class="line"><h2><Bot/> 委派开发</h2><span class="spacer"/><button type="button" class="icon" :disabled="busy" @click="close" aria-label="关闭"><X/></button></div>
-   <p class="sub">上层问题 #{{parent.id}} · {{parent.title}}</p>
+   <div class="goal-context">
+    <b>{{parent.title}}</b>
+    <p>{{parent.criteria}}</p>
+    <small v-if="parent.scope">范围 · {{parent.scope}}</small>
+   </div>
    <div class="dev-steps">
     <template v-for="(name,k) in steps">
      <ChevronRight v-if="k"/><span :class="{now:stage===k,finished:stage>k}"><Check v-if="stage>k"/>{{name}}</span>
     </template>
    </div>
    <fieldset :disabled="busy||!!child||!!draft">
+    <label v-if="planned">委派方式<select v-model="existing"><option :value="true">转交此项，保留已有依赖</option><option :value="false">另外新建一项下级工作</option></select></label>
     <div class="dev-pickers">
      <label>开发助手<select v-model="agent"><option disabled :value="0">选择助手</option><option v-for="m in agents" :value="m.id">{{m.name}}</option></select></label>
-     <label>源码目标<select v-model="target"><option disabled :value="0">选择目标</option><option v-for="e in targets" :value="e.id">{{e.location}}</option></select></label>
+     <label>开发起点<select v-model="target"><option disabled :value="0">选择从哪里开始</option><option v-for="e in targets" :value="e.id">{{targetName(e)}}</option></select></label>
     </div>
-    <label>开发任务<input v-model.trim="title" placeholder="要解决什么问题？" required></label>
-    <label>解决标准<textarea v-model.trim="criteria" placeholder="描述复现步骤、期望行为和需要通过的检查" rows="3" required/></label>
-    <label>范围与约束<textarea v-model.trim="scope" placeholder="可修改的文件、构建命令和需要保留的行为" rows="2"/></label>
+    <div v-if="selected" class="dev-source">
+     <span>{{selected.branch==='refs/heads/main'?'从项目主干创建独立副本':'从指定分支创建独立副本'}}，不直接修改团队共用内容。</span>
+     <small v-if="revision">当前版本 {{revision.slice(0,12)}} · 以创建副本时为准</small>
+     <small v-else-if="unavailable">暂时无法核对版本，请检查目标后<button class="link" type="button" @click="checkTarget">重新读取</button></small>
+     <small v-else>正在核对起点…</small>
+    </div>
+    <p v-if="existing" class="scope-explain">你将把这项工作的负责权转给所选助手。现有验收标准与依赖会保留，不会再创建子问题。</p>
+    <template v-else>
+    <label>开发任务<input v-model.trim="title" placeholder="例如，让新成员在聊天工具中完成身份绑定" required></label>
+    <label>解决标准<textarea v-model.trim="criteria" placeholder="谁做什么，会看到什么结果？失败时应怎样处理？" rows="3" required/></label>
+    <label>范围与约束<textarea v-model.trim="scope" placeholder="首批支持哪些人和渠道？需要保留什么？本次不做什么？" rows="2"/></label>
+    </template>
    </fieldset>
    <p class="sub">确认后会启动所选助手，使用独立副本开发。采用成果、授权和写入公共分支仍需分别确认。</p>
-   <p v-if="error" class="error" role="alert">{{child?'子问题 #'+child+' 已创建。':''}}{{error}}</p>
+   <p v-if="error" class="error" role="alert">{{child?'子问题 #'+child+(existing?' 已转交。':' 已创建。'):''}}{{error}}</p>
    <div class="buttons">
     <button class="primary" :disabled="busy||!valid"><span v-if="busy" class="spin"/>{{busy?steps[stage]+' · '+seconds+' 秒':draft?'继续原任务':'确认委派并启动'}}</button>
     <button type="button" @click="close" :disabled="busy">{{child?'查看子问题':'取消'}}</button>
