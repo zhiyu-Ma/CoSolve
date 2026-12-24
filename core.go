@@ -57,6 +57,8 @@ func (a *App) command(auth Identity, c Row) Row {
 			require(c.n("version") == x.issue.n("version"), "问题已变化，请刷新后核对")
 		}
 		switch {
+		case op == "plan":
+			x.createPlan(a)
 		case op == "goal" || op == "child":
 			x.createIssue()
 		case op == "register":
