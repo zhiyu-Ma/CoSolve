@@ -73,3 +73,23 @@ func TestInternalCheckFeedback(t *testing.T) {
 	}
 	s.assert(s.one("select * from request where kind='adoption'") == nil, "independent of approval")
 }
+
+func TestHandleSelectedEvents(t *testing.T) {
+	s := setup(t)
+	s.do("child", 1, Row{"person": 1, "title": "提供方", "criteria": "通过"})
+	var ids []int64
+	for i := 0; i < 11; i++ {
+		ids = append(ids, s.do("report_progress", 2, nil).n("event"))
+	}
+	s.tx(func(tx Tx) { tx.dispatch(); tx.deliver(ids[0], 2, "notify", 0) })
+	s.deny("handle", 1, Row{"events": []int64{ids[0], 99999}})
+	s.deny("handle", 1, Row{"events": []int64{ids[0], ids[0]}})
+	s.deny("handle", 1, Row{"events": []int64{ids[0]}, "event": ids[1]})
+	s.deny("handle", 2, Row{"events": []int64{ids[1]}})
+	s.assert(s.one("select count(*) n from delivery where handled_at is not null").n("n") == 0, "invalid batch is atomic")
+	c := s.req("handle", 1, Row{"events": ids[:10]})
+	r := s.command(Identity{User: "lead"}, c)
+	s.assert(r.n("event") == s.command(Identity{User: "lead"}, c).n("event"), "batch replay")
+	s.assert(s.one("select count(*) n from delivery where receiver_id=1 and handled_at is not null").n("n") == 10, "ten explicit receipts")
+	s.assert(s.one("select * from delivery where receiver_id=1 and event_id=? and handled_at is null", ids[10]) != nil && s.one("select * from delivery where receiver_id=2 and event_id=? and handled_at is null", ids[0]) != nil, "other notifications untouched")
+}

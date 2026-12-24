@@ -1,9 +1,12 @@
 package main
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
+	"syscall"
 	"testing"
 )
 
@@ -59,12 +62,19 @@ func TestCollectArtifact(t *testing.T) {
 	pack := filepath.Join(w, ".git", "objects", "pack")
 	outside := t.TempDir()
 	check(os.Rename(pack, pack+".orig"))
-	check(os.Symlink(outside, pack))
-	s.deny("collect_artifact", 1, args)
-	files, err := os.ReadDir(outside)
-	check(err)
-	s.assert(len(files) == 0, "no write through symlink")
-	check(os.Remove(pack))
+	if err := os.Symlink(outside, pack); err != nil {
+		// ERROR_PRIVILEGE_NOT_HELD on Windows without Developer Mode.
+		if runtime.GOOS != "windows" || !errors.Is(err, syscall.Errno(1314)) {
+			t.Fatal(err)
+		}
+		t.Log("Windows lacks symlink privilege; continuing all import checks")
+	} else {
+		s.deny("collect_artifact", 1, args)
+		files, err := os.ReadDir(outside)
+		check(err)
+		s.assert(len(files) == 0, "no write through symlink")
+		check(os.Remove(pack))
+	}
 	check(os.Rename(pack+".orig", pack))
 	check(os.WriteFile(filepath.Join(w, "draft"), []byte("unfinished"), 0600))
 	git(w, "add", "draft")
@@ -74,7 +84,7 @@ func TestCollectArtifact(t *testing.T) {
 	s.assert(r["imported"] == true && r.s("ref") == ref && r.s("base") == base && strings.Contains(r.s("diff"), "design.txt"), "import receipt with base and diff")
 	s.assert(s.command(auth, c).n("event") == r.n("event") && s.do("collect_artifact", 1, args).s("ref") == ref, "command replay and repeat collection")
 	s.assert(git(w, "rev-parse", ref) == oid && git(w, "show", ref+":design.txt") == "original", "exact sealed commit available")
-	_, err = rawGit(w, "cat-file", "-t", later)
+	_, err := rawGit(w, "cat-file", "-t", later)
 	s.assert(err != nil, "later revision excluded")
 	s.assert(git(w, "rev-parse", "HEAD") == base && git(w, "symbolic-ref", "HEAD") == "refs/heads/work" && git(w, "status", "--porcelain") == before, "branch, index and worktree unchanged")
 	git(w, "reset", "--", "draft")

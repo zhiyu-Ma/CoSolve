@@ -3,7 +3,6 @@ package main
 import (
 	"encoding/json"
 	"os"
-	"path/filepath"
 	"strings"
 )
 
@@ -21,9 +20,7 @@ func (a *App) command(auth Identity, c Row) Row {
 		if pre.folder != "" {
 			os.RemoveAll(a.work(pre.folder))
 		}
-		if pre.destination != "" {
-			os.Remove(filepath.Join(a.work(pre.destination), pre.receipt.s("file")))
-		}
+
 	}()
 	a.tx(func(t Tx) {
 		op := required(c, "action")
@@ -367,7 +364,11 @@ func (x *Action) act(a *App, post *func()) {
 				x.exec("delete from dependency where consumer_id=? and provider_id=?", id, other)
 			}
 		case "subscribe", "unsubscribe", "receive", "handle":
-			x.subscription()
+			if op == "handle" && c["events"] != nil {
+				x.handleBatch()
+			} else {
+				x.subscription()
+			}
 		case "request_grant":
 			x.requestGrant()
 		case "apply":

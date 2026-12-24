@@ -82,3 +82,17 @@ func annotateHandoffs(out Row) {
 		}
 	}
 }
+
+// The action transaction rolls back the entire list on any invalid receipt.
+func (x *Action) handleBatch() {
+	var ids []int64
+	require(x.c["event"] == nil && json.Unmarshal([]byte(jsonText(x.c["events"])), &ids) == nil && len(ids) > 0 && len(ids) <= 100, "请指定一至一百条已核对的通知，不能混用单条编号")
+	seen := map[int64]bool{}
+	for _, id := range ids {
+		require(id > 0 && !seen[id], "请核对通知编号，不能重复")
+		seen[id] = true
+		x.exec(`update delivery set delivered_at=coalesce(delivered_at,unixepoch()),handled_at=coalesce(handled_at,unixepoch()),retry_at=null where project_id=? and receiver_id=? and event_id=?`, x.p, x.id, id)
+		require(x.one("select changes() n").n("n") == 1, "未找到本题通知，请重新核对")
+	}
+	x.res["event_ids"] = ids
+}

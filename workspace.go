@@ -177,7 +177,6 @@ func (a *App) preview(auth Identity, c Row) Row {
 }
 
 type prepared struct {
-	destination        string
 	folder, base, diff string
 	receipt            Row
 	sources            []Row
