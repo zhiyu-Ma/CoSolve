@@ -2,6 +2,8 @@ package main
 
 import (
 	"encoding/json"
+	"os"
+	"path/filepath"
 	"strings"
 )
 
@@ -11,6 +13,18 @@ func (a *App) command(auth Identity, c Row) Row {
 	var res Row
 	var post func()
 	pre := a.prepare(auth, c)
+	committed := false
+	defer func() {
+		if committed {
+			return
+		}
+		if pre.folder != "" {
+			os.RemoveAll(a.work(pre.folder))
+		}
+		if pre.destination != "" {
+			os.Remove(filepath.Join(a.work(pre.destination), pre.receipt.s("file")))
+		}
+	}()
 	a.tx(func(t Tx) {
 		op := required(c, "action")
 		require(auth.Key == "" || !humanDecision(op), "请提交建议，由人确认决定")
@@ -59,6 +73,8 @@ func (a *App) command(auth Identity, c Row) Row {
 			require(c.n("version") == x.issue.n("version"), "问题已变化，请刷新后核对")
 		}
 		switch {
+		case op == "delegate_task":
+			x.delegateTask(a, &post)
 		case op == "plan":
 			x.createPlan(a)
 		case op == "goal" || op == "child":
@@ -77,6 +93,7 @@ func (a *App) command(auth Identity, c Row) Row {
 		}
 		res = t.finish(x.event, x.res)
 	})
+	committed = true
 	if post != nil {
 		post()
 	}
@@ -299,6 +316,9 @@ func (x *Action) act(a *App, post *func()) {
 	default:
 		require(owner || (op == "apply" || op == "request_grant") && x.run == 0 && x.writer(c.n("artifact")) == x.me, "仅当前问题负责人可以操作")
 		switch op {
+		case "collect_artifact":
+			require(x.pre.receipt != nil, "缺少领取记录")
+			x.res = x.pre.receipt
 		case "report_progress":
 			required(c, "reason")
 			due := c.n("next")
@@ -319,6 +339,9 @@ func (x *Action) act(a *App, post *func()) {
 			if kind == "artifact" {
 				if c.n("git") == 1 {
 					a.snapshot(x, n, post)
+					if len(x.pre.sources) > 0 {
+						x.res["sources"] = x.pre.sources
+					}
 				}
 				x.up("adoption", Row{"artifact": n})
 				x.enqueueCheck(n)

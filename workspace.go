@@ -176,24 +176,37 @@ func (a *App) preview(auth Identity, c Row) Row {
 	return res
 }
 
-type prepared struct{ folder, base, diff string }
+type prepared struct {
+	destination        string
+	folder, base, diff string
+	receipt            Row
+	sources            []Row
+}
 
 func (a *App) prepare(auth Identity, c Row) prepared {
 	var out prepared
+	ready := false
+	defer func() {
+		if !ready && out.folder != "" {
+			os.RemoveAll(a.work(out.folder))
+		}
+	}()
 	if c.s("action") == "child" && c.n("integration") != 0 {
 		a.checkIntegration(auth, c)
 		return out
 	}
-	if !(c.s("action") == "workspace" || c.s("action") == "save_note" && c.n("git") == 1) {
+	op := c.s("action")
+	if !(op == "delegate_task" || op == "collect_artifact" || op == "workspace" || c.s("action") == "save_note" && c.n("git") == 1) {
 		return out
 	}
 	var d Target
 	var w Row
 	var source Row
+	var receipts []Row
 	var skip bool
 	a.tx(func(t Tx) {
 		x := t.bind(auth, c.n("project"))
-		if t.has("select 1 from activity where actor_id=? and run_id is ? and command_id=?", x.me, null(x.run), c.s("command")) {
+		if t.has("select 1 from activity where project_id=? and actor_id=? and run_id is ? and command_id=?", x.p, x.me, null(x.run), c.s("command")) {
 			skip = true
 			return
 		}
@@ -201,10 +214,29 @@ func (a *App) prepare(auth Identity, c Row) prepared {
 		x.issue = t.one("select * from issue where id=? and project_id=?", x.id, x.p)
 		require(x.issue != nil && x.issue.n("version") == c.n("version") && x.issue.s("state") != "terminated", "请刷新问题")
 		w = t.one("select * from workspace where issue=?", x.id)
-		if c.s("action") == "workspace" {
+		x.c = c
+		if op == "delegate_task" || op == "collect_artifact" {
+			require(len(required(c, "command")) <= 160 && len(c.s("command")) <= 160, "请检查命令编号")
+		}
+		if op == "delegate_task" {
+			require(x.owns(x.id) && c.n("integration") == 0 && (c.s("mode") == "write" || c.s("mode") == "read"), "需要负责人指定工作区模式")
+			require(x.has("select 1 from participant where project_id=? and id=? and enabled and kind='agent'", x.p, c.n("person")), "请选择可用助手")
+			required(c, "title")
+			required(c, "scope")
+			required(c, "criteria")
+			required(c, "reason")
+			d = t.bound(x.p, c.n("environment"))
+			return
+		}
+		if op == "collect_artifact" {
+			out.receipt = x.collectionSource(w)
+			return
+		}
+		if op == "workspace" {
 			require((x.owns(x.id) || x.upper()) && w == nil && !t.has("select 1 from run where issue_id=? and ended_at is null", x.id), "请检查权限、工作区与运行状态")
 			d = t.bound(x.p, c.n("environment"))
 		} else {
+			receipts = t.all(`select max(id) receipt,json_extract(result,'$.provider') provider,json_extract(result,'$.artifact') artifact,json_extract(result,'$.oid') oid from activity where project_id=? and issue_id=? and kind='collect_artifact' and json_extract(result,'$.environment')=? group by artifact,provider,oid`, x.p, x.id, w.n("environment"))
 			require(x.owns(x.id) && w.s("mode") == "write" && c.s("kind") == "artifact", "需要可写工作区和成果版本")
 		}
 		if id := t.one("select json_extract(result,'$.integration') source from activity where project_id=? and issue_id=? and kind='child'", x.p, x.id).n("source"); id != 0 {
@@ -219,7 +251,10 @@ func (a *App) prepare(auth Identity, c Row) prepared {
 	if skip {
 		return out
 	}
-	if d.Repo != "" {
+	if op == "collect_artifact" {
+		a.exportBundle(w, out.receipt)
+		out.destination = w.s("folder")
+	} else if d.Repo != "" {
 		out.folder = token()
 		out.base = a.checkout(d, c.n("environment"), out.folder)
 		if source != nil {
@@ -229,7 +264,9 @@ func (a *App) prepare(auth Identity, c Row) prepared {
 		}
 	} else {
 		out.diff = a.importCommit(w, required(c, "evidence"))
+		out.sources = a.includedSources(w, c.s("evidence"), receipts)
 	}
+	ready = true
 	return out
 }
 func (a *App) workspace(x *Action, post *func()) {
