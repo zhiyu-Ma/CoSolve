@@ -1,0 +1,53 @@
+[rules]
+PASS six request types, role boundaries, completed/cancelled, follow-ups, permission deduplication, review and incident handling
+PASS short claims separated from appended evidence without discarding qualification
+PASS latest overview without a readable quote cannot revive older claims or unaccepted suggestions
+
+[meaning]
+PASS mixed human and technical text, no repeated history, search by prior evidence, context and terminated issue
+PASS two users, stale conclusion + decision = two tasks, no side effects, recheck removes only its own task, closed link read-only
+
+[return]
+PASS return ed2179b8f3f5 desktop, mobile, nested progress, one request, one notification, one wake 16
+PASS frozen batch 10 incoming 3 read state member 1 = 0, member 2 = 13 open request unchanged, no runs
+
+[cycle]
+PASS plain summary + full evidence, explicit selection, personal count 1 -> 1 -> 1 -> 0, grant, apply, history, next workspace ed2179b8f3f5fe8bd8d6c3743fc887274cf10df7
+
+[browser]
+PASS matching permission request counted once, continuation restored
+PASS Git review, grant, apply
+PASS replay, exact receipt and grant, 320px
+PASS declined candidate replay, re-entry, grant revocation
+PASS adopted version switch, previous receipt and exact apply form
+PASS exact review, moved and unavailable ref, 390px, access, project and revision isolation
+PASS cross-goal read isolation and project switch
+PASS graphs: tree paths, filtering, folding, pan, zoom, cross-goal links, direction, read-only example and mobile
+PASS delegation: lost child and workspace replies, a single task and checkout, intercepted start
+PASS focus 1440 { x: 542.390625, y: 393.421875, width: 225.53125, height: 57 }
+PASS focus 390 { x: 212.8515625, y: 427, width: 126.578125, height: 48 }
+PASS focus 320 { x: 174.2265625, y: 427, width: 100.921875, height: 48 }
+PASS mixed business text, restrictions, adopted fallback, folded technical sources
+PASS history search, plain summary, original text and feedback
+PASS 320x680 multi-result focus, labeled selection, expired URL and deliberate switch
+PASS browser, two isolated sessions, narrow viewport, invite, adoption, project isolation
+
+[check]
+knowledge-390 390/844/0/5/1712
+PASS three entries, real history, search, three sizes, closed request, project isolation
+PASS no write calls, unchanged selections, grants and applications
+
+[linux]
+PASS branch updated while service still runs 7ff2a83a0d43
+PASS independent transition 7ff2a83a0d438182158732ba4a2b50a22d27cd78 -> ed2179b8f3f5fe8bd8d6c3743fc887274cf10df7 history preserved, next workspace at selected revision
+PASS same-page service change with the original receipt intact
+
+[go]
+ok  	cosolve	73.476s
+
+[live]
+PASS upgraded, applied once, temporary grant revoked
+home-390 390/844/0/0/234
+knowledge-390 390/844/0/5/1914
+PASS three entries, real history, search, three sizes, closed request, project isolation
+PASS no write calls, unchanged selections, grants and applications
