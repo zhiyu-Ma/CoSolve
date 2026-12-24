@@ -18,7 +18,7 @@ import './human.css'
 import Dependencies from './Dependencies.vue'
 import {indexProject,progressAction,matches as matchesIssue,providerOptions} from './relations'
 import {Bot,ArrowRight,ChevronDown,Waypoints,ClipboardCheck,Inbox,Settings2,Layers,ChevronRight,UserRound,Clock3,Plus,LogOut,CheckCircle2,ArrowUpRight,X,History,BookOpen,FolderGit2,Activity} from 'lucide-vue-next'
-import {applicationStep,covers,writerFor,type Item,api,makeId,label,dt,parse,find,recent,permissions,forms,fields} from './model'
+import {applicationStep,covers,matchingGrants,writerFor,type Item,api,makeId,label,dt,parse,find,recent,permissions,forms,fields} from './model'
 import './style.css'
 const RelationView=defineAsyncComponent(()=>import('./RelationView.vue'))
 const nav=[{page:0,name:'待我处理',icon:Inbox},{page:4,name:'关系图',icon:Waypoints},{page:2,name:'认知',icon:BookOpen}]
@@ -216,13 +216,13 @@ watch(()=>req.value?.id,id=>{
  if(page.value===0&&form.value.issue&&op.value)op.value=''
 })
 watch([pid,()=>i.value.id,()=>req.value?.id,rid,page],resetSelection,{immediate:true})
-const taskNote=computed(()=>req.value?.follow?.note||review.value)
+const taskNote=computed(()=>req.value?.follow?.note||review.value||(req.value?.kind==='grant'&&artifact(req.value)))
 const summary=computed(()=>{
  const r=req.value!
  if(r.kind==='incident')return r.run.phase==='failed'?'助手运行失败，请核对原因后决定是否重新启动。':'暂时无法确认助手是否仍在运行，请先核查。'
  if(r.kind==='recheck')return '要求已调整，请复核之前的结论。'+(opening(i.value.criteria)||'')
  if(r.kind==='grant'){
-   const related=follow.value.find(f=>f.executor.id===r.issue_id&&f.env.id===r.environment_id&&r.operation==='apply'&&f.env.branch===r.resource)
+   const related=follow.value.find(f=>covers(r,f.id)&&f.executor.id===r.issue_id&&f.env.id===r.environment_id&&r.operation==='apply'&&f.env.branch===r.resource)
    if(related)return opening(related.note.body)||issue(related.note.issue_id)?.title
  }
  if(taskNote.value)return issue(taskNote.value.issue_id)?.title
@@ -244,9 +244,6 @@ const scopedNote=computed(()=>find(all('notes'),form.value.forNote))
 function applyStep(n:Item){
  if(writerFor(s.value,i.value,n.id)!==me.value||!snap(n.id)||liveFor(n.id))return
  show('scopePreview',{forNote:n.id})
-}
-function matchingGrants(state:Item,executor:number,environment:number,branch:string,id:number){
- return state.grants.filter((g:Item)=>covers(g,id)&&g.issue_id===executor&&g.valid&&g.operation==='apply'&&g.environment_id===environment&&g.resource===branch)
 }
 function scopeFingerprint(data:Item,id:number,executor:number){
  const target=data.snapshots.find((r:Item)=>r.artifact===id)
@@ -276,7 +273,7 @@ async function confirmScope(renew=false){
    const branch=find(all('environments'),environment)!.branch
    const grants=matchingGrants(s.value,original.issue,environment,branch,original.forNote)
    const scope={environment,forNote:original.forNote}
-   if(grants.length&&!renew)show('apply',{...scope,artifact:original.forNote,grant:(grants.find((g:Item)=>g.artifact)||grants[0]).id})
+   if(grants.length&&!renew)show('apply',{...scope,artifact:original.forNote,grant:grants[0].id})
    else {
      const v=await api('preview',{project:pid.value,issue:original.issue,environment})
      if(op.value!=='scopePreview'||form.value!==original||v.branch!==branch||!v.head)return

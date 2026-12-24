@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import {computed} from 'vue'
-import {writerFor,find,dt,type Item} from './model'
+import {matchingGrants,writerFor,find,dt,type Item} from './model'
 import {targetName} from './stage'
 const p=defineProps<{state:Item,note:Item,executor:Item}>()
 defineEmits<{proceed:[renew?:boolean],close:[]}>()
 const snapshot=computed(()=>p.state.snapshots.find((r:Item)=>r.artifact===p.note.id))
 const env=computed(()=>find(p.state.environments,snapshot.value?.environment))
-const grants=computed(()=>p.state.grants.filter((g:Item)=>g.valid&&(!g.artifact||g.artifact===p.note.id)&&g.issue_id===p.executor.id&&g.environment_id===env.value?.id&&g.operation==='apply'&&g.resource===env.value?.branch).sort((a:Item,b:Item)=>Number(!!b.artifact)-Number(!!a.artifact)))
+const grants=computed(()=>matchingGrants(p.state,p.executor.id,env.value?.id,env.value?.branch,p.note.id))
 const canGrant=computed(()=>p.state.me===p.state.project.creator_id||p.state.permissions.some((a:Item)=>a.person_id===p.state.me&&a.action==='grant_resources'))
 </script>
 <template>
@@ -21,7 +21,7 @@ const canGrant=computed(()=>p.state.me===p.state.project.creator_id||p.state.per
     <dt>写入位置</dt><dd>{{targetName(env)}}<small>{{env.branch}}</small></dd>
     <dt>允许操作</dt><dd>{{grants.length&&!grants[0].artifact?'已有分支授权，可在原范围内重复使用。':'只允许这位执行人写入选定成果一次。目标变化须重新核对，写入后自动收权。'}}</dd>
     <template v-if="grants.length">
-     <dt>已获权限</dt><dd><div v-for="g in grants" :key="g.id"> #{{g.id}} · {{g.artifact?'本次有效':'可重复使用'}} · {{g.expires_at?dt(g.expires_at)+' 到期':'无固定到期时间'}} · {{g.can_delegate?'可下放':'不可下放'}}</div></dd>
+     <dt>本次使用</dt><dd>#{{grants[0].id}} · {{grants[0].artifact?'仅一次':'可重复使用'}} · {{grants[0].expires_at?dt(grants[0].expires_at)+' 到期':'无固定到期时间'}} · {{grants[0].can_delegate?'可下放':'不可下放'}}</dd>
     </template>
     <template v-else><dt>建议期限</dt><dd>30 分钟，最长 24 小时。不可下放。</dd></template>
   </dl>

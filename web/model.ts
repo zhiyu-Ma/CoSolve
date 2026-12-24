@@ -25,6 +25,10 @@ export function covers(g:Item,artifact?:number){
  const bound=g.artifact||(g.kind==='grant'&&g.details?parse(g.details).artifact:0)
  return !bound||bound===artifact
 }
+export function matchingGrants(state:Item,executor:number,environment:number,branch:string,id:number){
+ return state.grants.filter((g:Item)=>covers(g,id)&&g.issue_id===executor&&g.valid&&g.operation==='apply'&&g.environment_id===environment&&g.resource===branch)
+   .sort((a:Item,b:Item)=>Number(!!b.artifact)-Number(!!a.artifact)||b.id-a.id)
+}
 export function writerFor(state:Item,executor:Item|undefined,id:number){
  if(!executor)return
  if(find(state.members,executor.owner_id)?.kind!=='agent')return executor.owner_id

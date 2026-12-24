@@ -235,6 +235,23 @@ test('核对授权范围后取消，不产生写入',async t=>{
   await preview.waitFor({state:'hidden'})
 })
 
+test('多次核对优先使用当前成果最新单次授权，其他版本和旧分支权限不混用',async t=>{
+  const s=data(true)
+  const common={issue_id:1,environment_id:1,operation:'apply',resource:branch,valid:1}
+  s.grants.push({...common,id:50,artifact:12,expected:'c'.repeat(40)},
+    {...common,id:51,artifact:12,expected:'a'.repeat(40)},
+    {...common,id:52,artifact:13},{...common,id:53})
+  const {p,open,writes}=await desktop(t,s,()=>({json:{stage:'applied'}}))
+  await open()
+  await button(p.locator('.decision'),/核对授权/).click()
+  assert.match(await p.locator('dialog').innerText(),/#51 · 仅一次/)
+  await button(p,'去核对写入').click()
+  await p.locator('dialog pre').waitFor()
+  assert.deepEqual(writes,[])
+  await Promise.all([p.waitForResponse(r=>r.url().endsWith('/api/do')),p.locator('dialog .primary').click()])
+  assert.deepEqual(writes.map(w=>[w.action,w.artifact,w.grant,w.expected]),[['apply',12,51,'a'.repeat(40)]])
+})
+
 test('关系图区分待授权与已写入',async t=>{
   const s=data(true), {p,open}=await desktop(t,s)
   await open(4,2)
