@@ -32,7 +32,7 @@ if(desktop){
  execFileSync(local?localGo:'go',['build','-buildvcs=false','-o',bin,'.'],{env,stdio:'inherit',windowsHide:true})
 }
 const config=join(temp,'trial.json')
-writeFileSync(config,JSON.stringify({targets:{},profiles:{}}))
+writeFileSync(config,JSON.stringify({targets:{},profiles:{draftTest:{image:'fixture'}}}))
 const env={...process.env,COLLAB_CONFIG:config,GIT_CONFIG_GLOBAL:devNull,GIT_CONFIG_NOSYSTEM:'1'}
 const args=['-data',join(temp,'isolated')]
 const out=join(temp,'screens')
@@ -276,6 +276,84 @@ try{
    assert.equal(await page.locator('.wire.dependency').count(),2)
    assert.equal((await state()).requests.find(q=>q.id===ticket.request).stage,'open')
    console.log('PASS three levels, simultaneous parent and sibling dependencies, focused and global links, blocked to resolved to unlinked')
+ }
+ if(desktop){
+   const target=(await act('goal',0,{title:'支持接入各种 IM',criteria:'在测试租户完成收发并核对身份。',person:1})).issue
+   await page.goto(url+'/#1/1/'+target+'/0/0')
+   await page.reload()
+   const button=name=>page.getByRole('button',{name,exact:true})
+   await button('拆解目标').click()
+   await page.getByLabel('首批渠道或对象').fill('飞书、企业微信')
+   await button('生成拆解草案').click()
+   await button('预览分工').click()
+   await shot('draft-preview')
+   await page.locator('.planner').getByText('取消',{exact:true}).click()
+   assert.equal((await state()).issues.filter(i=>i.parent_id===target).length,0)
+   await button('拆解目标').click()
+   await page.getByLabel('首批渠道或对象').fill('飞书、企业微信')
+   await button('生成拆解草案').click()
+   const parts=page.locator('.draft-part')
+   assert.equal(await parts.count(),5)
+   await parts.nth(2).getByLabel('标题',{exact:true}).fill('飞书试点')
+   await parts.first().getByText(/需要哪些交付/).click()
+   const box=parts.first().getByRole('checkbox').first()
+   await box.check()
+   assert(await button('预览分工').isDisabled())
+   await box.uncheck()
+   await button('预览分工').click()
+   let attempts=0
+   await page.route('**/api/do',async r=>{
+     if(r.request().postDataJSON().action!=='plan')return r.continue()
+     attempts++
+     if(attempts===1){const response=await r.fetch();assert(response.ok());return r.abort()}
+     await r.continue()
+   })
+   await button('确认创建分工与依赖').click()
+   await button('重试同一清单').click()
+   await page.locator('.map-node[data-node="'+target+'"]').waitFor()
+   await page.unroute('**/api/do')
+   const after=await state()
+   const kids=after.issues.filter(i=>i.parent_id===target)
+   assert.equal(kids.length,5)
+   assert(kids.some(i=>i.title==='飞书试点'))
+   const edges=after.deps.filter(d=>kids.some(i=>i.id===d.consumer_id))
+   assert.equal(edges.length,5)
+   assert.equal(attempts,2)
+   assert(edges.every(d=>d.reason&&kids.some(i=>i.id===d.provider_id)))
+   assert.equal(after.runs.length,0)
+   await button('全部依赖').click()
+   await shot('planned')
+   console.log('PASS plan: cancellation, cycle, edit, lost response, exact retry, five children and five links, no runs')
+   // Use real assignment and graph state, but stop before provisioning or running a container.
+   await act('agent',0,{name:'验收助手',ref:'draftTest'})
+   const chosen=kids.find(i=>i.title==='飞书试点')
+   const calls=[]
+   await page.route('**/api/state',async r=>{
+     const response=await r.fetch(),json=await response.json()
+     json.environments=[{id:99,location:'sandbox',branch:'refs/heads/main'}]
+     await r.fulfill({response,json})
+   })
+   await page.route('**/api/preview',r=>r.fulfill({json:{branch:'refs/heads/main',head:'b'.repeat(40)}}))
+   await page.route('**/api/do',async r=>{
+     const data=r.request().postDataJSON()
+     calls.push(data.action)
+     if(data.action==='assign'&&data.issue===chosen.id)return r.continue()
+     return r.fulfill({status:409,json:{error:'演练在准备环境前结束'}})
+   })
+   await page.goto(url+'/#1/1/'+chosen.id+'/0/0')
+   await page.reload()
+   await button('委派开发').click()
+   await page.locator('.dev-dialog').getByText('转交此项',{exact:true}).waitFor()
+   await shot('handoff')
+   await button('确认委派并启动').click()
+   await page.locator('.dev-dialog').getByText(/演练在准备环境前结束/).waitFor()
+   assert.deepEqual(calls,['assign','workspace'])
+   const final=await state()
+   assert.equal(final.issues.length,after.issues.length)
+   assert.equal(final.issues.find(i=>i.id===chosen.id).owner_id,final.members.find(m=>m.kind==='agent').id)
+   assert.deepEqual(final.deps,after.deps)
+   assert.equal(final.runs.length,0)
+   console.log('PASS assigned existing plan item, no nested duplicates, dependency ids retained, stopped before workspace')
  }
  assert.deepEqual(failures,[])
  console.log('PASS mixed human and technical text, no repeated history, search by prior evidence, context and terminated issue')
