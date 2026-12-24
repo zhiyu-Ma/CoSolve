@@ -1,0 +1,109 @@
+CoSolve 2026-12-24   W18 / W22   Candidate #78   294abefc01379235b73daf5e17ba2a7725bb43a8
+Base #64   6d1070932d5bbab09f88f45782229f57141b4b2f
+Windows SHA-256   282443d6b2833f6ddcf5564325a7638409cecae0780487254fcb7a60b6d23f60
+PASS matched 20 candidate files to the development tree
+PASS independent platform verification, event 388 for artifact #78, request 16
+PASS self-development #23, #24, #25, #26 resolved. 5 dependencies. Inputs #69, #71, #72.
+PASS separate platform exercise, 4 components and 1 journey, 9 links, snapshots 5, 8, 11, 15, 18.
+No deployment or real IM contact in these tests.
+First Windows browser run hit a 15 s timeout waiting for the intercepted launch. Complete rerun below.
+
+node78
+✔ 仅有关联、订阅和退出 (2.5928ms)
+✔ 解除 (0.2633ms)
+✔ 未知快照 (0.1336ms)
+✔ 缺端点 (0.1055ms)
+✔ 项目隔离 (0.1753ms)
+✔ 暂停 (0.1359ms)
+✔ 终止 (0.1206ms)
+✔ 需要方已解决 (0.0967ms)
+✔ 旧结论 (0.1636ms)
+✔ 无版本 (0.2567ms)
+✔ 当前结论 (0.198ms)
+✔ 非现负责人 (0.4389ms)
+✔ 否定 (0.0954ms)
+✔ 不同编号 (0.05ms)
+✔ 已唤醒 (0.0573ms)
+✔ 普通通知 (0.1017ms)
+✔ 旧报告 (0.0588ms)
+✔ 重新建边 (0.0333ms)
+✔ 改要求 (0.0291ms)
+✔ 换人后转回 (0.0283ms)
+✔ 明确阻塞仅限指定方向和对端，保留依据 (0.2068ms)
+✔ summary reads the right run, includes the last limitation, and cannot inherit a different check (6.4246ms)
+✔ handoff, review, permission and writes do not imply a deployment (1.8201ms)
+✔ draft accepts edited dependencies, refuses loops and handles non-IM subjects (1.4407ms)
+✔ 122 characters survive sentence breaks, longer text and technical conditions stay reviewable (1.0626ms)
+✔ brief and map follow only the latest exact check, including interrupted retries (1.2549ms)
+✔ tree filtering retains only matching issues and their ancestors (1.0925ms)
+✔ reciprocal and cyclic dependencies preserve direction and do not change the tree (30.004ms)
+✔ leaf stacking separates cards and keeps all visible parent edges in two orientations (9.9075ms)
+✔ overlay preserves the tree and omits hidden endpoints (1.9409ms)
+✔ empty, isolated, and deep branches stay navigable (98.0064ms)
+✔ collapsed cross-goal endpoints keep identity and point to the visible ancestor (1.2862ms)
+ℹ pass 32
+ℹ fail 0
+
+journey78
+✔ 待办可进入同一成果的问题页和关系图 (10377.4216ms)
+✔ 桌面待办与采用后续办均保留第 122 字的限制 (8285.9283ms)
+✔ 核对授权范围后取消，不产生写入 (18397.2058ms)
+✔ 关系图区分待授权与已写入 (9693.1311ms)
+✔ 完整刷新能识别同一版本的复验结果 (4922.4964ms)
+✔ 采用弹窗保留理由，194 秒后到达的复验回执停止计时 (10776.5006ms)
+✔ 草案取消无写入，提交后未收到回执只重试同一清单 (5356.3751ms)
+ℹ pass 7
+ℹ fail 0
+
+desktop78
+PASS desktop inbox, knowledge and hierarchy without dependencies
+PASS choosing second provider, cancel without recording, block only that edge, resume without unlinking
+PASS three levels, simultaneous parent and sibling dependencies, focused and global links, blocked to resolved to unlinked
+PASS plan: cancellation, cycle, edit, lost response, exact retry, five children and five links, no runs
+PASS assigned existing plan item, no nested duplicates, dependency ids retained, stopped before workspace
+PASS mixed human and technical text, no repeated history, search by prior evidence, context and terminated issue
+PASS two users, stale conclusion + decision = two tasks, no side effects, recheck removes only its own task, closed link read-only
+
+browser78b
+PASS matching permission request counted once, continuation restored
+PASS Git review, grant, apply
+PASS replay, exact receipt and grant, 320px
+PASS declined candidate replay, re-entry, grant revocation
+PASS adopted version switch, previous receipt and exact apply form
+PASS exact review, moved and unavailable ref, 390px, access, project and revision isolation
+PASS cross-goal read isolation and project switch
+PASS graph progress: cancel, stale provider, report, recovery, permissions and sibling links
+PASS desktop dependencies
+PASS graphs: tree paths, filtering, folding, pan, zoom, cross-goal links, direction, read-only example and mobile
+PASS delegation: lost child and workspace replies, a single task and checkout, intercepted start
+PASS focus 1440 { x: 542.390625, y: 393.421875, width: 225.53125, height: 57 }
+PASS focus 390 { x: 212.8515625, y: 427, width: 126.578125, height: 48 }
+PASS focus 320 { x: 174.2265625, y: 473, width: 100.921875, height: 48 }
+PASS mixed business text, restrictions, adopted fallback, folded technical sources
+PASS history search, plain summary, original text and feedback
+PASS 320x680 multi-result focus, labeled selection, expired URL and deliberate switch
+PASS edited plan, cancelled draft, lost receipt, two real dependency edges
+PASS simulated original issue delegation, lost workspace/start replies and elapsed time
+PASS browser, two isolated sessions, narrow viewport, invite, adoption, project isolation
+
+multi78
+PASS 115 乙可按时间 no mixed evidence / verification
+PASS 15 绑定 no mixed evidence / verification
+PASS 115 乙可按时间 no mixed evidence / verification
+PASS first-ever check finished during dialog, input kept
+
+replay78
+PASS evidence #67, live verification changed to passed, draft text intact
+PASS preview only, cancel, explicit go to grant, branch locked, expiry prefilled
+PASS zero writes or external calls
+
+tree1
+PASS live subtree 5 nodes 5 links zero writes
+
+linux294abefc
+PASS branch updated while service still runs 6d1070932d5b
+PASS independent transition 6d1070932d5bbab09f88f45782229f57141b4b2f -> 294abefc01379235b73daf5e17ba2a7725bb43a8 history preserved, next workspace at selected revision
+PASS same-page service change with the original receipt intact
+
+report78
+PASS nine views, local links and original images, no overflow

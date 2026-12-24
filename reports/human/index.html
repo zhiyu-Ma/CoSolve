@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CoSolve · 从目标到决定</title>
+<style>
+*{box-sizing:border-box}body{background:#f5f7fc;color:#182747;font:15px/1.6 "Microsoft YaHei",sans-serif;max-width:1320px;margin:0 auto;padding:24px 4vw}header,nav{display:flex;align-items:center;flex-wrap:wrap;gap:6px}header{justify-content:space-between;color:#536481;margin-bottom:18px}header b{font-size:19px;color:#283968}a{color:#354bc5;text-decoration:none}nav a{padding:7px 13px;white-space:nowrap;border-radius:9px;color:#344569}a:hover{color:#142ebd;background:#e5ebfd}nav{background:white;padding:7px;border:1px solid #dee4f2;border-radius:14px}h1{font-size:24px;margin:22px 0 4px}p{margin:0 0 16px;color:#50617d}article{display:none}article:target,main:not(:has(:target)) article:first-child{display:block}img{display:block;width:100%;border:1px solid #dae2f0;border-radius:14px;box-shadow:0 8px 32px #253b6009}
+body:has(#pending:target) a[href="#pending"],body:has(#graph:target) a[href="#graph"],body:has(#scope:target) a[href="#scope"],body:has(#draft-preview:target) a[href="#draft-preview"],body:has(#planned:target) a[href="#planned"],body:has(#handoff:target) a[href="#handoff"],body:has(#running:target) a[href="#running"],body:has(#tree:target) a[href="#tree"],body:has(#lab:target) a[href="#lab"],body:not(:has(:target)) nav a:first-child{background:#4057dc;color:#fff}
+html{scroll-padding-top:190px}
+</style>
+<header><b>CoSolve　·　从目标到决定</b><span>桌面验收快照　/　<a href="http://127.0.0.1:8181/#2/4/23/0/0">查看本轮实时分工 ↗</a></span></header>
+<nav><a href="#pending">待我处理</a><a href="#graph">交付阶段</a><a href="#scope">授权核对</a><a href="#draft-preview">目标拆解</a><a href="#planned">确认分工</a><a href="#handoff">转交助手</a><a href="#running">运行进展</a><a href="#tree">本轮自举</a><a href="#lab">隔离开发</a></nav>
+<main><article id="pending"><h1>先看功能和使用限制</h1><p>回放 IM 现有记录。业务结论、独立复验和限制分开读，验证明细留在同一页。　<a href="pending.png">查看原图 ↗</a></p><a href="pending.png"><img alt="待我处理页面" src="pending.png"></a></article>
+<article id="graph"><h1>知道谁完成了工作，还差谁决定</h1><p>同一份 IM 交付已采用，仍待授权。写入成功也要另行核实上线。　<a href="graph.png">查看原图 ↗</a></p><a href="graph.png"><img alt="交付阶段页面" src="graph.png"></a></article>
+<article id="scope"><h1>先看会授予什么权限</h1><p>只读核对页列出对象、位置和有效期。点击去授权后才进入表单，写入要另行确认。　<a href="scope.png">查看原图 ↗</a></p><a href="scope.png"><img alt="授权核对页面" src="scope.png"></a></article>
+<article id="draft-preview"><h1>先讨论分工，再启动开发</h1><p>临时项目实测。编辑分工和依赖后核对整份清单，取消草案不会写入。　<a href="draft-preview.png">查看原图 ↗</a></p><a href="draft-preview.png"><img alt="目标拆解页面" src="draft-preview.png"></a></article>
+<article id="planned"><h1>五项工作和五条依赖一次建立</h1><p>在临时项目里模拟提交后回执丢失。重试后没有重复建立分工，也没有自动启动助手。　<a href="planned.png">查看原图 ↗</a></p><a href="planned.png"><img alt="确认分工页面" src="planned.png"></a></article>
+<article id="handoff"><h1>把原任务交出去</h1><p>临时项目实测。转交保留原有依赖和任务编号，测试在准备副本前停止。　<a href="handoff.png">查看原图 ↗</a></p><a href="handoff.png"><img alt="转交助手页面" src="handoff.png"></a></article>
+<article id="running"><h1>等待时知道上次发生了什么</h1><p>用记录回放运行到 8 分 12 秒的场景。只显示真实事件和经过的时间，未推测未上报的进展。　<a href="running.png">查看原图 ↗</a></p><a href="running.png"><img alt="运行进展页面" src="running.png"></a></article>
+<article id="tree"><h1>三项独立验收如何协作</h1><p>8181 自研项目运行期间的只读快照，单独呈现本轮分工。实线是上下级，虚线指向需要的交付。　<a href="tree.png">查看原图 ↗</a></p><a href="tree.png"><img alt="本轮自举页面" src="tree.png"></a></article>
+<article id="lab"><h1>四项实现和一项联合回归</h1><p>隔离项目实际记录。集成任务需要五份交接，跨页回归还需分别核对四个模块。　<a href="lab.png">查看原图 ↗</a></p><a href="lab.png"><img alt="隔离开发页面" src="lab.png"></a></article></main></html>
