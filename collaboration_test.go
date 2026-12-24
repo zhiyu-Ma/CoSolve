@@ -3,6 +3,7 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -46,20 +47,37 @@ func TestCollectArtifact(t *testing.T) {
 		return s.do("save_note", i, Row{"kind": "artifact", "git": 1, "key": "code", "body": "已测", "evidence": hash})
 	}
 	n := save(2, oid).n("note")
-	save(2, commitFile(path(2), "later"))
+	later := commitFile(path(2), "later")
+	save(2, later)
 	s.do("recycle", 2, Row{"confirm": base})
 	args := Row{"provider": 2, "artifact": n, "expected": base}
 	s.deny("collect_artifact", 1, args)
 	args["expected"] = oid
 	c := s.req("collect_artifact", 1, args)
 	auth := Identity{User: "lead"}
-	r := s.command(auth, c)
-	s.assert(r.s("file") != "" && s.command(auth, c).s("file") == r.s("file"), "replay returns same file")
 	w := path(1)
-	git(w, "bundle", "verify", r.s("file"))
-	git(w, "fetch", "./"+r.s("file"), r.s("ref"))
-	check(os.Remove(filepath.Join(w, r.s("file"))))
-	s.assert(git(w, "rev-parse", "FETCH_HEAD") == oid && git(w, "rev-parse", "HEAD") == base, "exact sealed version without checkout")
+	pack := filepath.Join(w, ".git", "objects", "pack")
+	outside := t.TempDir()
+	check(os.Rename(pack, pack+".orig"))
+	check(os.Symlink(outside, pack))
+	s.deny("collect_artifact", 1, args)
+	files, err := os.ReadDir(outside)
+	check(err)
+	s.assert(len(files) == 0, "no write through symlink")
+	check(os.Remove(pack))
+	check(os.Rename(pack+".orig", pack))
+	check(os.WriteFile(filepath.Join(w, "draft"), []byte("unfinished"), 0600))
+	git(w, "add", "draft")
+	before := git(w, "status", "--porcelain")
+	r := s.command(auth, c)
+	ref := "refs/cosolve/" + oid
+	s.assert(r["imported"] == true && r.s("ref") == ref && r.s("base") == base && strings.Contains(r.s("diff"), "design.txt"), "import receipt with base and diff")
+	s.assert(s.command(auth, c).n("event") == r.n("event") && s.do("collect_artifact", 1, args).s("ref") == ref, "command replay and repeat collection")
+	s.assert(git(w, "rev-parse", ref) == oid && git(w, "show", ref+":design.txt") == "original", "exact sealed commit available")
+	_, err = rawGit(w, "cat-file", "-t", later)
+	s.assert(err != nil, "later revision excluded")
+	s.assert(git(w, "rev-parse", "HEAD") == base && git(w, "symbolic-ref", "HEAD") == "refs/heads/work" && git(w, "status", "--porcelain") == before, "branch, index and worktree unchanged")
+	git(w, "reset", "--", "draft")
 	s.assert(save(1, base)["sources"] == nil, "receipt alone does not claim inclusion")
 	git(w, "merge", "--ff-only", oid)
 	delivered := save(1, oid)

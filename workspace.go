@@ -236,7 +236,7 @@ func (a *App) prepare(auth Identity, c Row) prepared {
 			require((x.owns(x.id) || x.upper()) && w == nil && !t.has("select 1 from run where issue_id=? and ended_at is null", x.id), "请检查权限、工作区与运行状态")
 			d = t.bound(x.p, c.n("environment"))
 		} else {
-			receipts = t.all(`select max(id) receipt,json_extract(result,'$.provider') provider,json_extract(result,'$.artifact') artifact,json_extract(result,'$.oid') oid from activity where project_id=? and issue_id=? and kind='collect_artifact' and json_extract(result,'$.environment')=? group by artifact,provider,oid`, x.p, x.id, w.n("environment"))
+			receipts = t.all(`select max(id) receipt,json_extract(result,'$.provider') provider,json_extract(result,'$.artifact') artifact,json_extract(result,'$.oid') oid from activity where project_id=? and issue_id=? and kind='collect_artifact' and json_extract(result,'$.environment')=? group by artifact,provider,json_extract(result,'$.oid')`, x.p, x.id, w.n("environment"))
 			require(x.owns(x.id) && w.s("mode") == "write" && c.s("kind") == "artifact", "需要可写工作区和成果版本")
 		}
 		if id := t.one("select json_extract(result,'$.integration') source from activity where project_id=? and issue_id=? and kind='child'", x.p, x.id).n("source"); id != 0 {
@@ -252,8 +252,7 @@ func (a *App) prepare(auth Identity, c Row) prepared {
 		return out
 	}
 	if op == "collect_artifact" {
-		a.exportBundle(w, out.receipt)
-		out.destination = w.s("folder")
+		a.collectCommit(w, out.receipt)
 	} else if d.Repo != "" {
 		out.folder = token()
 		out.base = a.checkout(d, c.n("environment"), out.folder)
