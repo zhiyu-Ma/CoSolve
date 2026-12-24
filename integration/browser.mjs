@@ -102,7 +102,7 @@ try{
    await click(p,'版本回放')
  }
  const nav=async p=>{
-   assert.deepEqual(await p.locator('header nav button').evaluateAll(els=>els.map(e=>e.textContent.replace(/\d/g,'').trim())),['待我处理','关系图','认知'])
+   assert.deepEqual(await p.locator('header nav button').evaluateAll(els=>els.map(e=>e.textContent.replace(/\d/g,'').trim())),['待我处理','关系图'])
    assert.equal(await p.locator('.modes,aside').count(),0)
    assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
  }
@@ -160,7 +160,8 @@ try{
  await shot(a,'06-grant')
  await confirm(a)
  assert.equal((await api(b,'state')).grants[0].valid,1)
- await click(a,'认知')
+ await click(a,'关系图')
+ await click(a,'查找依据')
  await a.getByPlaceholder('搜索问题、判断、条件或原始依据').fill('缓存')
  console.log("mixed overview",await a.locator(".insight").innerText())
  assert.match(await a.locator('.insight').innerText(),/746 ms/)
@@ -774,8 +775,9 @@ try{
  await act(a,'save_note',last,{kind:'overview',key:'overview',body:'昨日失败的判断',evidence:'history-lookup'})
  await act(a,'save_note',last,{kind:'overview',key:'overview',body:'用户可以逐项比较候选方案。\n原始依据 git diff --stat',evidence:'evidence-lookup'})
  await reload(a)
- await click(a,'认知')
- const search=a.getByLabel('搜索认知')
+ await click(a,'关系图')
+ await click(a,'查找依据')
+ const search=a.getByLabel('搜索依据')
  await search.waitFor()
  const visible=await a.locator('main').innerText()
  await onScreen(a.locator(".insight > p").first())

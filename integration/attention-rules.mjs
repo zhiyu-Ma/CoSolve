@@ -15,7 +15,7 @@ function compile(){
    return require(join(dir,'reading.js'))
  }finally{rmSync(dir,{recursive:true,force:true,maxRetries:3})}
 }
-const {personal,opening,knowledge}=compile()
+const {personal,opening,knowledge,timeline}=compile()
 const me=3,other=4,root=1
 const mine={id:root,owner_id:me,state:'active'}
 const child={id:2,parent_id:root,state:'active',owner_id:other,owner_epoch:2}
@@ -72,3 +72,24 @@ for(const q of ['','此前默认','全员提醒','全员免打扰']){
 }
 assert(!knowledge({...records,selections:[]},'此前默认')[0].text)
 console.log('PASS latest overview without a readable quote cannot revive older claims or unaccepted suggestions')
+
+const change=(id,kind,reason='',result={})=>({id,issue_id:2,project_id:1,created_at:100,kind,reason,result:JSON.stringify(result)})
+const summary=(id,body)=>({id,event_id:id,kind:'overview',note_key:'first',issue_id:2,body})
+const history={
+ project:{id:1},issues:[{id:1},{id:2}],notes:[summary(1,'可通知所有人。'),summary(2,'仅限当班人员。'),summary(3,'仅限当班人员。'),
+   summary(4,'执行 npm test。'),{...summary(5,'已提供配置入口。'),kind:'artifact'}],
+ snapshots:[{artifact:5,oid:'new'}],applications:[{artifact_id:5,event_id:10,stage:'applied',finished_at:200}],
+ events:[...[1,2,3,4,5].map(id=>change(id,'save_note')),change(6,'verify_finished','',{artifact:5,oid:'old',stage:'passed'}),
+  change(7,'report_progress','阻塞于 #1：等待渠道确认。'),change(8,'report_progress','已恢复推进 · 已收到确认。'),
+  change(9,'adopt','',{artifact:5}),{...change(10,'apply'),issue_id:1},change(11,'grant'),{...change(12,'resolve'),project_id:2}].reverse()
+}
+const points=timeline(history)
+assert.deepEqual(points.map(p=>p.id),[1,2,5,7,8,9,10])
+assert.equal(points[1].before,'可通知所有人。')
+assert.equal(points[3].provider,1)
+assert.equal(points[4].label,'恢复推进')
+assert.equal(points.at(-1).issue,2)
+assert.equal(points.at(-1).time,200)
+assert.match(points.at(-1).text,/另行确认/)
+assert.equal(history.events[0].id,12)
+console.log('PASS historical conclusions, blockers, exact versions, ordering and project isolation')

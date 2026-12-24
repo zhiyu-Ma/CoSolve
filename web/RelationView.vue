@@ -2,19 +2,23 @@
 import {computed,nextTick,ref,watch} from 'vue'
 import {ArrowDown,ArrowUpRight,BookOpen,Bot,Check,ChevronDown,ChevronRight,ChevronUp,Eye,Network,Plus,Search,Target,Unlink2,UserRound,Waypoints,X} from 'lucide-vue-next'
 import RelationCanvas from './RelationCanvas.vue'
+import ChangeRail from './ChangeRail.vue'
+import {timeline,type Change} from './reading'
 import Dependencies from './Dependencies.vue'
 import RunPulse from './RunPulse.vue'
 import type {Item} from './model'
-import {label} from './model'
+import {label,dt} from './model'
 import {indexProject,pathTo,progressAction,type Dependency,providerOptions,treeRows,type Relations,type IssueNode} from './relations'
 import {drawTree,type Drawing} from './layout'
 import {example} from './example'
 import './relations.css'
 
 const props=defineProps<{
- model:Relations,project:string,id:number,me:number,net:boolean,sample:number,canCreate:boolean,stateData:Item
+ model:Relations,project:string,id:number,me:number,net:boolean,sample:number,canCreate:boolean,stateData:Item,anchor:number
 }>()
 const emit=defineEmits<{
+ evidence:[],
+ source:[point:Change],
  navigate:[id:number,net:boolean,sample:number],open:[id:number,tab?:number],
  action:[name:string,params?:Record<string,number>]
 }>()
@@ -23,6 +27,27 @@ const demo=computed(()=>!!props.sample)
 const data=computed(()=>demo.value?demoData:props.model)
 const focus=computed(()=>data.value.byId.get(props.sample||props.id)||data.value.ordered[0])
 const selected=computed(()=>focus.value?.id||0)
+const cursor=ref(props.anchor),scope=ref(0)
+watch(()=>props.anchor,id=>{cursor.value=id})
+const history=computed(()=>demo.value?[]:timeline(props.stateData))
+const points=computed(()=>scope.value?history.value.filter(p=>p.issue===scope.value):history.value)
+const point=computed(()=>cursor.value?points.value.find(p=>p.id===cursor.value&&p.issue===selected.value):undefined)
+function changeScope(id:number){
+ scope.value=id
+ cursor.value=0
+}
+function jump(p:Change){
+ if(!data.value.byId.has(p.issue))return
+ clearFilters()
+ reveal(p.issue)
+ edgeKey.value=''
+ wide.value=false
+ details.value=true
+ cursor.value=p.id
+ panel.value?.scrollTo(0,0)
+ if(selected.value!==p.issue)route(p.issue)
+ else nextTick(()=>canvas.value?.locate())
+}
 const projectName=computed(()=>demo.value?example.project.name:props.project)
 const term=ref(''),state=ref(''),mine=ref(false)
 const folded=ref(new Set<number>())
@@ -72,6 +97,7 @@ function reveal(id:number) {
  for(const parent of pathTo(data.value,id).slice(0,-1))folded.value.delete(parent.id)
 }
 function select(id:number,center=false) {
+ cursor.value=0
  edgeKey.value=''
  searching.value=false
  if(!shown.value.some(n=>n.id===id))clearFilters()
@@ -100,6 +126,7 @@ function expand() {
  }
 }
 function inspect(from:number,to:number){
+ cursor.value=0
  edgeKey.value=from+'-'+to;details.value=true;wide.value=false
  panel.value?.scrollTo(0,0)
 }
@@ -123,10 +150,15 @@ function open(id:number,tab=0) {
 function escape(){
  if(searching.value)searching.value=false
  else if(edgeKey.value)edgeKey.value=''
+ else if(cursor.value)cursor.value=0
  else if(wide.value)wide.value=false
  else details.value=false
 }
-watch(demo,()=>{clearFilters();folded.value.clear();details.value=false})
+watch(demo,()=>{clearFilters();folded.value.clear();details.value=false;changeScope(0)})
+watch(selected,id=>{
+ if(scope.value)scope.value=id
+ if(!point.value)cursor.value=0
+})
 watch([selected,()=>props.net,demo],([id])=>{
  edgeKey.value=''
  reveal(id)
@@ -200,10 +232,20 @@ function blurSearch() {
     <p v-if="assessment" :class="assessment.kind">{{assessment.label}} · {{assessment.reason}} {{assessment.next}}</p>
     <p class="sub">依赖只记录工作上的影响，不改变双方的管理权限。</p>
     <button v-if="actionFor(activeEdge)" class="progress-action" @click="report(activeEdge)">{{actionFor(activeEdge)}}</button>
-    <button v-if="!demo" @click="open(activeEdge.provider_id,1)"><BookOpen/>查看提供方认知</button>
+    <button v-if="!demo" @click="open(activeEdge.provider_id,1)"><BookOpen/>查看对方依据</button>
     <button class="link" v-if="editable&&selected===activeEdge.consumer_id" @click="emit('action','unlink',{provider:activeEdge.provider_id})"><Unlink2/>解除依赖</button>
    </template>
    <template v-else-if="visible">
+    <section v-if="point" class="past-change" :class="point.tone" aria-live="polite">
+     <div class="line"><b>{{point.label}}</b><span class="spacer"/><button class="link" @click="cursor=0">回到当前<X/></button></div>
+     <small>{{dt(point.time)}} · 当时记录</small>
+     <p v-if="point.before" class="previous"><b>此前</b>{{point.before}}</p>
+     <p v-if="point.text"><b v-if="point.before">当时</b>{{point.text}}</p>
+     <p v-if="point.context" class="conditions">{{point.context}}</p>
+     <small v-if="point.provider">当时等待「{{data.byId.get(point.provider)?.title}}」</small>
+     <button class="link source" @click="emit('source',point)">查看原始依据<ArrowUpRight/></button>
+     <small>图中的分工和阻塞反映当前状态。</small>
+    </section>
     <div class="panel-head"><span :style="{color:focus.color}"><Target/>{{focus.parent?'问题':'目标'}} #{{selected}}</span><em :class="focus.state">{{focus.review?'待复核':focus.stage?'已交接':label(focus.state)}}</em></div>
     <div v-if="trail.length>1" class="map-trail"><button v-for="n in trail.slice(0,-1)" @click="select(n.id)">{{n.title}}<ChevronRight/></button></div>
     <h2>{{focus.title}}</h2>
@@ -215,7 +257,7 @@ function blurSearch() {
     <div class="panel-cta" v-if="!demo">
      <button class="primary" @click="open(selected)">进入工作页<ArrowUpRight/></button>
      <button v-if="editable" @click="emit('action','child')"><Plus/>子问题</button>
-     <button v-else @click="open(selected,1)"><BookOpen/>认知</button>
+     <button v-else @click="open(selected,1)"><BookOpen/>查看依据</button>
     </div>
     <Dependencies v-if="focus.incoming.length+focus.outgoing.length" :model="data" :node="focus" :editable="editable" :visible="visibleIds" @select="select" @unlink="emit('action','unlink',{provider:$event})">
      <template #progress="{edge}">
@@ -250,5 +292,7 @@ function blurSearch() {
    </template>
   </section>
  </div>
+ <ChangeRail v-if="!demo&&!wide" :items="points" :cursor="cursor" :model="data" :scope="scope" :selected="selected"
+   @scope="changeScope" @pick="jump" @evidence="emit('evidence')"/>
 </div>
 </template>

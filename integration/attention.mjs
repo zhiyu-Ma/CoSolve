@@ -1,4 +1,4 @@
-// npm run check:desktop builds the current checkout and exercises all three desktop views.
+// npm run check:desktop builds the current checkout and exercises the inbox, graph and evidence drawer.
 // node integration/attention.mjs /path/to/collab <12-character-version> [browser-executable]
 // Test another build from the same working folder as this script.
 // Keep user changes out of this test; only a fresh temporary database and accounts.
@@ -84,7 +84,7 @@ try{
  const shot=async name=>{
    await page.waitForTimeout(380)
    if(desktop)assert.equal(page.viewportSize().width,1440)
-   const size=await page.locator('main, .relations').evaluate(area=>[
+   const size=await page.locator('main, .relations:not([inert])').evaluate(area=>[
      innerWidth,document.documentElement.scrollWidth,area.clientWidth,area.scrollWidth
    ])
    await page.screenshot({path:join(out,name+'.png')})
@@ -104,8 +104,9 @@ try{
  }
  const text=()=>page.locator('main').innerText()
  const knowledge=async()=>{
-   await page.locator('header nav button').nth(2).click()
-   await page.getByRole('searchbox').waitFor()
+   await page.locator('header nav button').nth(1).click()
+   await page.getByRole('button',{name:'查找依据'}).click()
+   await page.getByLabel('搜索依据').waitFor()
  }
  await login(names[0])
  await project('顾客服务')
@@ -143,7 +144,7 @@ try{
  assert.equal(when.requests.filter(q=>q.stage==='open').length,1)
  await home()
  await badge(2)
- assert.equal(await page.locator('header nav button').count(),3)
+ assert.equal(await page.locator('header nav button').count(),2)
  assert.doesNotMatch(await text(),/收到，谢谢|Q-6280|撤回依据|npm test/)
  assert.match(await text(),/拟开放最近七天/)
  await shot('personal')
@@ -160,7 +161,7 @@ try{
  assert.match(await text(),/复核/)
  assert.doesNotMatch(await text(),/所有人都会收到消息|npm test|完整依据4729|first\.ts|refs\/heads|技术日志/)
  assert.equal((await text()).split(latest).length-1,1)
- const search=page.getByRole('searchbox')
+ const search=page.getByLabel('搜索依据')
  if(!desktop)await page.setViewportSize({width:320,height:680})
  await shot('new-conclusion')
  for(const q of ['撤回依据4921','周末试行','所有人都会收到','检查批次197']){

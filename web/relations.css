@@ -143,6 +143,16 @@
 .panel-handle{display:none}
 .wideMap{position:fixed;inset:0;height:100dvh!important;width:100%;border-radius:0;border:0;margin:0;z-index:3;min-height:0}
 .wideMap .map-inspector{display:none}
+.past-change{--accent:#435be0;background:#f3f6ff;border-radius:12px;padding:12px 15px;margin:0 0 18px;overflow-wrap:anywhere}
+.past-change.attention{--accent:#964309;background:#fff6e9}
+.past-change.done{--accent:#007467;background:#edf9f7}
+.past-change .line>b{color:var(--accent)}
+.past-change small{display:block;font-size:12px}
+.map-inspector .past-change p{color:#21355b;margin:9px 0;line-height:1.65;font-size:15px}
+.past-change p b{font-size:12px;margin-right:8px;color:var(--accent)}
+.map-inspector .past-change .previous,.map-inspector .past-change .previous b{color:#697895;font-size:13px}
+.map-inspector .past-change .conditions{font-size:13px;color:#995008}
+.past-change .source{padding:3px 0;margin:2px 0 9px}
 body:has(.wideMap){overflow:hidden}
 @media(max-width:1240px){
  .relations{height:calc(100dvh - 144px)}

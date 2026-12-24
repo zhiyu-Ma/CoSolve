@@ -62,6 +62,7 @@ export async function verifyGraphs({a,b,api,url,shot,confirm}) {
    await b.getByRole('button',{name:'确认复核'}).waitFor()
    assert.equal(await b.locator('header nav em').innerText(),'1')
    await b.locator('header nav button').last().click()
+   await b.getByRole('button',{name:'查找依据'}).click()
    await b.locator('.insight').filter({hasText:'旧结论需复核'}).waitFor()
    assert.match(await b.locator('.insight').innerText(),/重复请求只计费一次/)
    await a.goto(url+'/#'+project+'/0/0/0/0')

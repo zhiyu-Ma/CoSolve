@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import {ref,computed,onMounted,nextTick,watch,defineAsyncComponent} from 'vue'
-import {opening,knowledge,statusOf,personal} from './reading'
+import {opening,knowledge,statusOf,personal,type Change} from './reading'
 import ReviewPanel from "./ReviewPanel.vue"
 import Replay from './Replay.vue'
 import GoalRecap from "./GoalRecap.vue"
@@ -21,8 +21,8 @@ import {Bot,ArrowRight,ChevronDown,Waypoints,ClipboardCheck,Inbox,Settings2,Laye
 import {applicationStep,covers,matchingGrants,writerFor,type Item,api,makeId,label,dt,parse,find,recent,permissions,forms,fields} from './model'
 import './style.css'
 const RelationView=defineAsyncComponent(()=>import('./RelationView.vue'))
-const nav=[{page:0,name:'待我处理',icon:Inbox},{page:4,name:'关系图',icon:Waypoints},{page:2,name:'认知',icon:BookOpen}]
-const tabs=['当前进展','认知与证据','活动记录','环境与订阅'],tabIcons=[Activity,BookOpen,History,FolderGit2]
+const nav=[{page:0,name:'待我处理',icon:Inbox},{page:4,name:'关系图',icon:Waypoints}]
+const tabs=['当前进展','说明与依据','活动记录','环境与订阅'],tabIcons=[Activity,BookOpen,History,FolderGit2]
 const page=ref(0),tab=ref(0),sel=ref(0),rid=ref(0),pid=ref(0),search=ref(''),busy=ref(false),loading=ref(true)
 const s=ref<Item>({}),auth=ref({user:'',password:''}),err=ref(''),msg=ref(''),op=ref(''),form=ref<Item>({}),hint=ref('')
 const all=(k:string):Item[]=>s.value[k]||[]
@@ -120,6 +120,16 @@ watch(pid,()=>{
  search.value='';inspect.value=false
 },{flush:'sync'})
 function graph(id:number,net=false,sample=0){go(4,id,net?1:0,sample)}
+const anchor=ref(0)
+function showSource(point:Change){
+ // Browser Back should return to the selected moment, including older revisions.
+ history.replaceState(history.state,'','#'+[pid.value,4,point.issue,tab.value,0,point.id].join('/'))
+ go(1,point.issue,point.note?1:2,point.note||point.id)
+}
+watch(()=>[page.value,tab.value,rid.value,sel.value,awaitingProject.value].join('/'),()=>{
+ if(page.value===1&&rid.value&&[1,2].includes(tab.value))
+   nextTick(()=>document.querySelector('.source-hit')?.scrollIntoView({block:'center'}))
+})
 function goFromGraph(id:number,t=0){go(1,id,t)}
 const groups=computed(()=>{
  const rows=knowledge(s.value,search.value)
@@ -295,7 +305,8 @@ function route(){
  moreOpen.value=false;inspect.value=false
  window.scrollTo(0,0)
  document.querySelector('main')?.scrollTo(0,0)
- const [project,p,id,t,r]=location.hash.slice(1).split('/').map(Number)
+ const [project,p,id,t,r,moment]=location.hash.slice(1).split('/').map(Number)
+ anchor.value=moment||0
  page.value=p||0;sel.value=id||0;tab.value=t||0;rid.value=r||0
  if(project!==pid.value&&project){op.value='';pid.value=project;refreshInBackground()}
 }
@@ -549,7 +560,7 @@ const info:Record<string,string>={child:'选择 Codex 等智能助手后，可�
  <select aria-label="当前项目" v-if="s.project||awaitingProject" :value="pid" @change="location.hash=($event.target as HTMLSelectElement).value+'/0/0/0/0'"><option v-if="awaitingProject&&!find(all('projects'),pid)" :value="pid" disabled>项目 #{{pid}}</option><option v-for="p in s.projects" :value="p.id">{{p.name}}</option></select>
  <details class="project-menu" ref="projectMenu"><summary aria-label="项目菜单"><ChevronDown/></summary>
  <div class="menu"><button @click="projectMenu!.open=false;show('project')"><Plus/>新建项目</button><button v-if="s.project&&!awaitingProject" @click="go(3)"><Settings2/>项目设置</button></div></details>
- <nav v-if="s.project&&!awaitingProject"><button v-for="{page:p,name,icon} in nav" :class="{selected:p===page||p===4&&page===1}" @click="go(p,p===4?i.id:0)"><component :is="icon"/>{{name}}<em v-if="p===0&&pending.length">{{decisionGroups.length}}</em></button></nav>
+ <nav v-if="s.project&&!awaitingProject"><button v-for="{page:p,name,icon} in nav" :class="{selected:p===page||p===4&&(page===1||page===2)}" @click="go(p,p===4?i.id:0)"><component :is="icon"/>{{name}}<em v-if="p===0&&pending.length">{{decisionGroups.length}}</em></button></nav>
 <div class="spacer"/><span class="avatar">{{s.user.slice(0,1).toUpperCase()}}</span><b>{{s.user}}</b><button class="icon" title="退出" @click="logout"><LogOut/></button></div>
 </header>
 <div v-if="blocked" class="writing" role="status">
@@ -717,16 +728,16 @@ const info:Record<string,string>={child:'选择 Codex 等智能助手后，可�
  <details v-if="requests.length"><summary>相关请求 · {{requests.length}}</summary><p v-for="r in requests">#{{r.id}} · {{label(r.kind)}} · {{who(r.recipient_id)}} · {{label(r.stage)}} {{r.outcome}}</p></details>
  </template>
  <template v-if="tab===1">
- <div class="buttons" v-if="owner"><button class="primary" @click="show('save_note')">保存认知</button><button @click="show('artifact')">提交成果</button></div>
- <p v-if="!notes.length">还没有认知或证据。</p>
- <article v-for="n in notes" :key="n.id"><h3>{{n.note_key}} · v{{n.rev}} <em v-if="adopted.includes(n.id)">已采用</em></h3><p>{{n.body}}</p><p>{{n.context}}</p><small>#{{n.id}} · {{n.evidence_ref}} · 事件 #{{n.event_id}}</small>
+ <div class="buttons" v-if="owner"><button class="primary" @click="show('save_note')">补充说明</button><button @click="show('artifact')">提交成果</button></div>
+ <p v-if="!notes.length">还没有说明或依据。</p>
+ <article v-for="n in notes" :key="n.id" :class="{'source-hit':rid===n.id}"><h3>{{n.note_key}} · v{{n.rev}} <em v-if="adopted.includes(n.id)">已采用</em></h3><p>{{n.body}}</p><p>{{n.context}}</p><small>#{{n.id}} · {{n.evidence_ref}} · 事件 #{{n.event_id}}</small>
  <button class="link" v-if="snap(n.id)" @click="playback(n.id)">回放成果 #{{n.id}} ↗</button>
  <ReviewPanel compact v-if="snap(n.id)" :snapshot="snap(n.id)" :state="s" @refresh="refreshInBackground"/>
  </article>
  </template>
  <template v-if="tab===2">
  <article v-for="r in related('runs')">运行 #{{r.id}} · {{label(r.phase)}} · {{r.exit_reason}} · 交接序号 {{r.owner_epoch}}</article>
- <article v-for="e in recent(all('events')).filter(e=>[e.origin_issue_id,e.issue_id].includes(i.id))"><small>#{{e.id}} · {{dt(e.created_at)}} {{e.run_id?' · 运行 #'+e.run_id:''}}</small><h3>{{e.actor_id?who(e.actor_id):'系统'}} · {{label(e.kind)}}</h3><p>{{e.reason}}</p><details v-if="e.result"><summary>技术详情</summary><pre>{{e.result}}</pre></details></article>
+ <article :class="{'source-hit':rid===e.id}" v-for="e in recent(all('events')).filter(e=>[e.origin_issue_id,e.issue_id].includes(i.id))"><small>#{{e.id}} · {{dt(e.created_at)}} {{e.run_id?' · 运行 #'+e.run_id:''}}</small><h3>{{e.actor_id?who(e.actor_id):'系统'}} · {{label(e.kind)}}</h3><p>{{e.reason}}</p><details v-if="e.result"><summary>技术详情</summary><pre>{{e.result}}</pre></details></article>
  </template>
  <template v-if="tab===3">
  <h3>执行环境</h3><p>{{ws?env(ws.environment)+' · '+(ws.mode==='read'?'只读快照':'独立可写')+' · '+ws.base:'尚无独立工作区'}}</p>
@@ -744,22 +755,24 @@ const info:Record<string,string>={child:'选择 Codex 等智能助手后，可�
 </main>
 <main v-else class="empty"><CheckCircle2/><h2>{{all('issues').length?'暂无待处理请求':'先创建一个目标'}}</h2><p>目标与根问题共用一个工作页，可以直接推进，也可以继续拆分。</p><button v-if="can('manage_goals')" class="primary" @click="show('goal')">新建目标</button><button v-else @click="go(1)">查看管理树</button></main>
 </div>
-<RelationView v-else-if="page===4" :key="pid" :state-data="s" :project="s.project.name" :model="model" :me="me" :id="i.id||0" :sample="rid" :net="tab===1" :can-create="can('manage_goals')"
+<div v-else-if="page===4||page===2" class="graph-shell">
+<RelationView :anchor="anchor" @source="showSource" :inert="page===2" @evidence="go(2,i.id,tab)" :key="pid" :state-data="s" :project="s.project.name" :model="model" :me="me" :id="i.id||0" :sample="rid" :net="tab===1" :can-create="can('manage_goals')"
   @navigate="graph" @open="goFromGraph" @action="show"/>
-<main v-else-if="page===2" class="wide">
-<h1>认知</h1>
+<div v-if="page===2" class="history-shade" @click.self="graph(i.id,tab===1)" @keydown.esc="graph(i.id,tab===1)">
+<main class="wide evidence-search">
+<div class="line"><h2>查找依据</h2><span class="spacer"/><button class="link" @click="graph(i.id,tab===1)">返回关系图 <X/></button></div>
 <details class="glossary"><summary>第一次使用？看一个从目标到上线的例子</summary>
  <p>比如接入聊天工具，可以拆成确定范围、接收消息和实际验证。每一项都是一个子问题，需要别人先交付的内容就是依赖。</p>
  <p>负责人交接成果后，独立复验会在隔离环境再检查一次。通过只说明这些检查成功，真实送达还需要在目标环境验证。</p>
  <p>采用是选定方案，授权是允许写入，应用才会改动团队共用版本。只有完成部署并核实，才算上线。这里保留项目的结论、条件与依据。</p>
 </details>
-<input type="search" aria-label="搜索认知" v-model="search" placeholder="搜索问题、判断、条件或原始依据">
+<input type="search" aria-label="搜索依据" v-model="search" placeholder="搜索问题、判断、条件或原始依据">
 <component v-for="group in groups" :is="group.fold?'details':'div'" :key="String(group.fold)" class="readings">
 <summary v-if="group.fold">其他记录（{{group.rows.length}}）</summary>
 <section class="insight" v-for="{issue:q,current:n,text,hits,notes:history} in group.rows" :key="q.id">
  <em v-if="q.state==='terminated'">已终止</em>
  <em v-if="q.resolved_rev&&q.resolved_rev!==q.definition_rev">旧结论需复核</em>
- <p v-if="n"><b>{{n.kind==='artifact'?'已采用的内容':n.kind==='conclusion'?'解决判断':n.kind==='overview'&&q.state==='resolved'?'当前结论':'认知'}}</b>{{text}}</p>
+ <p v-if="n"><b>{{n.kind==='artifact'?'已采用的内容':n.kind==='conclusion'?'解决判断':n.kind==='overview'&&q.state==='resolved'?'当前结论':'任务说明'}}</b>{{text}}</p>
  <small v-if="!q.parent_id&&q.criteria">要达到 · {{q.criteria}}</small>
  <button class="link hit" @click="go(1,q.id,1)">{{q.title}} <ArrowUpRight/></button>
  <details :key="search"><summary>{{search?'匹配 '+hits.length+' 条 · ':''}}历次判断、条件与原文</summary>
@@ -773,6 +786,7 @@ const info:Record<string,string>={child:'选择 Codex 等智能助手后，可�
  </details>
 </section></component><p v-if="!groups.length">暂无匹配记录</p>
 </main>
+</div></div>
 <main v-else class="wide"><small class="build">CoSolve · {{s.version}}</small><h1>项目设置</h1>
 <MessageChannels :key="pid+'-'+s.me" :project="pid" />
 <h3>团队与智能助手</h3><p v-if="!all('members').some(m=>m.kind==='agent')">未配置 Agent，可先由人负责问题。</p>

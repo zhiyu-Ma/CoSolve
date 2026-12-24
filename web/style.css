@@ -108,6 +108,12 @@ pre{font:13px/1.7 Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere
 .hunk{color:var(--blue)}
 .wide{max-width:960px;margin:24px auto}
 .wide input{margin:10px 0}
+.graph-shell{position:relative;isolation:isolate}
+article.source-hit{background:#f3f6ff;box-shadow:inset 3px 0 var(--blue);border-radius:10px;padding:12px 16px}
+.history-shade{position:absolute;inset:0;z-index:5;display:flex;justify-content:flex-end;background:#20315228}
+.shell .history-shade .evidence-search{margin:0;width:min(100%,680px);height:100%;min-height:0;overflow:auto;overscroll-behavior:contain;background:white;border-radius:15px;box-shadow:-6px 0 28px #26335713;padding:clamp(16px,2vw,30px)}
+.evidence-search h2{font-size:18px}
+.evidence-search .glossary{margin-top:8px}
 .build{float:right}
 .empty{margin:auto;text-align:center;padding:12vh 20px}
 .empty>svg{width:64px;height:64px;color:#6578ea;margin-bottom:16px}

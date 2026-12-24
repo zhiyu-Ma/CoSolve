@@ -252,6 +252,46 @@ test('多次核对优先使用当前成果最新单次授权，其他版本和�
   assert.deepEqual(writes.map(w=>[w.action,w.artifact,w.grant,w.expected]),[['apply',12,51,'a'.repeat(40)]])
 })
 
+test('变化在图中定位，历史阻塞与当前状态分开，查看原文再返回不会写入',async t=>{
+  const s=data()
+  s.notes.unshift({...s.notes[0],id:8,event_id:17,body:'此前只有管理员可以核对。'})
+  s.notes[1].body='财务可以按租户核对账单。'
+  s.notes[1].context='仅限本月，跨月退款尚未验证。'
+  s.events.unshift(event(17,'save_note',{note:8}),
+    {...event(18,'report_progress',{}),reason:'阻塞于 #1：等待核对口径。'},
+    {...event(19,'report_progress',{}),reason:'已恢复推进 · 收到样本。'})
+  const {p,open}=await desktop(t,s)
+  await open(4,1)
+  const rail=p.locator('.change-rail'),past=p.locator('.past-change')
+  await rail.waitFor()
+  assert.equal(await p.locator('header nav button').count(),2)
+  await button(rail,'当前任务').click()
+  await rail.getByText('暂无可展示的变化').waitFor()
+  await button(rail,'全项目').click()
+  await rail.locator('[data-event="21"]').click()
+  await p.locator('.picked[data-issue="2"]').waitFor()
+  assert.match(await past.innerText(),/此前只有管理员[\s\S]*财务可以[\s\S]*跨月退款尚未验证/)
+  await button(past,'查看原始依据').click()
+  await p.locator('article.source-hit').filter({hasText:'跨月退款尚未验证'}).waitFor()
+  await p.goBack()
+  await past.getByText('结论更新').waitFor()
+  await button(rail,'上一条变化').click()
+  await past.getByText('恢复推进').waitFor()
+  await button(rail,'上一条变化').click()
+  await past.getByText('报告阻塞').waitFor()
+  assert.match(await past.innerText(),/当时等待「支持账单核对」/)
+  assert.equal(await p.locator('.map-node .blocked').count(),0)
+  await button(rail,'回到最新').click()
+  await past.getByText('本项完成').waitFor()
+  await button(past,'回到当前').click()
+  await past.waitFor({state:'detached'})
+  await open(2)
+  await p.getByLabel('搜索依据').fill('管理员')
+  await p.locator('.insight').filter({hasText:'财务可以'}).waitFor()
+  await button(p,'返回关系图').click()
+  await p.locator('.relations:not([inert])').waitFor()
+})
+
 test('关系图区分待授权与已写入',async t=>{
   const s=data(true), {p,open}=await desktop(t,s)
   await open(4,2)

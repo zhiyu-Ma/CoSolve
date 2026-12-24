@@ -21,6 +21,102 @@ export function opening(value?:string){
  return summary.length<=230?summary+'（完整说明见原文）':'有较长的结论和适用条件，请展开原文核对。'
 }
 
+export type Change={
+ id:number, time:number, issue:number, label:string, text:string,
+ tone:'note'|'done'|'attention', before?:string, context?:string, provider?:number, note?:number
+}
+
+// Read-only projection. A previous conclusion must come from the same series,
+// and a check or a write belongs to the exact sealed result it refers to.
+export function timeline(state:Item):Change[]{
+ const local=(v:Item)=>v.project_id==null||v.project_id===state.project?.id
+ const rows=(k:string):Item[]=>(state[k]||[]).filter(local)
+ const issues=new Set(rows('issues').map(i=>i.id))
+ const notes=rows('notes').filter(n=>issues.has(n.issue_id))
+ const byEvent=new Map(notes.map(n=>[n.event_id,n]))
+ const byId=new Map(notes.map(n=>[n.id,n]))
+ const versions=new Map(rows('snapshots').map(s=>[s.artifact,s.oid]))
+ const writes=new Map(rows('applications').map(a=>[a.event_id,a]))
+ const series=new Map<string,string>()
+ const changes:Change[]=[]
+ for(const e of rows('events').sort((a,b)=>a.id-b.id)){
+   const issue=e.issue_id
+   if(!issues.has(issue)||!e.created_at)continue
+   const point:Change={id:e.id,time:e.created_at,issue,label:'',text:'',tone:'note'}
+   const reason=opening(e.reason)
+   if(e.kind==='save_note'){
+     const note=byEvent.get(e.id)
+     if(!note||note.issue_id!==issue||!['overview','artifact'].includes(note.kind))continue
+     point.note=note.id
+     point.text=opening(note.body)
+     point.context=opening(note.context)
+     if(note.context?.trim()&&!point.context)point.context='另有适用条件，请查阅原文。'
+     if(note.kind==='overview'){
+       const key=JSON.stringify([issue,note.note_key])
+       const summary=[point.text,point.context].filter(Boolean).join(' ')
+       const prior=series.get(key)
+       series.set(key,summary)
+       if(!point.text||summary===prior)continue
+       point.before=prior||undefined
+       point.label=prior?'结论更新':'新发现'
+     }else{
+       point.label='提交方案'
+       point.text||='有一份新方案可供查看。'
+     }
+   }else if(e.kind==='report_progress'){
+     const block=/^阻塞于 #([1-9]\d*)[：:]\s*(.+)$/u.exec(e.reason?.trim())
+     if(block){
+       point.label='报告阻塞'
+       point.tone='attention'
+       if(issues.has(Number(block[1])))point.provider=Number(block[1])
+       point.text=opening(block[2])||'具体原因见当时的进展记录。'
+     }else if(e.reason?.startsWith('已恢复推进 · ')){
+       point.label='恢复推进'
+       point.tone='done'
+       point.text=opening(e.reason.slice('已恢复推进 · '.length))
+     }else{
+       if(!reason)continue
+       point.label='进展'
+       point.text=reason
+     }
+   }else if(e.kind==='apply'){
+     const a=writes.get(e.id), n=byId.get(a?.artifact_id)
+     if(!a||!n||a.stage==='pending')continue
+     point.issue=n.issue_id
+     point.note=n.id
+     point.time=a.finished_at||e.created_at
+     point.label=a.stage==='applied'?'已写入':a.stage==='failed'?'写入失败':'写入待核查'
+     point.tone=a.stage==='applied'?'done':'attention'
+     point.text=a.stage==='applied'?'已更新团队共用版本，是否上线需另行确认。':'请核对写入记录后再决定下一步。'
+   }else if(e.kind==='adopt'||e.kind==='verify_finished'){
+     const result=JSON.parse(e.result||'{}')
+     const n=byId.get(result.artifact)
+     if(!n||n.issue_id!==issue||n.kind!=='artifact')continue
+     point.note=n.id
+     if(e.kind==='adopt'){
+       point.label='已采用'
+       point.text=opening(n.body)||'已选定这一方案。'
+       point.context='采用只记录选择。'
+       point.tone='done'
+     }else{
+       if(!result.oid||versions.get(n.id)!==result.oid)continue
+       point.label=result.stage==='passed'?'验证通过':result.stage==='failed'?'验证未通过':'验证中断'
+       point.tone=result.stage==='passed'?'done':'attention'
+       point.text=result.stage==='passed'?'这份方案通过了独立检查。':'可在该任务的验证记录中核对原因。'
+     }
+   }else{
+     const labels:Record<string,string>={goal:'新建目标',redefine:'要求调整',resolve:'本项完成',confirm_resolution:'结论已复核',reopen:'重新打开',pause:'已暂停',resume:'继续推进',terminate:'已终止'}
+     point.label=labels[e.kind]
+     if(!point.label)continue
+     point.text=reason
+     if(['resolve','confirm_resolution','resume'].includes(e.kind))point.tone='done'
+     if(['redefine','pause','reopen','terminate'].includes(e.kind))point.tone='attention'
+   }
+   changes.push(point)
+ }
+ return changes.sort((a,b)=>a.time-b.time||a.id-b.id)
+}
+
 export function knowledge(state:Item,query:string){
  const grouped=new Map<number,Item[]>()
  // Issues can have an explicit conclusion even when no overview was saved.
@@ -52,7 +148,7 @@ export function knowledge(state:Item,query:string){
 
 export function statusOf(state:Item,n:Item){
  if(n.kind==='conclusion')return find(state.issues,n.issue_id)?.state==='resolved'?'解决判断':'历史判断'
- if(n.kind!=='artifact')return n.kind==='overview'?'认知概览':'记录'
+ if(n.kind!=='artifact')return n.kind==='overview'?'结论概览':'记录'
  const decision=state.selections.find((s:Item)=>s.artifact===n.id)?.decision
  if(decision==='decline_result')return '已放弃'
  if(decision!=='adopt')return '候选成果'
