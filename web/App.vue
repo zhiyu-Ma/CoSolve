@@ -520,7 +520,7 @@ const info:Record<string,string>={child:'选择 Codex 等智能助手后，可�
  <details v-if="children.length"><summary>子问题 · {{children.length}}</summary><button class="list" v-for="r in children" @click="go(1,r.id)">#{{r.id}}　<b>{{r.title}}</b><span class="spacer"/>{{who(r.owner_id)}} <em :class="r.state">{{label(r.state)}}</em><ChevronRight/></button>
  </details>
  <details v-if="selectedNode?.incoming.length||selectedNode?.outgoing.length||owner"><summary>问题依赖</summary>
- <div class="line dep-heading"><h3>问题依赖</h3><div class="spacer"/><button class="link" @click="graph(i.id,true)"><Waypoints/>依赖网</button>
+ <div class="line dep-heading"><h3>问题依赖</h3><div class="spacer"/><button class="link" @click="graph(i.id,true)"><Waypoints/>关系图</button>
  <button v-if="owner" @click="show('depend')"><Plus/>建立依赖</button></div>
  <Dependencies v-if="selectedNode" :model="model" :node="selectedNode" :editable="owner" @select="goFromGraph" @unlink="show('unlink',{provider:$event})"/>
  </details>

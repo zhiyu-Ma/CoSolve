@@ -197,8 +197,8 @@ function confirmBatch(){
       <small v-if="subs.length">订阅不代表等待，请核对负责人进展。</small>
       <button v-for="d in node?.outgoing" class="link" @click="emit('go',1,d.provider_id)">依赖 → #{{d.provider_id}} · {{opening(d.reason)||'查看依赖'}}</button>
       <button v-for="d in node?.incoming" class="link" @click="emit('go',1,d.consumer_id)">供给 ← #{{d.consumer_id}} · {{opening(d.reason)||'查看依赖'}}</button>
-      <div><button class="link" @click="emit('go',4,i.id)">查看管理树 ↗</button>
-      <button class="link" @click="emit('go',4,i.id,1)">查看依赖网 ↗</button></div>
+      <div><button class="link" @click="emit('go',4,i.id)">查看关系图 ↗</button>
+      <button class="link" @click="emit('go',4,i.id,1)">显示全部依赖 ↗</button></div>
     </div>
    </div>
   </div>

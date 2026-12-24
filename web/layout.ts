@@ -3,7 +3,7 @@ import type {Dependency, IssueNode} from './relations'
 
 export const card={width:224,height:118}
 export type Box=Point & {id:number,width:number,height:number}
-export type Wire={from:number,to:number,path:string,tag?:Point}
+export type Wire={from:number,to:number,path:string,tag?:Point,folded?:boolean}
 export type Drawing={boxes:Box[],wires:Wire[],width:number,height:number}
 const xy=(p:Point)=>p.x+','+p.y
 
@@ -71,14 +71,21 @@ function curve(points:Point[]) {
 
 // Route the selected issue's dependencies through the gaps in the fixed tree.
 // No node moves when the extra links are switched on.
-export function overlayLinks(tree:Drawing,dependencies:Dependency[],vertical:boolean):Wire[] {
+export function overlayLinks(tree:Drawing,dependencies:Dependency[],vertical:boolean,parents?:Map<number,IssueNode>):Wire[] {
   const boxes=new Map(tree.boxes.map(b=>[b.id,vertical?
     {u:b.y,v:b.x,w:b.height,h:b.width}:{u:b.x,v:b.y,w:b.width,h:b.height}]))
   const point=(u:number,v:number)=>vertical?{x:v,y:u}:{x:u,y:v}
   const links:Wire[]=[]
+  function endpoint(id:number){
+    let node=parents?.get(id)
+    while(node&&!boxes.has(node.id))node=parents?.get(node.parent)
+    return node?.id??id
+  }
   for(const d of dependencies) {
     const from=d.consumer_id,to=d.provider_id
-    const a=boxes.get(from),b=boxes.get(to)
+    const startId=endpoint(from),endId=endpoint(to)
+    if(startId===endId)continue
+    const a=boxes.get(startId),b=boxes.get(endId)
     if(!a||!b)continue
     const dir=Math.sign(b.u-a.u)
     const offset=(from<to?1:-1)*Math.min(30,a.h*.27)
@@ -101,7 +108,7 @@ export function overlayLinks(tree:Drawing,dependencies:Dependency[],vertical:boo
       points.push(point(p,cross),point(q,cross),point(q,v2))
     }else if(v1!==v2)points.push(point(p,v2))
     points.push(point(end-dir*3,v2))
-    links.push({from,to,path:curve(points)})
+    links.push({from,to,path:curve(points),folded:startId!==from||endId!==to})
   }
   return links
 }

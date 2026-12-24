@@ -40,7 +40,7 @@ export function useViewport(frame:Ref<HTMLElement|undefined>,drawing:Ref<Drawing
   }
   function fit(readable=false) {
     if(!width.value||!height.value)return
-    scale.value=readable?Math.max(.68,fitScale.value):fitScale.value
+    scale.value=readable?Math.max(width.value>=560?.9:.68,fitScale.value):fitScale.value
     centerAt(drawing.value.width/2,drawing.value.height/2)
     if(readable&&scale.value>fitScale.value+.035)locate(true,false)
   }

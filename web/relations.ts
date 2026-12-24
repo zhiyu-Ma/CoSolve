@@ -12,6 +12,7 @@ export type IssueNode = {
   owner: number
   name: string
   agent: boolean
+  review: boolean
   running: boolean
   children: number[]
   incoming: Dependency[]
@@ -33,7 +34,7 @@ export function indexProject(data: Item) {
   for(const r of rows) {
     const person = members.get(r.owner_id)
     byId.set(r.id, {
-      id:r.id, title:r.title, state:r.state, criteria:r.criteria, parent:r.parent_id||0,
+      id:r.id, title:r.title, review:!!r.resolved_rev&&r.resolved_rev!==r.definition_rev, state:r.state, criteria:r.criteria, parent:r.parent_id||0,
       owner:r.owner_id||0, name:person?.name||'待分配', agent:person?.kind==='agent', running:active.has(r.id),
       children:[], incoming:[], outgoing:[], root:0, depth:0, color:''
     })
@@ -63,7 +64,7 @@ export function indexProject(data: Item) {
       for(let j=n.children.length-1;j>=0;j--) stack.push(n.children[j])
     }
   })
-  return {byId,ordered,roots,edges}
+  return {byId,ordered,roots,edges,status:dependencyStatus(data)}
 }
 
 export function pathTo(data:Relations,id:number) {
@@ -126,5 +127,54 @@ export function network(data:Relations,id:number,direct:boolean) {
   return {
     rows:data.ordered.filter(n=>seen.has(n.id)),
     edges:data.edges.filter(d=>direct ? d.consumer_id===id||d.provider_id===id : seen.has(d.consumer_id))
+  }
+}
+type Assessment = {kind:"pending"|"blocked"|"resolved"|"check"|"removed", label:string, next:string, reason?:string, event?:number}
+
+// Pass the raw single-project snapshot, before indexProject strips revisions.
+export function dependencyStatus(data:Item) {
+  const project = data.project?.id
+  const local = (row:Item) => row.project_id == null || row.project_id === project
+  const issues = new Map<number,Item>((data.issues ?? []).filter(local).map((i:Item) => [i.id, i]))
+  const edges = new Map((data.deps ?? []).filter(local)
+    .map((d:Item) => [d.consumer_id + '/' + d.provider_id, d]))
+  const latest = new Map(), changed = new Map(), linked = new Map(), built = new Set()
+  const put = (map:Map<number,number>, id:number, n:number) => map.set(id, Math.max(map.get(id) ?? 0, n))
+  const reset = new Set(['assign','accept','redefine','resolve','confirm_resolution',
+    'reopen','pause','resume','terminate'])
+  for (const e of data.events ?? []) {
+    if (!local(e) || !Number.isSafeInteger(e.id)) continue
+    const id = e.issue_id
+    if (e.kind === 'depend') built.add(id)
+    if (reset.has(e.kind)) put(changed, id, e.id)
+    // Activity omits the opposite id. Invalidate conservatively on any outgoing edit.
+    if (e.kind === 'depend' || e.kind === 'unlink') put(linked, id, e.id)
+    if (e.kind === 'report_progress' && e.id > (latest.get(id)?.id ?? 0))
+      latest.set(id, e)
+  }
+  for (const d of data.deliveries ?? [])
+    if (local(d) && d.mode === 'wake') put(linked, d.receiver_id, d.event_id)
+  return (from:number, to:number):Assessment => {
+    const edge = edges.get(from + '/' + to)
+    const a = issues.get(from), b = issues.get(to)
+    const check:Assessment = {kind:'check', label:'待确认', next:'核对双方状态与当前要求'}
+    if (!Array.isArray(data.deps)) return check
+    if (!edge) return {kind:'removed', label:'无当前依赖', next:''}
+    if (!a || !b || from === to) return check
+    if (b.state === 'resolved') {
+      if (!(Number.isSafeInteger(b.definition_rev) && b.definition_rev > 0 &&
+          b.definition_rev === b.resolved_rev))
+        return {...check, next:'复核提供方结论是否符合当前要求'}
+      return {kind:'resolved', label:'提供方已解决', next:'按需核对成果是否适用'}
+    }
+    if (a.state !== 'active' || b.state !== 'active') return check
+    const report = latest.get(from)
+    const match = /^阻塞于 #([1-9]\d*)[：:][ \t]*(\S[^\r\n]*)$/u.exec(report?.reason?.trim())
+    if (match && match[1] === String(to) && a.owner_id && report.actor_id === a.owner_id &&
+        Array.isArray(data.deliveries) && built.has(from) &&
+        report.id > Math.max(linked.get(from) ?? 0, changed.get(from) ?? 0, changed.get(to) ?? 0))
+      return {kind:'blocked', label:'明确阻塞', reason:match[2], event:report.id,
+        next:'请提供方反馈，需要方核实后更新进展或解除依赖'}
+    return {kind:'pending', label:'前置未满足', next:'核对提供方进展和实际影响'}
   }
 }
