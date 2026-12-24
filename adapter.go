@@ -47,6 +47,7 @@ type job struct {
 	Profile                        Profile
 	Mounts                         []Mount
 	Started                        func() bool
+	Signal                         func(string)
 }
 
 func (j job) args() []string {
@@ -111,6 +112,11 @@ func (j *job) execute(ctx context.Context) (session string, err error) {
 			}
 			if json.Unmarshal(s.Bytes(), &f) != nil {
 				continue
+			}
+			if j.Signal != nil && f.ID == nil {
+				if stage := protocolSignal(f.Method, f.Params); stage != "" {
+					j.Signal(stage)
+				}
 			}
 			if f.Method != "" && f.ID != nil {
 				enc.Encode(Row{"id": f.ID, "error": Row{"code": -32601, "message": "interactive requests disabled"}})

@@ -35,7 +35,7 @@ async function checkTarget(){
  }catch{if(generation===check)unavailable.value=true}
 }
 watch(target,checkTarget,{immediate:true})
-const title=ref(''),criteria=ref(''),scope=ref(''),busy=ref(false),error=ref('')
+const title=ref(parent.title),criteria=ref(parent.criteria||''),scope=ref(parent.scope||''),busy=ref(false),error=ref('')
 const child=ref(0),stage=ref(0),seconds=ref(0)
 const valid=computed(()=>target.value&&agent.value&&(existing.value||title.value.trim()&&criteria.value.trim()))
 const steps=computed(()=>[existing.value?'转交此项':'创建子问题','准备可写副本','启动开发'])

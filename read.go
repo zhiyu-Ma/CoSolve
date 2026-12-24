@@ -35,6 +35,16 @@ func (a *App) read(id Identity, p int64) Row {
 			}
 			out[k] = t.all(q+" where "+prefix+"project_id=? order by 1", p)
 		}
+		if id.Key == "" {
+			out["server_time"] = now()
+			for _, run := range out["runs"].([]Row) {
+				if run.s("phase") == "running" && run["ended_at"] == nil {
+					if signal, ok := a.signals.Load(run.n("id")); ok {
+						run["signal"] = signal
+					}
+				}
+			}
+		}
 		out["workspaces"] = t.all("select w.issue,w.environment,w.base,w.mode from workspace w join issue i on i.id=w.issue where i.project_id=?", p)
 		out["snapshots"] = t.all("select s.* from snapshot s join note n on n.id=s.artifact where n.project_id=?", p)
 		// An unavailable optional verifier must not prevent access to project history.

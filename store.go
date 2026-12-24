@@ -88,6 +88,7 @@ type App struct {
 	lock    *flock.Flock
 	gate    sync.Mutex
 	workers sync.Map
+	signals sync.Map // ephemeral protocol activity keyed by run id
 }
 
 func open(dir string) *App {

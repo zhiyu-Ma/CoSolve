@@ -208,7 +208,7 @@ function blurSearch() {
     <div v-if="trail.length>1" class="map-trail"><button v-for="n in trail.slice(0,-1)" @click="select(n.id)">{{n.title}}<ChevronRight/></button></div>
     <h2>{{focus.title}}</h2>
     <p v-if="focus.stage" class="delivery-note">{{focus.stage}}</p>
-    <RunPulse v-if="!demo&&focus.running" :key="selected" :state="stateData" :issue="stateData.issues.find((n:Item)=>n.id===selected)"/>
+    <RunPulse compact v-if="!demo&&focus.running" :key="selected" :state="stateData" :issue="stateData.issues.find((n:Item)=>n.id===selected)"/>
     <div class="map-owner"><span :class="{agent:focus.agent}"><Bot v-if="focus.agent"/><UserRound v-else/></span>
      <div><small>负责人</small><b>{{focus.name}}</b></div><em class="live" v-if="focus.running">{{focus.runLabel}}</em>
     </div>

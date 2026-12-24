@@ -9,6 +9,9 @@ import DecisionBrief from './DecisionBrief.vue'
 import ScopePreview from './ScopePreview.vue'
 import PlanDraft from './PlanDraft.vue'
 import RunPulse from './RunPulse.vue'
+import Delegations from './Delegations.vue'
+import ResultReader from './ResultReader.vue'
+import {myWork} from './progress'
 import {deliveryStage,targetName} from './stage'
 import './human.css'
 import Dependencies from './Dependencies.vue'
@@ -35,6 +38,11 @@ const me=computed(()=>s.value.me)
 const can=(key:string)=>me.value===s.value.project?.creator_id||all('permissions').some(r=>r.person_id===me.value&&r.action===key)
 const open=(r:Item)=>['open','processing'].includes(r.stage)
 const pending=computed(()=>personal(s.value,follow.value))
+const delegated=computed(()=>myWork(s.value))
+const inspecting=ref(0)
+const resultNote=computed(()=>all('notes').find(n=>n.id===inspecting.value&&n.kind==='artifact'))
+function seeResult(id:number){inspecting.value=id}
+watch([pid,()=>s.value.me],()=>{inspecting.value=0})
 const projectMenu=ref<HTMLDetailsElement>()
 const inspect=ref(false)
 const req=computed(()=>page.value===0?(rid.value?find(pending.value,rid.value):pending.value[0]):undefined)
@@ -58,7 +66,7 @@ async function followDevelopment(id:number,run:number){
  op.value=''
  const project=form.value.project
  if(pid.value!==project)return
- try{if(!await refresh())return;goFromGraph(id,run?2:0);if(run)msg.value='子问题 #'+id+' · 已登记运行 #'+run}
+ try{if(!await refresh())return;goFromGraph(id,0);if(run)msg.value='已委派。离开后可在「待我处理」查看进展。'}
  catch{err.value='已创建子问题 #'+id+'，请刷新核对。'}
 }
 const upper=computed(()=>i.value.parent_id?issue(i.value.parent_id)?.owner_id===me.value:i.value.decision_person_id===me.value)
@@ -127,7 +135,7 @@ const review=computed(()=>req.value&&artifact(req.value))
 const reviewSnapshot=computed(()=>review.value&&snap(review.value.id))
 const agent=computed(()=>find(all('members'),i.value.owner_id)?.kind==='agent')
 const primary=computed(()=>{
- const order=agent.value?['stop',...(!ws.value&&all('environments').length&&!run.value?['workspace']:[]),'start','send_feedback']:['confirm_resolution','resume','report_progress','assign','send_feedback']
+ const order=agent.value?['stop',...(run.value?.ended_at&&i.value.state==='resolved'?['send_feedback']:[]),...(!ws.value&&all('environments').length&&!run.value?['workspace']:[]),'start','send_feedback']:['confirm_resolution','resume','report_progress','assign','send_feedback']
  return order.find(k=>k==='workspace'&&upper.value||actions.value.includes(k))!
 })
 const shortcuts=computed(()=>[primary.value,...(owner.value?['child']:[])])
@@ -250,6 +258,7 @@ async function finishPlan(){
 }
 const graphProgress=computed(()=>op.value==='报告阻塞'||op.value==='更新进展')
 function route(){
+ inspecting.value=0
  if(graphProgress.value||form.value.forNote||op.value==='plan')op.value=''
  moreOpen.value=false;inspect.value=false
  window.scrollTo(0,0)
@@ -440,6 +449,7 @@ async function submit(){
  try{
  if(op.value==='preview'){await preview();return}
  const f={...form.value}
+ if(op.value==='goal'&&!f.criteria?.trim())f.criteria='先说明计划，交付可查看的结果，列明验证情况和仍需确认的事项。'
  if(f.forNote&&['grant','request_grant'].includes(op.value)&&(!f.until||Date.parse(f.until)<=Date.now())){
    err.value='请选择未来的到期时间。';return
  }
@@ -539,24 +549,25 @@ const info:Record<string,string>={child:'选择 Codex 等智能助手后，可�
    </template>
    <button @click="go(0)">前往待办</button>
   </div>
-  <p v-if="!req&&!expired" class="clear"><CheckCircle2/> 暂无待办</p>
+  <p v-if="!req&&!expired" class="clear" :class="{following:delegated.length}"><CheckCircle2/> 暂无待办</p>
  </section>
  <template v-if="page||req">
  <div v-if="!req" class="line crumb"><button class="link" @click="go(1,i.parent_id||i.id)">{{i.parent_id?issue(i.parent_id)?.title:'项目目标'}} <ArrowUpRight/></button><ChevronRight/> #{{i.id}}<em :class="i.state">{{label(i.state)}}</em></div>
  <div class="heading"><h1>{{req?.follow?issue(req.follow.note.issue_id)?.title:i.title}}</h1>
  <div v-if="!req" class="buttons actions">
- <button v-for="k in shortcuts" :class="{primary:k===primary}" @click="show(k)"><Plus v-if="k==='child'"/>{{k==='start'?'启动 '+who(i.owner_id):label(k)}}</button>
+ <button v-for="k in shortcuts" :class="{primary:k===primary&&k!=='stop'}" @click="show(k)"><Plus v-if="k==='child'"/>{{k==='start'?'启动 '+who(i.owner_id):label(k)}}</button>
  <button v-if="owner" @click="show('plan')"><Waypoints/>拆解目标</button>
  <button v-if="canDevelop" @click="show('develop')"><Bot/>委派开发</button>
  <button v-if="extra.length" @click="moreOpen=!moreOpen" :aria-expanded="moreOpen">更多<ChevronDown/></button>
  <div v-if="moreOpen" class="dismiss" @click="moreOpen=false"></div><div v-if="moreOpen" class="menu"><button v-for="k in extra" :class="{danger:k==='terminate'}" @click="show(k)">{{label(k)}}</button></div>
  </div></div>
- <div v-if="!req" class="meta"><span><Bot v-if="agent"/><UserRound v-else/>{{who(i.owner_id)}}{{i.owner_id===me?'（我）':''}}</span><span v-if="run"><Activity/>{{run.phase==='exited'?'运行结束':label(run.phase)}}</span><span v-if="i.next_feedback_at&&i.state==='active'"><Clock3/>下次反馈 {{dt(i.next_feedback_at)}}</span>
+ <div v-if="!req" class="meta"><span><Bot v-if="agent"/><UserRound v-else/>{{who(i.owner_id)}}{{i.owner_id===me?'（我）':''}}</span><span v-if="run&&tab!==0&&tab!==2"><Activity/>{{run.phase==='exited'?'运行结束':label(run.phase)}}</span><span v-if="i.next_feedback_at&&i.state==='active'"><Clock3/>下次反馈 {{dt(i.next_feedback_at)}}</span>
  </div>
- <RunPulse v-if="page&&(tab===0||tab===2)&&run" :state="s" :issue="i"/>
+ <RunPulse v-if="page&&(tab===0||tab===2)&&run" :key="i.id" :state="s" :issue="i" @result="seeResult"/>
  <p class="warn" v-if="page&&i.resolved_rev&&i.resolved_rev!==i.definition_rev">要求已调整，旧结论待复核</p>
  <section class="continuation" v-if="page&&tab===0&&chosen&&showContinuation" aria-label="采用后续">
  <div class="heading"><b>已采用 · 后续 {{outstanding.length}} 项</b>
+ <button class="link" @click="seeResult(chosen.id)">查看结果</button>
  <button class="link" @click="viewResult">核对原文 ↗</button></div>
  <select v-if="results.length>1" aria-label="切换已采用成果" :value="chosen.id" @change="selectedCode=Number(($event.target as HTMLSelectElement).value)">
  <option v-for="n in results" :key="n.id" :value="n.id">{{latest.get(n.id)?.stage==='applied'?'历史':'跟进'}} · {{results.indexOf(n)+1}} · {{opening(n.body)||issue(n.issue_id)?.title}}</option></select>
@@ -596,6 +607,7 @@ const info:Record<string,string>={child:'选择 Codex 等智能助手后，可�
   <p v-if="req.kind==='recheck'">{{opening(notes.find(n=>n.kind==='overview')?.body)||opening(related('events').find(e=>e.kind==='resolve')?.reason)}}</p>
   <p v-if="req.stage==='processing'">邀请已逾期，请及时处理。</p>
   <div class="buttons">
+   <button v-if="taskNote" @click="seeResult(taskNote.id)"><BookOpen/>查看结果</button>
    <template v-if="req.follow">
     <button v-if="!req.follow.writing&&req.follow.title!=='写入待核查'" class="primary" @click="applyStep(taskNote)">核对授权与应用 <ArrowRight/></button>
     <button v-else @click="viewResult">核对写入记录</button>
@@ -669,6 +681,7 @@ const info:Record<string,string>={child:'选择 Codex 等智能助手后，可�
  </template>
 
 </template></template></template>
+<Delegations v-if="page===0&&!expired&&delegated.length" :key="pid" :state="s" @open="go(1,$event)" @result="seeResult"/>
 </main>
 <main v-else class="empty"><CheckCircle2/><h2>{{all('issues').length?'暂无待处理请求':'先创建一个目标'}}</h2><p>目标与根问题共用一个工作页，可以直接推进，也可以继续拆分。</p><button v-if="can('manage_goals')" class="primary" @click="show('goal')">新建目标</button><button v-else @click="go(1)">查看管理树</button></main>
 </div>
@@ -711,6 +724,7 @@ const info:Record<string,string>={child:'选择 Codex 等智能助手后，可�
 <div class="buttons" v-if="can('manage_settings')"><button v-for="k in ['settings','register','external']" @click="show(k)">{{label(k)}}</button></div>
 </main>
 </div>
+<ResultReader v-if="resultNote&&!op&&!awaitingProject" :key="pid+'-'+resultNote.id" :note="resultNote" :state="s" @close="inspecting=0"/>
 <ScopePreview v-if="op==='scopePreview'&&scopedNote" :state="s" :note="scopedNote" :executor="i" @close="op=''" @proceed="confirmScope"/>
 <PlanDraft v-else-if="op==='plan'" :state="s" :issue="i" @close="op=''" @done="finishPlan"/>
 <DevelopDialog v-else-if="op==='develop'" :state="s" :issue="i" @close="op=''" @done="followDevelopment"/>
@@ -721,7 +735,9 @@ const info:Record<string,string>={child:'选择 Codex 等智能助手后，可�
    <ArrowRight/>
    <div><small>成果提供方 {{form.provider?'· #'+form.provider:''}}</small><b>{{issue(form.provider)?.title||'请选择问题'}}</b></div>
  </div>
- <p v-else-if="form.issue">#{{form.issue}} · {{i.title}}</p><p v-if="info[op]" class="warn">{{info[op]}}</p>
+ <p v-else-if="form.issue">#{{form.issue}} · {{i.title}}</p>
+ <p v-if="op==='goal'" class="scope-explain">写一句目标即可。未填解决标准时，默认先说明计划，再交付可查看的结果和验证说明。可按需补充限制。</p>
+ <p v-if="op==='start'" class="scope-explain">将启动一次新的工作。说明可留空，已有交付请先点「查看结果」。</p><p v-if="info[op]" class="warn">{{info[op]}}</p>
  <p class="scope-explain" v-if="form.forNote&&['grant','request_grant','apply'].includes(op)">
   {{targetName(find(all('environments'),form.environment)!)}} · {{op==='apply'?'此步将写入团队共用内容，不会自动上线。':'此权限授予当前问题，在有效期内可用于该分支的写入。默认 30 分钟，不允许下放。授权后仍需单独确认写入。'}}
  </p>
