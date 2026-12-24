@@ -2,6 +2,7 @@
 import {computed,ref,onUnmounted} from 'vue'
 import {type Item,label,dt,find,parse} from './model'
 import {Activity,CheckCircle2,Clock3,Circle} from 'lucide-vue-next'
+import {opening} from './reading'
 import type {Relations} from './relations'
 
 const props=defineProps<{state:Item,model:Relations,root:number,focus:number,follow:Item[]}>()
@@ -15,7 +16,7 @@ const requests=computed(()=>all('requests').filter(r=>issues.value.has(r.issue_i
 const mine=computed(()=>requests.value.filter(r=>r.recipient_id===props.state.me).reverse())
 const deliveries=computed(()=>all('deliveries').filter(d=>issues.value.has(d.receiver_id)))
 
-const writes=computed(()=>props.follow.filter(f=>issues.value.has(f.executor.id)))
+const writes=computed(()=>props.follow.filter(f=>f.mine&&issues.value.has(f.executor.id)))
 const nested=computed(()=>writes.value.filter(f=>f.executor.id!==props.focus))
 
 // A single event can reach the goal directly, via its origin and via multiple deliveries.
@@ -125,10 +126,10 @@ function confirmBatch(){
   </div>
   <div class="attention" v-if="mine.length||nested.length">
    <button v-for="r in mine.slice(0,1)" class="my-request" @click="emit('go',0,r.issue_id,0,r.id)">
-    {{parse(r.details).artifact?'成果 #'+parse(r.details).artifact+' · ':''}}{{label(r.kind)}} · 问题 #{{r.issue_id}} ↗
+    {{label(r.kind)}} · {{opening(find(all('notes'),parse(r.details).artifact)?.body)||issues.get(r.issue_id)?.title}} ↗
    </button>
    <button v-if="!mine.length&&nested.length" class="follow-up" @click="emit('go',1,nested[0].executor.id,0,nested[0].id)">
-    成果 #{{nested[0].id}} · {{nested[0].step}} ↗
+    {{nested[0].executor.title}} · {{nested[0].title}} ↗
    </button>
    <details v-if="mine.length+nested.length>1">
     <summary>其余 {{mine.length+nested.length-1}} 项{{mine.length&&nested.length?' · 含采用后续':''}}</summary>
@@ -165,35 +166,37 @@ function confirmBatch(){
    </div>
    <div class="issues">
     <div v-for="{i,report,wake,triggered,subs,progress,pending} in detail" :key="i.id" :data-issue="i.id">
-      <small>当前重点 · {{run?'运行 #'+run.id+' '+label(run.phase):'暂无运行'}}</small>
+      <small>当前重点 · {{run?'运行 · '+label(run.phase):'暂无运行'}}</small>
       <div class="heading">
         <button class="link" @click="emit('go',1,i.id)">#{{i.id}} {{i.title}} ↗</button>
-        <small>{{who(i.owner_id)}} · {{i.resolved_rev&&i.resolved_rev!==i.definition_rev?'待复核':label(i.state)}} · v{{i.definition_rev}}</small>
+        <small>{{who(i.owner_id)}} · {{i.resolved_rev&&i.resolved_rev!==i.definition_rev?'待复核':label(i.state)}}</small>
         <button class="link" @click="emit('go',1,i.id,1)">证据</button>
       </div>
-      <b v-if="i.resolved_rev">按 v{{i.resolved_rev}} 已解决{{i.resolved_rev!==i.definition_rev?' · 当前版待复核':''}}</b>
-      <div v-for="r in pending" :key="r.id">待{{who(r.recipient_id)}}办理 · {{label(r.kind)}} {{parse(r.details).artifact?' · 成果 #'+parse(r.details).artifact:''}}</div>
-      <b class="next" v-if="writes.some(f=>f.executor.id===i.id)">下一步 · {{writes.find(f=>f.executor.id===i.id)?.step}}</b>
+      <details v-if="i.resolved_rev"><summary>{{i.resolved_rev!==i.definition_rev?'旧结论待复核':'按当前标准标记已解决'}}</summary>当前 v{{i.definition_rev}} · 按 v{{i.resolved_rev}} 已解决</details>
+      <div v-for="r in pending" :key="r.id">待{{who(r.recipient_id)}}办理 · {{label(r.kind)}} </div>
+      <b class="next" v-if="writes.some(f=>f.executor.id===i.id)">下一步 · {{writes.find(f=>f.executor.id===i.id)?.title}}</b>
       <b class="next" v-else>{{pending.length?'下一步 · 查看待办':triggered?'下一步 · 查看唤醒记录':i.state==='active'?subs.length?'下一步 · 核对继续条件':node?.running?'下一步 · 跟踪运行':'下一步 · 查看进展与证据':'下一步 · 核对结论'}}</b>
       <div v-if="progress&&report&&subs.length" class="progress">
-        <button class="link" @click="emit('go',1,i.id,2)">进展 #{{report.id}} · {{who(report.actor_id)}} · {{dt(report.created_at)}}</button>
-        <div>{{report.reason}}</div>
+        <button class="link" @click="emit('go',1,i.id,2)">进展 · {{who(report.actor_id)}} · {{dt(report.created_at)}}</button>
+        <div>{{opening(report.reason)}}</div><details v-if="opening(report.reason)!==report.reason"><summary>进展原文</summary>{{report.reason}}</details>
       </div>
-      <details v-else-if="progress&&report"><summary>负责人进展 #{{report.id}}</summary>{{report.reason}}</details>
-      <button v-if="triggered&&wake" class="link" @click="emit('go',1,i.id,3)">唤醒已触发 #{{wake.event_id}} · {{wake.handled_at?'已处理':'未处理'}} · 查收记录 ↗</button>
+      <details v-else-if="progress&&report"><summary>负责人进展</summary>{{report.reason}}</details>
+      <details v-if="triggered&&wake"><summary>唤醒已触发 · {{wake.handled_at?'已处理':'未处理'}}</summary><button class="link" @click="emit('go',1,i.id,3)">唤醒已触发 #{{wake.event_id}} · {{wake.handled_at?'已处理':'未处理'}} · 查收记录 ↗</button></details>
       <details v-if="triggered&&report">
-        <summary>触发前的进展 #{{report.id}} · 历史记录</summary>
+        <summary>触发前的进展 · 历史记录</summary>
         <p>{{report.reason}}</p>
       </details>
       <template v-if="i.state==='active'">
+        <details v-if="subs.length"><summary>唤醒条件 · {{subs.length}} 项</summary>
         <button v-for="s in subs" :key="s.id" class="link condition" @click="emit('go',1,i.id,3)">
           唤醒条件 #{{s.id}} · {{s.source_kind==='external'?'外部 '+s.external_ref:s.source_kind==='timer'?'定时 '+dt(s.next_at):'问题 #'+s.source_id}} · {{s.event_kind}} · {{s.once_only?'一次':'持续'}}
         </button>
+        </details>
         <small>下次反馈 {{dt(i.next_feedback_at)}}</small>
       </template>
       <small v-if="subs.length">订阅不代表等待，请核对负责人进展。</small>
-      <button v-for="d in node?.outgoing" class="link" @click="emit('go',1,d.provider_id)">依赖 → #{{d.provider_id}} · {{d.reason}}</button>
-      <button v-for="d in node?.incoming" class="link" @click="emit('go',1,d.consumer_id)">供给 ← #{{d.consumer_id}} · {{d.reason}}</button>
+      <button v-for="d in node?.outgoing" class="link" @click="emit('go',1,d.provider_id)">依赖 → #{{d.provider_id}} · {{opening(d.reason)||'查看依赖'}}</button>
+      <button v-for="d in node?.incoming" class="link" @click="emit('go',1,d.consumer_id)">供给 ← #{{d.consumer_id}} · {{opening(d.reason)||'查看依赖'}}</button>
       <div><button class="link" @click="emit('go',4,i.id)">查看管理树 ↗</button>
       <button class="link" @click="emit('go',4,i.id,1)">查看依赖网 ↗</button></div>
     </div>

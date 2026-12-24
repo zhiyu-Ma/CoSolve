@@ -218,7 +218,7 @@ function blurSearch() {
     </div>
     <template v-if="!props.net">
      <Dependencies v-if="overlay" :model="data" :node="focus" :editable="editable" @select="select" @unlink="emit('action','unlink',{provider:$event})"/>
-     <div class="panel-section" v-if="focus.criteria"><h3>解决标准</h3><p>{{focus.criteria}}</p></div>
+     <details class="panel-section" v-if="focus.criteria"><summary>解决标准</summary><p>{{focus.criteria}}</p></details>
      <div class="panel-section" v-if="focus.children.length">
       <h3>直接子问题 <small>{{focus.children.length}}</small></h3>
       <button class="neighbor" v-for="id in focus.children" @click="select(id)"><span>{{data.byId.get(id)?.title}}</span><em :class="data.byId.get(id)?.state">{{label(data.byId.get(id)!.state)}}</em><ChevronRight/></button>

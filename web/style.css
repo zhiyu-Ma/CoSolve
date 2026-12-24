@@ -194,12 +194,8 @@ main,dialog{padding:16px}
 .continuation strong{color:#116452}
 
 /* Shared project views */
-.modes{display:flex;background:#f2f4fb;border-radius:12px;padding:4px;width:fit-content;max-width:100%;margin-bottom:18px}
-.modes .selected{background:white;box-shadow:0 2px 5px #1d2a5e14}
-.modes button{padding:8px 14px}
 .priority strong{font-size:21px;letter-spacing:-.4px;color:#283d9d}
 .priority select{width:auto}
-.next-write{display:block;text-align:left;width:100%;background:#eaf7f5;color:#146452;border:none;padding:12px}
 .brief{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .layout aside{box-shadow:none;border:0;background:transparent}
 .layout main{border:0;box-shadow:0 5px 24px #20316508}
@@ -208,9 +204,6 @@ main,dialog{padding:16px}
 .layout .actions button:not(.primary){border-color:transparent;background:#f5f7fb}
 .layout h1+select{margin-top:12px}
 @media(max-width:600px){
- .modes{width:100%;gap:1px;margin-bottom:10px}
- .modes button{flex:1;font-size:13px;padding:8px 1px}
- .modes svg{display:none}
  .layout main{padding:12px}
  .layout .heading{margin:7px 0}
  .layout .meta{gap:5px 10px}
@@ -219,15 +212,6 @@ main,dialog{padding:16px}
  .top nav button{padding-inline:1px}
 }
 
-.pulse{max-width:720px;margin:26px 0 38px}
-.balance{display:flex;height:7px;border-radius:8px;overflow:hidden;margin-bottom:12px}
-.balance span{background:#485ddd}
-.balance span:nth-child(2){background:#a7b5ed}
-.balance span:last-child{background:#4aa695}
-.pulse button{width:100%;display:grid;grid-template-columns:auto auto 1fr auto;text-align:left;padding:12px 0;border:none;gap:10px}
-.pulse button svg:first-child{color:var(--blue)}
-.pulse button:last-child svg:first-child{color:#147b66}
-.pulse button span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#526483}
 .layout .decision.audit{margin:8px 0}
 .decision.audit>.buttons{margin:8px 0 14px}
 @media(max-width:600px){
@@ -236,7 +220,6 @@ main,dialog{padding:16px}
  .layout h1{font-size:18px}
  .layout .meta{margin-bottom:4px}
  .layout .priority strong{font-size:17px}
- .pulse button{font-size:13px;gap:5px}
  .decision.audit>.buttons button{padding:8px}
 }
 @media(max-width:420px){
@@ -250,4 +233,34 @@ main,dialog{padding:16px}
  .decision.audit>.line{display:block}
  .decision.audit>.line>.tile{display:none}
  .decision.audit>.line h3{font-size:15px;line-height:1.4;text-wrap:balance}
+}
+
+/* The project switcher owns administrative actions. */
+.top .project-menu{position:relative;margin:0;padding:0;border:0}
+.project-menu summary{padding:10px;list-style:none}
+.project-menu .menu{top:100%;left:0;right:auto;min-width:150px}
+.shell .layout{display:block;max-width:1100px}
+.layout .inbox,.shell .wide{max-width:830px;margin:32px auto;padding:clamp(16px,4vw,40px);box-shadow:none;border:none}
+.layout .inbox{min-height:0}
+.inbox .priority .heading{margin:0 0 24px}
+.inbox .priority select{max-width:min(100%,420px)}
+.inbox .decision,.inbox .decision.audit{padding:0;margin:0;background:transparent;border:0}
+.inbox h3{margin:12px 0;font-weight:500;color:var(--muted)}
+.inbox strong,.insight b{color:#344bbc}
+.inbox .buttons{margin:18px 0}
+.technical,.insight{border-top:1px solid var(--line);padding:16px 0}
+.clear{text-align:center;padding:9vh 0;color:var(--muted)}
+.clear svg{color:var(--blue)}
+.wide input[type=search]{margin:20px 0}
+.insight .hit{font-size:18px;text-align:left;padding:0;white-space:normal;overflow-wrap:anywhere}
+.insight details{padding:0;border:0}
+header nav button,.inbox button,.layout .actions button{min-height:42px;font-size:14px}
+@media(max-width:640px){
+ .project-menu .menu{left:auto;right:-40px}
+ .top nav button{display:flex;gap:4px;padding:7px;min-width:25%}
+ .top nav em{position:static}
+ .layout .inbox,.shell .wide{margin:10px auto}
+ .inbox .priority .heading{margin-bottom:12px}
+ .inbox .buttons{gap:6px}
+ .inbox .buttons button{padding-inline:9px}
 }
