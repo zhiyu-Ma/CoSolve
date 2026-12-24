@@ -72,11 +72,11 @@ func checkArgs(image, name string) []string {
 		"exec 2>&1; tar --no-same-owner -xf -; git init -q -b check; git add -f .; exec cosolve-check all"}
 }
 
-func (a *App) offlineCheck(env int64, oid, image, name string, tail io.Writer) string {
+func (a *App) offlineCheck(env int64, oid, image, name string, tail io.Writer) (string, string) {
 	vault := a.vault(env)
 	ref := "refs/results/" + oid
 	if actual, err := rawGit(vault, "rev-parse", "--verify", ref+"^{commit}"); err != nil || actual != oid {
-		return "封存的成果引用与本次提交不一致"
+		return "interrupted", "封存的成果引用与本次提交不一致"
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 13*time.Minute)
 	defer cancel()
@@ -84,11 +84,11 @@ func (a *App) offlineCheck(env int64, oid, image, name string, tail io.Writer) s
 	archive.Env = append(os.Environ(), "GIT_CONFIG_GLOBAL="+os.DevNull, "GIT_CONFIG_NOSYSTEM=1", "GIT_NO_REPLACE_OBJECTS=1")
 	stream, err := archive.StdoutPipe()
 	if err != nil {
-		return "无法准备源码归档"
+		return "interrupted", "无法准备源码归档"
 	}
 	defer stream.Close()
 	if archive.Start() != nil {
-		return "无法导出封存源码"
+		return "interrupted", "无法导出封存源码"
 	}
 	runner := exec.CommandContext(ctx, "docker", checkArgs(image, name)...)
 	runner.Stdin = stream
@@ -98,30 +98,38 @@ func (a *App) offlineCheck(env int64, oid, image, name string, tail io.Writer) s
 	stream.Close()
 	archiveErr := archive.Wait()
 	if ctx.Err() != nil {
-		return "复验超时，请检查开发镜像或测试耗时"
+		return "interrupted", "复验超时，请检查开发镜像或测试耗时"
 	}
 	if runErr != nil {
-		if ee, ok := runErr.(*exec.ExitError); ok && ee.ExitCode() == 124 {
-			return "测试超过 12 分钟"
+		if ee, ok := runErr.(*exec.ExitError); ok {
+			return checkExit(ee.ExitCode())
 		}
-		return "未通过，请核对镜像、依赖和测试输出"
+		return "interrupted", "无法启动复验，请检查本机容器服务后重试"
 	}
 	if archiveErr != nil {
-		return "源码导出未完成"
+		return "interrupted", "源码导出未完成"
 	}
-	return ""
+	return "passed", "独立复验通过"
+}
+
+func checkExit(code int) (string, string) {
+	switch code {
+	case 124:
+		return "interrupted", "测试超过 12 分钟，请核对测试耗时后重试"
+	case -1, 125, 126, 127, 137:
+		return "interrupted", "复验环境未完成检查，请核对容器服务、镜像和资源后重试"
+	}
+	return "failed", "构建或测试未通过，请查看复验记录并修订"
 }
 
 func (a *App) runCheck(event, env int64, oid, image, name string) {
 	var tail checkTail
-	var failure string
-	err := protect(func() { failure = a.offlineCheck(env, oid, image, name, &tail) })
+	var stage, reason string
+	err := protect(func() { stage, reason = a.offlineCheck(env, oid, image, name, &tail) })
 	if err != nil {
-		failure = err.Error()
+		stage, reason = "interrupted", err.Error()
 	}
-	stage, reason := "passed", "独立复验通过"
-	if failure != "" {
-		stage, reason = "failed", failure
+	if stage != "passed" {
 		if !stopContainer(name) {
 			reason += "。容器退出状态待运维核查"
 		}

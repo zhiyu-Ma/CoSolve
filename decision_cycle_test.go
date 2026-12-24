@@ -37,6 +37,14 @@ func TestHumanHandoffAndGroupedChoice(t *testing.T) {
 	s.assert(s.one("select count(*) n from selection").n("n") == 2 && s.one("select * from pending_request").n("id") == proposals[1], "only explicitly chosen older version declined")
 }
 
+func TestCheckExit(t *testing.T) {
+	for code, want := range map[int]string{1: "failed", 124: "interrupted", 125: "interrupted", 137: "interrupted"} {
+		if stage, reason := checkExit(code); stage != want || reason == "" {
+			t.Fatalf("exit %d: %s %s", code, stage, reason)
+		}
+	}
+}
+
 func TestQueueAndSingleWrite(t *testing.T) {
 	s := setup(t)
 	s.repo()

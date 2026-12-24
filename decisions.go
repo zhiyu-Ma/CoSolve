@@ -5,6 +5,17 @@ import (
 	"strings"
 )
 
+// Use the same group key in project state, the IM list and push delivery.
+// Requests and decisions retain their own IDs inside each group.
+const requestGroup = "case when r.kind in ('adoption','evaluation') then 'delivery'||r.issue_id else 'request'||r.id end"
+
+const inbox = `with ranked as (
+ select r.*,row_number() over w position,count(*) over w total
+ from pending_request r left join issue target on target.id=r.to_issue_id
+ where r.project_id=? and r.recipient_id=? and (r.to_issue_id is null or target.state in ('active','resolved'))
+ window w as (partition by ` + requestGroup + ` order by r.id desc rows between unbounded preceding and unbounded following)
+), inbox as (select * from ranked where position=1) `
+
 // Technical work may be delegated. These decisions stay with a named human.
 func humanDecision(op string) bool {
 	switch op {

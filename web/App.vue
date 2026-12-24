@@ -42,7 +42,7 @@ const pending=computed(()=>personal(s.value,follow.value))
 const decisionGroups=computed(()=>{
  const sets=new Map<string,Item[]>()
  for(const r of pending.value){
-   const key=['adoption','evaluation'].includes(r.kind)?'delivery'+r.issue_id:'request'+r.id
+   const key=r.decision_group||(['adoption','evaluation'].includes(r.kind)?'delivery'+r.issue_id:'request'+r.id)
    if(!sets.has(key))sets.set(key,[])
    sets.get(key)!.push(r)
  }
@@ -55,7 +55,8 @@ const adoptionWait=computed(()=>{
  const e=all('events').filter(r=>r.issue_id===req.value!.issue_id&&['verify_queued','verify_result','verify_finished'].includes(r.kind))
   .filter(r=>{const d=parse(r.result);return d.artifact===reviewSnapshot.value.artifact&&d.oid===reviewSnapshot.value.oid})
  if(!e.some(r=>r.kind==='verify_queued'))return ''
- const stage=parse(recent(e)[0].result).stage
+ const {stage,detail}=parse(recent(e)[0].result)
+ if(stage==='interrupted')return (detail||'复验中断')+'。可在「原文与技术详情」中重新复验。'
  return stage==='passed'?'':stage==='running'||stage==='queued'?'系统会自动复验，完成后再确认采用。':'复验尚未通过，请展开「原文与技术详情」核对原因并重新复验，或请负责人修订。'
 })
 const delegated=computed(()=>myWork(s.value))

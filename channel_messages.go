@@ -57,9 +57,9 @@ func (r *connection) Receive(ctx context.Context, m im.Message) error {
 			case "绑定状态":
 				reply = "已绑定 CoSolve 成员「" + member.s("name") + "」。"
 			case "我的待办", "待办":
-				rows := t.all(`select i.id,substr(v.title,1,60) title,q.kind from pending_request q join issue i on i.id=q.issue_id
+				rows := t.all(inbox+`select i.id,substr(v.title,1,60) title,q.kind,q.total from inbox q join issue i on i.id=q.issue_id
     join issue_revision v on v.issue_id=i.id and v.rev=i.definition_rev
-    where q.project_id=? and q.recipient_id=? order by q.id desc limit 6`, r.project, member.n("id"))
+    order by q.id desc limit 6`, r.project, member.n("id"))
 				if len(rows) == 0 {
 					reply = "目前没有待处理请求。"
 					return
@@ -70,7 +70,7 @@ func (r *connection) Receive(ctx context.Context, m im.Message) error {
 						reply += "\n其余待办请到网页查看。"
 						break
 					}
-					reply += fmt.Sprintf("\n%s · #%d %s", requestName(b.s("kind")), b.n("id"), b.s("title"))
+					reply += fmt.Sprintf("\n%s · #%d %s", requestTitle(b), b.n("id"), b.s("title"))
 				}
 			default:
 				reply = "可发送「绑定状态」「我的待办」或「任务 123」。请在网页上做决定。"
@@ -98,7 +98,11 @@ func (r *connection) Receive(ctx context.Context, m im.Message) error {
 	return r.client.Reply(ctx, m, reply)
 }
 
-func requestName(kind string) string {
+func requestTitle(r Row) string {
+	if r.n("total") > 1 {
+		return fmt.Sprintf("同一任务 · %d 个选择", r.n("total"))
+	}
+	kind := r.s("kind")
 	return map[string]string{"invite": "负责邀请", "adoption": "成果取舍", "grant": "授权申请", "reminder": "待反馈", "escalation": "上层取舍", "evaluation": "目标评价"}[kind]
 }
 
@@ -124,13 +128,13 @@ func (r *connection) notify() {
 				if b == nil {
 					return
 				}
-				event = t.one(`select a.id,i.id issue,substr(v.title,1,80) title,q.kind,substr(a.reason,1,160) progress
+				event = t.one(inbox+`select a.id,i.id issue,substr(v.title,1,80) title,q.kind,q.total,substr(a.reason,1,160) progress
     from activity a join issue i on i.id=a.issue_id join issue_revision v on v.issue_id=i.id and v.rev=i.definition_rev
-    left join pending_request q on q.source_event_id=a.id and q.recipient_id=? and a.id>?
+    left join inbox q on q.source_event_id=a.id and a.id>?
     left join issue parent on parent.id=i.parent_id
     where a.project_id=? and a.id>min(coalesce(?,?,0),coalesce(?,?,0)) and
     (q.id is not null or (a.kind='report_progress' and a.id>? and ? in (i.owner_id,i.decision_person_id,parent.owner_id,parent.decision_person_id)))
-    order by a.id limit 1`, person, b["todo"], r.project, b["todo"], b["progress"], b["progress"], b["todo"], b["progress"], person)
+    order by a.id limit 1`, r.project, person, b["todo"], r.project, b["todo"], b["progress"], b["progress"], b["todo"], b["progress"], person)
 			})
 			if event == nil {
 				continue
@@ -138,7 +142,7 @@ func (r *connection) notify() {
 			title := fmt.Sprintf("#%d %s", event.n("issue"), event.s("title"))
 			body := "进展 · " + title + "\n" + event.s("progress")
 			if event.s("kind") != "" {
-				body = "待我处理 · " + requestName(event.s("kind")) + "\n" + title + "\n请到 CoSolve 网页办理。"
+				body = "待我处理 · " + requestTitle(event) + "\n" + title + "\n请到 CoSolve 网页办理。"
 			}
 			id := digest(fmt.Sprintf("%s/%s/%d/%d", r.app, b.s("account"), person, event.n("id")))[:32]
 			err := r.client.Send(r.ctx, b.s("account"), body, id)

@@ -129,6 +129,14 @@ func TestHumanChannels(t *testing.T) {
 	s.do("save_note", 3, Row{"key": "result", "kind": "artifact", "body": "已核对", "evidence": "verifiable"})
 	r.notify()
 	s.assert(len(mock.outbound) == 3 && strings.Contains(mock.outbound[2], "成果取舍"), "todo delivered")
+	for _, text := range []string{"更新说明", "补充限制"} {
+		s.do("save_note", 3, Row{"key": "result", "kind": "artifact", "body": text, "evidence": "verifiable"})
+	}
+	in := send("peer", "我的待办", "versions")
+	s.assert(strings.Count(in, "#3 ") == 1 && strings.Contains(in, "3 个选择"), "one task in IM inbox")
+	r.notify()
+	r.notify()
+	s.assert(len(mock.outbound) == 4 && strings.Contains(mock.outbound[3], "3 个选择"), "one notification for pending versions")
 	who.User = "lead"
 	revision = call("pause").s("revision")
 	s.assert(r.ctx.Err() != nil && send("peer", "任务 1", "h") == "", "old listener revoked")
