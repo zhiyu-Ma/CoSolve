@@ -21,6 +21,12 @@ function stamp(time:number){
  const d=new Date(time*1000)
  return (d.getMonth()+1)+'月'+d.getDate()+'日 '+d.toTimeString().slice(0,5)
 }
+function caption(point:Change){
+ // A past blocking reason is only meaningful alongside its historical context.
+ if(point.label==='报告阻塞')return modelTitle(point)
+ return point.text||modelTitle(point)
+}
+function modelTitle(point:Change){return p.model.byId.get(point.issue)?.title}
 </script>
 
 <template>
@@ -40,10 +46,10 @@ function stamp(time:number){
   <button class="step" aria-label="上一条变化" :disabled="index<1" @click="pick(index-1)"><ChevronLeft/></button>
   <div class="points">
    <button v-for="point of windowed" :key="point.id" :class="['point',point.tone,{current:point.id===cursor,rest:index>=0&&point.id!==items[index].id}]"
-     :data-event="point.id" :title="[dt(point.time),point.label,model.byId.get(point.issue)?.title,point.text,point.context].filter(Boolean).join(' · ')"
+     :data-event="point.id" :title="[dt(point.time),point.label,modelTitle(point),point.context].filter(Boolean).join(' · ')"
      :aria-pressed="point.id===cursor" @click="emit('pick',point)">
-    <span><i/>{{stamp(point.time)}}<strong>{{point.label}}</strong></span>
-    <b>{{point.text||model.byId.get(point.issue)?.title}}</b>
+    <span><i/>{{stamp(point.time)}}<strong>{{point.label==='报告阻塞'?'曾报阻塞':point.label}}</strong></span>
+    <b><small v-if="!scope">#{{point.issue}}</small>{{caption(point)}}</b>
    </button>
   </div>
   <button class="step" aria-label="下一条变化" :disabled="!recent" @click="pick(index+1)"><ChevronRight/></button>
@@ -76,6 +82,7 @@ button:disabled{cursor:default;opacity:.46}
 .point i{width:8px;height:8px;border-radius:50%;background:var(--tone);flex:none}
 .point strong{color:var(--tone);font-weight:600}
 .point b{font-size:13px;font-weight:550;display:block;margin-top:2px}
+.point b small{font-size:12px;margin-right:6px;color:#647492}
 .point span,.point b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .point:hover,.point.current{background:#f0f4ff;border-color:#ced8fc}
 .point.current{box-shadow:inset 3px 0 var(--tone)}

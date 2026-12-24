@@ -46,7 +46,7 @@ function jump(p:Change){
  cursor.value=p.id
  panel.value?.scrollTo(0,0)
  if(selected.value!==p.issue)route(p.issue)
- else nextTick(()=>canvas.value?.locate())
+ else nextTick(()=>canvas.value?.locate(false,false))
 }
 const projectName=computed(()=>demo.value?example.project.name:props.project)
 const term=ref(''),state=ref(''),mine=ref(false)
