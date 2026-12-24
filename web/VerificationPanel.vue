@@ -8,7 +8,7 @@ const emit=defineEmits<{refresh:[]}>()
 const latest=computed(()=>{
  for(const e of recent(props.state.events||[])){
    if(e.issue_id!==props.issue.id)continue
-   if(e.kind!=='verify_result'&&e.kind!=='verify_finished')continue
+   if(e.kind!=='verify_queued'&&e.kind!=='verify_result'&&e.kind!=='verify_finished')continue
    const r=parse(e.result)
    if(r.artifact===props.snapshot.artifact&&r.oid===props.snapshot.oid)
      return {...r,time:e.created_at}
@@ -46,13 +46,14 @@ async function launch(){
   <FlaskConical v-else-if="stage==='idle'"/>
   <CircleAlert v-else/>
   <div role="status">
-    <b>{{running?'独立复验中 · '+seconds+' 秒':stage==='passed'?'独立复验通过':stage==='failed'?'复验未通过':stage==='interrupted'?'复验中断':'独立复验'}}</b>
-    <small v-if="stage==='idle'">在断网容器内构建并运行完整测试，不写入分支。</small>
+    <b>{{stage==='queued'?'等待自动复验':running?'独立复验中 · '+seconds+' 秒':stage==='passed'?'独立复验通过':stage==='failed'?'复验未通过':stage==='interrupted'?'复验中断':'独立复验'}}</b>
+    <small v-if="stage==='queued'">系统会按顺序复验，可以离开此页。</small>
+    <small v-else-if="stage==='idle'">在断网容器内构建并运行完整测试，不写入分支。</small>
     <small v-else-if="running">可以离开此页，完成后自动更新。</small>
     <small v-else-if="stage==='passed'">{{dt(latest.time)}} · 构建、关系图、SQLite、Go 与浏览器测试</small>
     <small v-else>{{latest.detail}}</small>
   </div>
-  <button type="button" v-if="enabled&&!running" :disabled="launching" @click="launch">
+  <button type="button" v-if="enabled&&!running&&stage!=='queued'" :disabled="launching" @click="launch">
     <RotateCcw v-if="latest"/>{{launching?'正在提交…':latest?'重新复验':'开始复验'}}
   </button>
  </div>

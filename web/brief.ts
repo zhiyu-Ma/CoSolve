@@ -27,10 +27,10 @@ export function decision(state:Item,note:Item){
  const title=state.issues.find((i:Item)=>i.id===note.issue_id)
  const context=events.filter(e=>e.issue_id===title?.parent_id&&e.kind==='report_progress').sort((a,b)=>b.id-a.id)[0]
  const snap=state.snapshots?.find((s:Item)=>s.artifact===note.id)
- const check=snap&&events.filter(e=>e.issue_id===note.issue_id&&['verify_result','verify_finished'].includes(e.kind)).sort((a,b)=>b.id-a.id).map(e=>{
+ const check=snap&&events.filter(e=>e.issue_id===note.issue_id&&['verify_queued','verify_result','verify_finished'].includes(e.kind)).sort((a,b)=>b.id-a.id).map(e=>{
    try{return JSON.parse(e.result)}catch{return {}}
  }).find(r=>r.artifact===note.id&&r.oid===snap.oid)
- const verification=({passed:'独立复验通过',failed:'独立复验未通过',running:'独立复验中',interrupted:'独立复验中断'} as Item)[check?.stage]||(snap?'尚未独立复验':'')
+ const verification=({queued:'等待自动复验',passed:'独立复验通过',failed:'独立复验未通过',running:'独立复验中',interrupted:'独立复验中断'} as Item)[check?.stage]||(snap?'尚未独立复验':'')
  const evidence=[overview,note,...details].filter((n):n is Item=>!!n)
  const warnings=[...new Set(evidence.flatMap(n=>[...split(n.body).filter(t=>boundary.test(t)),...split(n.context)]))]
  const current=warnings.filter(t=>!historical.test(t))

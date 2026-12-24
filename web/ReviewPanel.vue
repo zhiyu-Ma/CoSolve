@@ -22,7 +22,7 @@ const next=computed(()=>{
  if(r.decision!=='adopt')return label(r.decision)
  const target=check.value?{...props.snapshot,relation:check.value.error?'unavailable':check.value.relation}:props.snapshot
  const live=publication(props.state,target,applications.value[0])
- return live?live.title+' · '+live.text:applicationStep(props.state,executor.value,env.value,applications.value[0])
+ return live?live.title+' · '+live.text:applicationStep(props.state,executor.value,env.value,applications.value[0],note.value.id)
 })
 const opened=ref(!props.compact)
 const check=ref<Item>()

@@ -132,6 +132,8 @@ func open(dir string) *App {
 	}
 	_, e = db.Exec("pragma journal_mode=WAL")
 	check(e)
+	_, e = db.Exec(singleWriteSchema)
+	check(e)
 	ready = true
 	return a
 }

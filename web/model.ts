@@ -21,13 +21,23 @@ export async function api(op:string,body:Item={}){
 }
 
 // Both the review and the goal use the executor's effective branch grant.
-export function applicationStep(state:Item,executor:Item|undefined,env:Item,a?:Item){
+export function covers(g:Item,artifact?:number){
+ const bound=g.artifact||(g.kind==='grant'&&g.details?parse(g.details).artifact:0)
+ return !bound||bound===artifact
+}
+export function writerFor(state:Item,executor:Item|undefined,id:number){
+ if(!executor)return
+ if(find(state.members,executor.owner_id)?.kind!=='agent')return executor.owner_id
+ return state.requests.find((q:Item)=>q.decision==='adopt'&&q.kind==='adoption'&&
+    (q.to_issue_id||q.issue_id)===executor.id&&parse(q.details).artifact===id)?.to_person_id
+}
+export function applicationStep(state:Item,executor:Item|undefined,env:Item,a?:Item,id?:number){
  if(a?.stage==='pending')return '正在应用，请等待回执'
  if(a?.stage==='unknown')return '写入待核查，请勿重复应用'
  if(a?.stage==='applied')return '已有写入回执，请核对当前分支和运行版'
- const matches=(g:Item)=>g.issue_id===executor?.id&&g.environment_id===env.id&&
+ const matches=(g:Item)=>covers(g,id)&&g.issue_id===executor?.id&&g.environment_id===env.id&&
    g.operation==='apply'&&g.resource===env.branch
- const owner=find(state.members,executor?.owner_id)?.name||'待分配'
+ const owner=find(state.members,id?writerFor(state,executor,id):executor?.owner_id)?.name||'待分配'
  if(state.grants.some((g:Item)=>matches(g)&&g.valid))return '待应用 · '+owner+' 确认写入'
  const grant=state.requests.find((q:Item)=>q.kind==='grant'&&matches(q)&&['open','processing'].includes(q.stage))
  return '待授权 · '+(grant?(find(state.members,grant.recipient_id)?.name||'待分配')+' 审批':owner+' 取得目标分支授权')

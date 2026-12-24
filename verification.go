@@ -24,7 +24,7 @@ const pendingChecks = `select a.id,a.project_id,a.issue_id,
  and not exists(select 1 from activity f where f.reply_to_id=a.id and f.kind='verify_finished')`
 
 func (a *App) reserveCheck(x *Action, post *func()) {
-	require(x.run == 0 && x.upper(), "只有负责取舍的人可以发起独立复验")
+	require(x.run == 0, "只有负责取舍的人可以发起独立复验")
 	c := x.c
 	s := x.one(`select s.* from pending_request q join snapshot s on s.artifact=json_extract(q.details,'$.artifact')
     join note n on n.id=s.artifact and q.project_id=n.project_id and q.issue_id=n.issue_id
@@ -36,6 +36,11 @@ func (a *App) reserveCheck(x *Action, post *func()) {
 	require(imageID.MatchString(image), "此目标未配置独立复验镜像")
 	// One bounded offline build at a time on a single-host installation.
 	require(!x.has(pendingChecks+" and a.id<>?", x.event), "已有独立复验正在运行，请稍后再试")
+	a.startCheck(x, s, image, post)
+}
+
+func (a *App) startCheck(x *Action, s Row, image string, post *func()) {
+	env := s.n("environment")
 	name := "cosolve-check-" + token()[:24]
 	x.res = Row{"artifact": s.n("artifact"), "oid": s.s("oid"), "image": image, "job": name, "stage": "running"}
 	event := x.event

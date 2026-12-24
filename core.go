@@ -13,6 +13,8 @@ func (a *App) command(auth Identity, c Row) Row {
 	pre := a.prepare(auth, c)
 	a.tx(func(t Tx) {
 		op := required(c, "action")
+		require(auth.Key == "" || !humanDecision(op), "请提交建议，由人确认决定")
+		decisionReason(c)
 		switch op {
 		case "resolve", "reopen", "pause", "resume", "terminate", "redefine", "confirm_resolution", "adopt", "decline_result", "request_grant", "decline_grant":
 			require(strings.TrimSpace(c.s("reason")) != "", "请填写决定理由")
@@ -140,11 +142,15 @@ func (x *Action) ask(kind string, person, issue int64, details Row) int64 {
 }
 func (x *Action) up(kind string, d Row) {
 	x.ask(kind, x.issue.n("decision_person_id"), x.issue.n("parent_id"), d)
+	if kind == "adoption" || kind == "escalation" {
+		x.routeDecisions(x.p)
+	}
 }
 func (x *Action) handoff(actor int64) {
 	require(!x.has("select 1 from run where issue_id=? and ended_at is null", x.id), "旧实例尚未确认退出，请先停止")
 	x.exec("update issue set owner_id=?,owner_epoch=owner_epoch+1,version=version+1,next_feedback_at=? where id=?", actor, x.deadline(), x.id)
 	x.exec("delete from tracking where issue=?", x.id)
+	x.routeDecisions(x.p)
 	x.res["previous_owner"] = x.issue["owner_id"]
 	x.res["previous_deadline"] = x.issue["next_feedback_at"]
 	x.res["owner"] = actor
@@ -191,6 +197,10 @@ func (x *Action) decide() {
 		case "adoption":
 			require(x.op == "adopt" || x.op == "decline_result", "请决定是否采用")
 			artifact := d.n("artifact")
+			if x.op == "adopt" {
+				x.verified(artifact)
+				x.closeEarlier(r.n("id"))
+			}
 			x.exec("insert into selection values(?,?,?,?)", x.p, artifact, x.op, x.event)
 			x.res["artifact"] = artifact
 		case "evaluation", "escalation":
@@ -287,7 +297,7 @@ func (x *Action) act(a *App, post *func()) {
 	case "grant":
 		x.grant(nil)
 	default:
-		require(owner, "仅当前问题负责人可以操作")
+		require(owner || (op == "apply" || op == "request_grant") && x.run == 0 && x.writer(c.n("artifact")) == x.me, "仅当前问题负责人可以操作")
 		switch op {
 		case "report_progress":
 			required(c, "reason")
@@ -311,6 +321,7 @@ func (x *Action) act(a *App, post *func()) {
 					a.snapshot(x, n, post)
 				}
 				x.up("adoption", Row{"artifact": n})
+				x.enqueueCheck(n)
 			}
 		case "depend", "unlink":
 			other := c.n("provider")

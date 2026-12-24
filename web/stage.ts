@@ -27,9 +27,9 @@ export function deliveryStage(state:Item,issueId:number):string{
  if(r.decision==='decline_result')return '未采用'
  const target=state.snapshots?.find((s:Item)=>s.artifact===proposal.id)
  if(!r.decision){
-   const v=state.events?.filter((e:Item)=>e.issue_id===issueId&&['verify_result','verify_finished'].includes(e.kind)&&target&&parse(e.result).artifact===proposal.id&&parse(e.result).oid===target.oid).sort((a:Item,b:Item)=>b.id-a.id)[0]
+   const v=state.events?.filter((e:Item)=>e.issue_id===issueId&&['verify_queued','verify_result','verify_finished'].includes(e.kind)&&target&&parse(e.result).artifact===proposal.id&&parse(e.result).oid===target.oid).sort((a:Item,b:Item)=>b.id-a.id)[0]
    const check=parse(v?.result).stage
-   return check==='passed'?'复验通过 · 待验收':check==='failed'?'复验未通过':check==='running'?'复验中':check==='interrupted'?'复验中断':'已交接 · 待验收'
+   return check==='passed'?'复验通过 · 待验收':check==='queued'?'等待自动复验':check==='failed'?'复验未通过':check==='running'?'复验中':check==='interrupted'?'复验中断':'已交接 · 待验收'
  }
  if(r.decision!=='adopt')return '已关闭'
  if(!target)return '已采用'
@@ -39,6 +39,6 @@ export function deliveryStage(state:Item,issueId:number):string{
  if(receipt)return ({pending:'写入中',failed:'写入失败',applied:'已写入 · 上线待核实'} as Item)[receipt.stage]||'写入待核查'
  const env=state.environments?.find((e:Item)=>e.id===target.environment&&!e.retired_at)
  if(!env?.branch)return '已采用 · 目标待核实'
- const grant=state.grants?.some((g:Item)=>g.issue_id===(r.to_issue_id||issueId)&&g.environment_id===env.id&&g.operation==='apply'&&g.resource===env.branch&&g.valid)
+ const grant=state.grants?.some((g:Item)=>g.issue_id===(r.to_issue_id||issueId)&&g.environment_id===env.id&&g.operation==='apply'&&g.resource===env.branch&&g.valid&&(!g.artifact||g.artifact===proposal.id))
  return grant?'已采用 · 待写入':'已采用 · 待授权'
 }

@@ -83,6 +83,7 @@ func (t Tx) restoreHandoff(run Row) bool {
 	}
 	event := t.system(run.n("project_id"), id, "handoff_failed", fmt.Sprintf("首次启动失败，已恢复原负责人 #%d，交接序号 %d", prior.n("id"), epoch+1))
 	t.exec("update issue set owner_id=?, owner_epoch=owner_epoch+1,version=version+1,next_feedback_at=? where id=?", prior.n("id"), prior["deadline"], id)
+	t.routeDecisions(run.n("project_id"))
 	t.exec("update request set stage='cancelled',close_event_id=? where issue_id=? and kind='invite' and stage in ('open','processing')", event, id)
 	return true
 }
@@ -213,11 +214,14 @@ func (a *App) tools(w http.ResponseWriter, r *http.Request) {
 		if method == "tools/list" {
 			out := []Row{}
 			for k, v := range specs {
+				if humanDecision(k) {
+					continue
+				}
 				out = append(out, schema(k, v))
 			}
 			return out
 		}
-		require(specs[name] != "", "未知工具")
+		require(specs[name] != "" && !humanDecision(name), "请将决定留给人")
 		switch name {
 		case "get_issue":
 			return a.context(auth)

@@ -76,7 +76,7 @@ export function personal(state:Item,follow:Item[]){
  for(const f of follow){
    const i=f.executor
    if(!f.mine||!['active','resolved'].includes(i.state))continue
-   const matches=(g:Item)=>g.issue_id===i.id&&g.operation==='apply'&&g.environment_id===f.env.id&&g.resource===f.env.branch
+   const matches=(g:Item)=>(!g.artifact||g.artifact===f.id)&&(!g.details||!JSON.parse(g.details).artifact||JSON.parse(g.details).artifact===f.id)&&g.issue_id===i.id&&g.operation==='apply'&&g.environment_id===f.env.id&&g.resource===f.env.branch
    // While permission is outstanding only its recipient can move this forward.
    if(!f.live&&!f.unknown&&!f.writing&&!state.grants.some((g:Item)=>g.valid&&matches(g))&&open.some(r=>r.kind==='grant'&&matches(r)))continue
    items.push({id:-4*f.id,issue_id:i.id,kind:'continuation',follow:f})

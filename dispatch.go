@@ -137,11 +137,13 @@ func (t Tx) schedule() {
 }
 func (a *App) tick() {
 	var start, stop []Row
+	var verify func()
 	func() {
 		a.gate.Lock()
 		defer a.gate.Unlock()
 		a.tx(func(t Tx) {
 			t.schedule()
+			verify = t.nextCheck(a)
 			start = t.all("select * from run where phase='starting' and id not in(select id from launching)")
 			for _, r := range start {
 				t.exec("insert into launching values(?)", r.n("id"))
@@ -149,6 +151,9 @@ func (a *App) tick() {
 			stop = t.all("select * from run where phase in ('stopping','unknown')")
 		})
 	}()
+	if verify != nil {
+		verify()
+	}
 	for _, r := range start {
 		a.workers.Store(r.n("id"), true)
 		go func() {
@@ -168,6 +173,7 @@ func (a *App) tick() {
 }
 func (a *App) recoverRuns() {
 	a.tx(func(t Tx) {
+		t.routeDecisions(0)
 		t.exec("delete from run_auth")
 		t.exec("update run set phase='unknown' where ended_at is null and phase!='stopping'")
 	})

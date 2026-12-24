@@ -18,7 +18,7 @@ import './human.css'
 import Dependencies from './Dependencies.vue'
 import {indexProject,progressAction,matches as matchesIssue,providerOptions} from './relations'
 import {Bot,ArrowRight,ChevronDown,Waypoints,ClipboardCheck,Inbox,Settings2,Layers,ChevronRight,UserRound,Clock3,Plus,LogOut,CheckCircle2,ArrowUpRight,X,History,BookOpen,FolderGit2,Activity} from 'lucide-vue-next'
-import {applicationStep,type Item,api,makeId,label,dt,parse,find,recent,permissions,forms,fields} from './model'
+import {applicationStep,covers,writerFor,type Item,api,makeId,label,dt,parse,find,recent,permissions,forms,fields} from './model'
 import './style.css'
 const RelationView=defineAsyncComponent(()=>import('./RelationView.vue'))
 const nav=[{page:0,name:'待我处理',icon:Inbox},{page:4,name:'关系图',icon:Waypoints},{page:2,name:'认知',icon:BookOpen}]
@@ -39,6 +39,25 @@ const me=computed(()=>s.value.me)
 const can=(key:string)=>me.value===s.value.project?.creator_id||all('permissions').some(r=>r.person_id===me.value&&r.action===key)
 const open=(r:Item)=>['open','processing'].includes(r.stage)
 const pending=computed(()=>personal(s.value,follow.value))
+const decisionGroups=computed(()=>{
+ const sets=new Map<string,Item[]>()
+ for(const r of pending.value){
+   const key=['adoption','evaluation'].includes(r.kind)?'delivery'+r.issue_id:'request'+r.id
+   if(!sets.has(key))sets.set(key,[])
+   sets.get(key)!.push(r)
+ }
+ return [...sets.values()]
+})
+const earlier=computed(()=>pending.value.filter(r=>r.kind==='adoption'&&r.issue_id===req.value?.issue_id&&r.id<req.value?.id))
+const batch=computed(()=>decisionGroups.value.find(g=>g.some(r=>r.id===req.value?.id))||[])
+const adoptionWait=computed(()=>{
+ if(req.value?.kind!=='adoption'||!reviewSnapshot.value)return ''
+ const e=all('events').filter(r=>r.issue_id===req.value!.issue_id&&['verify_queued','verify_result','verify_finished'].includes(r.kind))
+  .filter(r=>{const d=parse(r.result);return d.artifact===reviewSnapshot.value.artifact&&d.oid===reviewSnapshot.value.oid})
+ if(!e.some(r=>r.kind==='verify_queued'))return ''
+ const stage=parse(recent(e)[0].result).stage
+ return stage==='passed'?'':stage==='running'||stage==='queued'?'系统会自动复验，完成后再确认采用。':'复验尚未通过，请展开「原文与技术详情」核对原因并重新复验，或请负责人修订。'
+})
 const delegated=computed(()=>myWork(s.value))
 const inspecting=ref(0)
 const resultNote=computed(()=>all('notes').find(n=>n.id===inspecting.value&&n.kind==='artifact'))
@@ -138,7 +157,7 @@ watch(msg,v=>{clearTimeout(timer);if(v)timer=window.setTimeout(()=>msg.value='',
 const children=computed(()=>all('issues').filter(r=>r.parent_id===i.value.id))
 const feedback=computed(()=>related('events').filter(e=>['report_progress','send_feedback'].includes(e.kind)).slice(0,4))
 const requests=computed(()=>recent(all('requests')).filter(r=>r.issue_id===i.value.id||r.to_issue_id===i.value.id))
-const review=computed(()=>req.value&&artifact(req.value))
+const review=computed(()=>req.value?.kind==='adoption'&&artifact(req.value))
 const reviewSnapshot=computed(()=>review.value&&snap(review.value.id))
 const agent=computed(()=>find(all('members'),i.value.owner_id)?.kind==='agent')
 const primary=computed(()=>{
@@ -172,7 +191,7 @@ const liveChosen=computed(()=>liveFor(chosen.value?.id))
 const receipt=computed(()=>latest.value.get(chosen.value?.id))
 const writingChosen=computed(()=>applying.value&&form.value.project===pid.value&&form.value.artifact===chosen.value?.id)
 const step=computed(()=>writingChosen.value?'正在写入，请等待回执':
- applicationStep(s.value,i.value,find(all('environments'),snap(chosen.value.id).environment)!,receipt.value))
+ applicationStep(s.value,i.value,find(all('environments'),snap(chosen.value.id).environment)!,receipt.value,chosen.value.id))
 const showContinuation=computed(()=>chosen.value&&(liveChosen.value||outstanding.value.length>0||justApplied.value===chosen.value.id))
 const versions=computed(()=>recent(all('notes')).filter(n=>snap(n.id)))
 const replay=computed(()=>rid.value?find(versions.value,rid.value):versions.value.find(n=>n.issue_id===i.value.id)||versions.value[0])
@@ -189,9 +208,9 @@ const follow=computed(()=>recent(all('requests')).flatMap(r=>{
  if(!executor||!env||handled(id))return []
  const live=liveFor(id)
  const writing=applying.value&&form.value.project===pid.value&&form.value.artifact===id
- const step=writing?'正在写入，请等待回执':live?.title||((a?.stage==='failed'?'写入失败 · ':'')+applicationStep(s.value,executor,env,a))
+ const step=writing?'正在写入，请等待回执':live?.title||((a?.stage==='failed'?'写入失败 · ':'')+applicationStep(s.value,executor,env,a,id))
  const title=live?.title||(a?.stage==='unknown'?'写入待核查':a?.stage==='failed'?'写入失败':writing||a?.stage==='pending'?'正在写入':step.startsWith('待应用')?'待应用':'待授权')
- return [{id,executor,env,note:artifact(r),title,live,unknown:a?.stage==='unknown',writing:writing||a?.stage==='pending',mine:executor.owner_id===me.value,step,check:a?.stage==='unknown'||a?.stage==='failed'}]
+ return [{id,executor,env,note:artifact(r),title,live,unknown:a?.stage==='unknown',writing:writing||a?.stage==='pending',mine:writerFor(s.value,executor,id)===me.value,step,check:a?.stage==='unknown'||a?.stage==='failed'}]
 }).sort((a,b)=>Number(b.mine)-Number(a.mine)||Number(b.check)-Number(a.check)))
 watch(()=>req.value?.id,id=>{
  if(page.value===0&&form.value.issue&&op.value)op.value=''
@@ -223,27 +242,27 @@ function viewResult(){
 }
 const scopedNote=computed(()=>find(all('notes'),form.value.forNote))
 function applyStep(n:Item){
- if(!owner.value||!snap(n.id)||liveFor(n.id))return
+ if(writerFor(s.value,i.value,n.id)!==me.value||!snap(n.id)||liveFor(n.id))return
  show('scopePreview',{forNote:n.id})
 }
-function matchingGrants(state:Item,executor:number,environment:number,branch:string){
- return state.grants.filter((g:Item)=>g.issue_id===executor&&g.valid&&g.operation==='apply'&&g.environment_id===environment&&g.resource===branch)
+function matchingGrants(state:Item,executor:number,environment:number,branch:string,id:number){
+ return state.grants.filter((g:Item)=>covers(g,id)&&g.issue_id===executor&&g.valid&&g.operation==='apply'&&g.environment_id===environment&&g.resource===branch)
 }
 function scopeFingerprint(data:Item,id:number,executor:number){
  const target=data.snapshots.find((r:Item)=>r.artifact===id)
  const env=find(data.environments,target?.environment)
  const actor=find(data.issues,executor)
- if(!env||env.retired_at||!env.branch||!actor||actor.owner_id!==data.me||
+ if(!env||env.retired_at||!env.branch||!actor||writerFor(data,actor,id)!==data.me||
     !['active','resolved'].includes(actor.state)||
     !data.requests.some((r:Item)=>r.kind==='adoption'&&r.decision==='adopt'&&
       (r.to_issue_id||r.issue_id)===executor&&parse(r.details).artifact===id))return ''
  const receipt=recent(data.applications).find(a=>a.artifact_id===id)
  if(receipt&&receipt.stage!=='failed'||publication(data,target,receipt))return ''
- const grants=matchingGrants(data,executor,env.id,env.branch)
+ const grants=matchingGrants(data,executor,env.id,env.branch,id)
  const canGrant=data.project.creator_id===data.me||data.permissions.some((p:Item)=>p.person_id===data.me&&p.action==='grant_resources')
  return JSON.stringify([data.project.id,data.me,actor.version,target.oid,env.id,env.location,env.branch,canGrant,grants,receipt?.id])
 }
-async function confirmScope(){
+async function confirmScope(renew=false){
  if(busy.value||op.value!=='scopePreview')return
  const original=form.value
  const key=scopeFingerprint(s.value,original.forNote,original.issue)
@@ -255,11 +274,15 @@ async function confirmScope(){
    }
    const environment=snap(original.forNote).environment
    const branch=find(all('environments'),environment)!.branch
-   const grants=matchingGrants(s.value,original.issue,environment,branch)
+   const grants=matchingGrants(s.value,original.issue,environment,branch,original.forNote)
    const scope={environment,forNote:original.forNote}
-   if(grants.length)show('apply',{...scope,artifact:original.forNote,grant:grants.length===1?grants[0].id:undefined})
-   else show(can('grant_resources')?'grant':'request_grant',scope)
- }finally{busy.value=false}
+   if(grants.length&&!renew)show('apply',{...scope,artifact:original.forNote,grant:(grants.find((g:Item)=>g.artifact)||grants[0]).id})
+   else {
+     const v=await api('preview',{project:pid.value,issue:original.issue,environment})
+     if(op.value!=='scopePreview'||form.value!==original||v.branch!==branch||!v.head)return
+     show(can('grant_resources')?'grant':'request_grant',{...scope,artifact:original.forNote,expected:v.head})
+   }
+ }catch(e:any){op.value='';err.value=e.message||'无法核对目标，请稍后重试'}finally{busy.value=false}
 }
 async function finishPlan(){
  form.value.confirmed=true
@@ -326,7 +349,7 @@ async function refreshVerification(){
    if(epoch!==projectEpoch||ref!==s.value||!op.value||fresh.me!==ref.me||fresh.project?.id!==project)return
    const known=new Set(ref.events.map((e:Item)=>e.id))
    const updates=fresh.events.filter((e:Item)=>{
-     if(known.has(e.id)||!['verify_result','verify_finished'].includes(e.kind))return false
+     if(known.has(e.id)||!['verify_queued','verify_result','verify_finished'].includes(e.kind))return false
      const v=parse(e.result)
      return ref.snapshots.some((sn:Item)=>sn.artifact===v.artifact&&sn.oid===v.oid&&find(ref.notes,sn.artifact)?.issue_id===e.issue_id)
    })
@@ -366,6 +389,7 @@ function show(k:string,more:Item={}){
  }
  form.value={action:k,project:pid.value,issue:base.id||0,version:base.version||0,command:makeId(),...more}
  const f=form.value
+ if(k==='adopt')f.closeEarlier=[]
  if(k==='withdraw')f.request=invitation.value?.id
  if(k==='redefine')Object.assign(f,{title:base.title,criteria:base.criteria,scope:base.scope})
  if(k==='goal'||k==='child'){f.person=me.value;if(k==='goal')f.decision=me.value}
@@ -392,12 +416,18 @@ async function preview(){
  try{const result=await api('preview',form.value)
  if(id!==previewId||!op.value)return
  hint.value=result.branch+' · '+result.head+'\n'+(result.diff||'')
- form.value.expected=result.head
+ const bound=find(all('grants'),form.value.grant)
+ if(op.value==='apply'&&bound?.expected&&bound.expected!==result.head){
+   delete form.value.expected
+   err.value='目标已变化，请返回核对页，重新申请单次授权。'
+ }else form.value.expected=result.head
  }catch(e:any){if(id===previewId&&op.value)err.value=e.message}
  finally{if(id===previewId)checking.value=false}
 }
 const keys=computed(()=> (forms[op.value]||'reason').split(' ').filter(k=>{
  const f=form.value
+ if(f.forNote&&['grant','request_grant','apply'].includes(op.value)&&['operation','environment','artifact','grant','delegate'].includes(k))return false
+ if(op.value==='approve_grant'&&k==='delegate'&&req.value?.details&&parse(req.value.details).artifact)return false
  if(op.value!=='subscribe')return true
  if(k==='provider')return f.source==='issue'
  if(k==='ref')return f.source==='external'
@@ -441,7 +471,7 @@ async function submitApply(f:Item){
      selectedCode.value=f.artifact
      if(result.stage==='applied')justApplied.value=f.artifact
    }
-   if(result.stage==='applied')msg.value='已写入团队共用内容'
+   if(result.stage==='applied')msg.value=find(all('grants'),f.grant)?.artifact?'已写入，单次授权已自动收回':'已写入团队共用内容'
    else err.value=result.detail||'写入未确认，请核对应用记录。'
  }catch(e:any){
    err.value=e instanceof TypeError||e instanceof SyntaxError?'连接中断，写入结果待核对。请先查看应用记录，勿重复提交。':e.message
@@ -501,6 +531,12 @@ async function submit(){
 const answer:Record<string,string[]>={invite:['accept','reject'],adoption:['adopt','decline_result'],grant:['approve_grant','decline_grant'],reminder:['report_progress'],evaluation:['evaluate'],escalation:['evaluate']}
 const info:Record<string,string>={child:'选择 Codex 等智能助手后，可进入子问题准备独立环境并启动。',workspace:'修改代码请选择独立可写。这里的修改不会自动进入公共分支。',grant:'授权给当前问题。请核对目标、操作和分支，授权后还需单独应用。',adopt:'仅记录选择，不会授权或写入。',approve_grant:'仅授予本次范围内的权限，写入仍须单独操作。',apply:'请核对已采用版本、所选授权和公共分支。确认后将实际执行快进写入。',terminate:'终止后停止订阅和催问，历史记录保留。',recycle:'请先核对差异。回收会移除工作区中尚未保存的内容。',report_progress:'报告进展会重新计算反馈期限。解决问题需要单独操作。',assign:'邀请人后需待本人接受。分配 Agent 后另行启动。',preaccept:'为本项目预先接受发给自己的负责邀请。'}
 </script>
+<style scoped>
+.older-choices{margin-top:14px;padding:14px;background:#f5f7fc;border-radius:10px}
+.older-choices small{display:block}
+.older-choices label{font-weight:400;margin-top:8px;overflow-wrap:anywhere}
+.older-choices input{vertical-align:middle;width:16px;height:16px;margin:0 8px 2px 0;accent-color:var(--blue)}
+</style>
 <template>
 <div v-if="loading" class="empty">正在连接项目…</div>
 <div v-else-if="!s.user" class="login"><form @submit.prevent="login" class="sheet">
@@ -515,7 +551,7 @@ const info:Record<string,string>={child:'选择 Codex 等智能助手后，可�
  <select aria-label="当前项目" v-if="s.project||awaitingProject" :value="pid" @change="location.hash=($event.target as HTMLSelectElement).value+'/0/0/0/0'"><option v-if="awaitingProject&&!find(all('projects'),pid)" :value="pid" disabled>项目 #{{pid}}</option><option v-for="p in s.projects" :value="p.id">{{p.name}}</option></select>
  <details class="project-menu" ref="projectMenu"><summary aria-label="项目菜单"><ChevronDown/></summary>
  <div class="menu"><button @click="projectMenu!.open=false;show('project')"><Plus/>新建项目</button><button v-if="s.project&&!awaitingProject" @click="go(3)"><Settings2/>项目设置</button></div></details>
- <nav v-if="s.project&&!awaitingProject"><button v-for="{page:p,name,icon} in nav" :class="{selected:p===page||p===4&&page===1}" @click="go(p,p===4?i.id:0)"><component :is="icon"/>{{name}}<em v-if="p===0&&pending.length">{{pending.length}}</em></button></nav>
+ <nav v-if="s.project&&!awaitingProject"><button v-for="{page:p,name,icon} in nav" :class="{selected:p===page||p===4&&page===1}" @click="go(p,p===4?i.id:0)"><component :is="icon"/>{{name}}<em v-if="p===0&&pending.length">{{decisionGroups.length}}</em></button></nav>
 <div class="spacer"/><span class="avatar">{{s.user.slice(0,1).toUpperCase()}}</span><b>{{s.user}}</b><button class="icon" title="退出" @click="logout"><LogOut/></button></div>
 </header>
 <div v-if="blocked" class="writing" role="status">
@@ -542,10 +578,15 @@ const info:Record<string,string>={child:'选择 Codex 等智能助手后，可�
  </template>
  <template v-else>
  <section v-if="!page" class="priority">
-  <div class="heading" v-if="pending.length"><strong>待我处理 · {{pending.length}} 项</strong>
+  <div class="heading" v-if="pending.length"><strong>待我处理 · {{decisionGroups.length}} 项</strong>
    <select v-if="pending.length>1||expired&&pending.length" aria-label="切换待办" :value="req?.id||0" @change="go(0,0,0,Number(($event.target as HTMLSelectElement).value))">
     <option v-if="expired" disabled value="0">选择其他待办</option>
-    <option v-for="r in pending" :key="r.id" :value="r.id">{{option(r)}}</option>
+    <template v-for="g in decisionGroups" :key="g[0].id">
+      <option v-if="g.length===1" :value="g[0].id">{{option(g[0])}}</option>
+      <optgroup v-else :label="issue(g[0].issue_id)?.title+' · '+g.length+' 个选择'">
+       <option v-for="r in g" :key="r.id" :value="r.id">{{option(r)}}</option>
+      </optgroup>
+    </template>
    </select>
   </div>
   <div class="expired" v-if="expired">
@@ -591,7 +632,7 @@ const info:Record<string,string>={child:'选择 Codex 等智能助手后，可�
  <small v-if="liveChosen">{{liveChosen.text}}{{liveChosen.kind==='diverged'&&!canDevelop?'请先确认负责人并配置可用助手。':''}}</small>
  <div v-else class="heading">
  <strong role="status">{{receipt?.stage==='failed'?'写入失败 · ':receipt?.stage==='applied'?'已应用 · ':''}}{{receipt?.stage==='applied'?'已完成写入':step.replace('分支','')}}</strong>
- <button v-if="owner&&(!receipt||receipt.stage==='failed')" class="primary" @click="applyStep(chosen)">核对授权与应用 <ArrowRight/></button>
+ <button v-if="writerFor(s,i,chosen.id)===me&&(!receipt||receipt.stage==='failed')" class="primary" @click="applyStep(chosen)">核对授权与应用 <ArrowRight/></button>
  </div>
  <button class="link" v-if="receipt?.stage==='applied'&&outstanding.length" @click="selectedCode=outstanding[0].id">继续核对下一项 →</button>
 
@@ -616,12 +657,13 @@ const info:Record<string,string>={child:'选择 Codex 等智能助手后，可�
  </section>
  </details>
  <div class="decision" :class="{audit:reviewSnapshot,continuation:req.follow}" v-if="req" :key="req.id">
-  <h3><strong>{{requestLabel(req)}}</strong> · {{req.actor_id?who(req.actor_id):req.follow?who(issue(taskNote.issue_id)?.owner_id):who(i.owner_id)}}</h3>
+  <h3><strong>{{requestLabel(req)}}</strong> · {{req.actor_id?who(req.actor_id):req.follow?who(issue(taskNote.issue_id)?.owner_id):who(i.owner_id)}} <small v-if="batch.length>1">同一任务 · {{batch.length}} 个选择</small></h3>
   <DecisionBrief v-if="taskNote" :key="taskNote.id" :state="s" :note="taskNote"/>
   <p v-else class="brief">{{summary}}</p>
   <small v-if="req.follow?.live">{{req.follow.live.text}}{{req.follow.live.kind==='diverged'&&!canDevelop?'请先配置可用助手。':''}}</small>
   <small v-else-if="req.follow">{{req.follow.writing?'正在写入，请等待回执':req.follow.title==='写入待核查'?'请先核对实际结果，勿重复写入。':req.follow.title==='待授权'?'授权后仍需单独确认写入。':'确认写入会改变团队共用的内容。'}}</small>
-  <small v-else>{{impact[req.kind]}}</small>
+  <small v-else>{{adoptionWait||impact[req.kind]}}</small>
+  <p v-if="req.kind==='grant'&&parse(req.details).artifact" class="scope-explain">仅授权成果 #{{parse(req.details).artifact}} 写入一次，不可下放，使用后自动收回。</p>
   <p v-if="req.kind==='recheck'">{{opening(notes.find(n=>n.kind==='overview')?.body)||opening(related('events').find(e=>e.kind==='resolve')?.reason)}}</p>
   <p v-if="req.stage==='processing'">邀请已逾期，请及时处理。</p>
   <div class="buttons">
@@ -691,7 +733,7 @@ const info:Record<string,string>={child:'选择 Codex 等智能助手后，可�
  <template v-if="tab===3">
  <h3>执行环境</h3><p>{{ws?env(ws.environment)+' · '+(ws.mode==='read'?'只读快照':'独立可写')+' · '+ws.base:'尚无独立工作区'}}</p>
  <div class="buttons"><button @click="show('preview')">核对分支和差异</button><button v-if="owner||upper" @click="show(ws?'recycle':'workspace')">{{ws?'回收工作区':'创建独立环境'}}</button></div>
- <h3>资源授权</h3><article v-for="g in related('grants')">#{{g.id}} · {{env(g.environment_id)}} · {{g.operation}} {{g.resource}} · {{g.valid?'有效':'已失效'}} · {{g.source_grant_id?'来源 #'+g.source_grant_id:'初授'}} · {{g.expires_at?dt(g.expires_at):'长期'}} <button v-if="g.valid&&(can('grant_resources')||g.source_grant_id)" @click="show('revoke',{grant:g.id})">撤回</button></article>
+ <h3>资源授权</h3><article v-for="g in related('grants')">#{{g.id}} · {{env(g.environment_id)}} · {{g.operation}} {{g.resource}} · {{g.valid?'有效':'已失效'}} · {{g.artifact?'仅成果 #'+g.artifact+' 一次':'可重复使用'}} · {{g.source_grant_id?'来源 #'+g.source_grant_id:'初授'}} · {{g.expires_at?dt(g.expires_at):'长期'}} <button v-if="g.valid&&(can('grant_resources')||g.source_grant_id)" @click="show('revoke',{grant:g.id})">撤回</button></article>
  <div class="buttons"><button v-if="owner" @click="show('request_grant')">申请权限</button><button v-if="can('grant_resources')||all('grants').some(g=>g.can_delegate&&g.valid&&issue(g.issue_id)?.owner_id===me)" @click="show('grant')">授予权限</button><button v-if="owner" @click="show('apply')">应用已采用版本</button><button v-if="owner" @click="show('manual')">记录人工操作</button></div>
  <p v-for="r in all('applications').filter(r=>r.executor_id===i.id)">应用 #{{r.id}} · 成果 #{{r.artifact_id}} · 授权 #{{r.grant_id}} · {{label(r.stage)}} {{r.detail}}</p>
  <h3>事件订阅</h3><article v-for="r in all('subscriptions').filter(r=>r.receiver_id===i.id)">#{{r.id}} · {{label(r.source_kind)}} {{r.source_id||r.external_ref}} · {{label(r.event_kind)}} · {{label(r.mode)}} · {{r.disabled_at?'已结束':r.once_only?'一次':'持续'}} <button v-if="owner" @click="show('unsubscribe',{subscription:r.id})">移除</button></article>
@@ -757,9 +799,9 @@ const info:Record<string,string>={child:'选择 Codex 等智能助手后，可�
  </div>
  <p v-else-if="form.issue">#{{form.issue}} · {{i.title}}</p>
  <p v-if="op==='goal'" class="scope-explain">写一句目标即可。未填解决标准时，默认先说明计划，再交付可查看的结果和验证说明。可按需补充限制。</p>
- <p v-if="op==='start'" class="scope-explain">将启动一次新的工作。说明可留空，已有交付请先点「查看结果」。</p><p v-if="info[op]" class="warn">{{info[op]}}</p>
+ <p v-if="op==='start'" class="scope-explain">将启动一次新的工作。说明可留空，已有交付请先点「查看结果」。</p><p v-if="info[op]&&!form.forNote" class="warn">{{info[op]}}</p>
  <p class="scope-explain" v-if="form.forNote&&['grant','request_grant','apply'].includes(op)">
-  {{targetName(find(all('environments'),form.environment)!)}} · {{op==='apply'?'此步将写入团队共用内容，不会自动上线。':'此权限授予当前问题，在有效期内可用于该分支的写入。默认 30 分钟，不允许下放。授权后仍需单独确认写入。'}}
+  {{targetName(find(all('environments'),form.environment)!)}} · 成果 #{{form.forNote}} · {{op==='apply'?'此步将写入团队共用内容，不会自动上线。':'仅可写入一次，使用后自动收回。默认 30 分钟，不可下放。写入前还需单独确认。'}}
  </p>
  <p v-if="graphProgress" class="warn">
    {{op==='报告阻塞'?'此报告将替换依赖方此前的阻塞标记。':'确认后撤下阻塞标记，保留依赖。'}}
@@ -772,16 +814,21 @@ const info:Record<string,string>={child:'选择 Codex 等智能助手后，可�
  <p v-if="req?.kind==='grant'&&form.request===req.id">{{env(req.environment_id)}} · {{req.operation}} · {{req.resource}}<br>{{req.reason}}<br>{{req.requested_until?'申请至 '+dt(req.requested_until):'未指定结束时间'}}</p>
  <template v-if="req?.kind==='adoption'&&form.request===req.id">
  <DecisionBrief :state="s" :note="artifact(req)" :key="artifact(req).id"/>
+ <div v-if="op==='adopt'&&earlier.length" class="older-choices">
+   <b>一起放弃旧版（可选）</b><small>未勾选的版本仍待处理。保留完整历史。</small>
+   <label v-for="r in earlier" :key="r.id"><input type="checkbox" v-model="form.closeEarlier" :value="r.id"/>#{{artifact(r).id}}　{{opening(artifact(r).body)||'查看原文后决定'}}</label>
+ </div>
+ <p v-if="op==='adopt'&&adoptionWait" class="warn">{{adoptionWait}}</p>
 
  </template>
- <label v-for="k in keys" :key="k">{{graphProgress?(op==='报告阻塞'?'阻塞原因':'恢复进展'):op==='subscribe'&&k==='next'?'触发时间':op==='permission'&&k==='person'?'成员':op==='depend'&&k==='reason'?'依赖原因':fields[k]}}
+ <label v-for="k in keys" :key="k">{{k==='reason'&&(['adopt','apply','grant','approve_grant'].includes(op)||op==='request_grant'&&form.forNote)?'补充说明（可选）':graphProgress?(op==='报告阻塞'?'阻塞原因':'恢复进展'):op==='subscribe'&&k==='next'?'触发时间':op==='permission'&&k==='person'?'成员':op==='depend'&&k==='reason'?'依赖原因':fields[k]}}
  <select v-if="opts(k)" :disabled="!!form.forNote&&['environment','artifact','delegate'].includes(k)" v-model="form[k]" @change="change(k)"><option disabled :value="undefined">请选择</option><option v-for="v in opts(k)" :value="v[0]">{{v[1]}}</option></select>
  <textarea v-else-if="['reason','scope','criteria','body','context','description'].includes(k)" v-model="form[k]" :placeholder="op==='depend'?'例如，重试请求需要依靠计费去重，避免重复扣款。':placeholders[k]" rows="3"></textarea>
  <input v-else :readonly="!!form.forNote&&['resource','operation','expected'].includes(k)" :placeholder="placeholders[k]" :type="['next','until'].includes(k)?'datetime-local':['period','seconds'].includes(k)?'number':'text'" v-model="form[k]">
  </label>
  <pre v-if="hint">{{hint}}</pre><p class="error" v-if="err">{{err}}</p>
  <div class="buttons">
- <button class="primary" :disabled="busy||checking||blocked||(graphProgress&&!form.reason?.trim())||(op==='apply'&&!form.expected)||(op==='depend'&&(!form.provider||!form.reason?.trim()))">
+ <button class="primary" :disabled="busy||checking||blocked||(op==='adopt'&&!!adoptionWait)||(graphProgress&&!form.reason?.trim())||(op==='apply'&&!form.expected)||(op==='depend'&&(!form.provider||!form.reason?.trim()))">
  <span v-if="checking||busy" class="spin"/>{{checking?'正在核对分支…':busy?'正在处理…':op==='preview'?'读取差异':'确认'+label(op).replace('确认','')}}
  </button>
  <button v-if="op==='apply'&&!checking&&!form.expected" type="button" @click="preview">重新核对</button>

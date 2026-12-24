@@ -12,6 +12,7 @@ func (a *App) apply(x *Action, post *func()) {
 	require(oidPattern.MatchString(old), "需要预期旧提交")
 	r := x.one(`select g.*,s.oid from effective_grant g join snapshot s on s.environment=g.environment_id join selection z on z.artifact=s.artifact where g.id=? and g.issue_id=? and g.operation='apply' and s.artifact=? and z.decision='adopt'`, c.n("grant"), x.id, c.n("artifact"))
 	require(r != nil, "未采用该提交，或所选授权无效")
+	x.matchScope()
 	d := x.bound(x.p, r.n("environment_id"))
 	require(r.s("resource") == d.Branch, "分支不匹配")
 	require(!x.has(`select 1 from apply_operation o join access_grant g on g.id=o.grant_id where g.environment_id=? and o.stage in ('pending','unknown')`, r.n("environment_id")), "有应用记录待人工核对")
@@ -37,7 +38,7 @@ func (a *App) apply(x *Action, post *func()) {
 			_, e := rawGit(d.Repo, "merge-base", "--is-ancestor", old, oid)
 			require(e == nil, "不是快进，需集成后重新采用")
 			a.tx(func(t Tx) {
-				require(t.has("select 1 from effective_grant g join issue i on i.id=g.issue_id where g.id=? and i.owner_id=? and i.owner_epoch=? and i.state in ('active','resolved')", c.n("grant"), x.me, x.issue.n("owner_epoch")), "写入前权限或负责人已变更")
+				require(t.has("select 1 from effective_grant g join issue i on i.id=g.issue_id where g.id=? and i.owner_id=? and i.owner_epoch=? and i.state in ('active','resolved')", c.n("grant"), x.issue.n("owner_id"), x.issue.n("owner_epoch")), "写入前权限或负责人已变更")
 			})
 			stage = "unknown"
 			if _, e := rawGit(d.Repo, "update-ref", d.Branch, oid, old); e != nil {
@@ -69,6 +70,7 @@ func (a *App) finishApply(n int64, stage, detail string) {
 		res["stage"] = stage
 		res["detail"] = detail
 		t.exec("update activity set result=? where id=?", jsonText(res), ev)
+		t.consumeGrant(r)
 		t.system(r.n("project_id"), r.n("executor_id"), "apply_"+stage, fmt.Sprintf("应用 #%d · %s", n, detail))
 	})
 }
