@@ -30,6 +30,7 @@ func TestExternalMergeAfterDivergence(t *testing.T) {
 		}
 	}
 	observe("ready")
+	observe("ready")
 	d := Target{Repo: repo, Branch: "refs/heads/main"}
 	s.assert(d.head() == base, "inspection does not apply")
 	if _, err := rawGit(repo, "cat-file", "-t", oid); err == nil {
@@ -57,6 +58,7 @@ func TestExternalMergeAfterDivergence(t *testing.T) {
 	git(repo, "fetch", "--no-tags", s.vault(1), oid)
 	merged := git(repo, "-c", "user.name=Fixture", "-c", "user.email=tests@example.invalid", "commit-tree", other+"^{tree}", "-p", other, "-p", oid, "-m", "external integration")
 	git(repo, "update-ref", d.Branch, merged, other)
+	observe("included")
 	observe("included")
 	s.assert(s.one("select stage from apply_operation where id=?", r.n("application")).s("stage") == "failed" && s.one("select count(*) n from apply_operation").n("n") == 1, "failed receipt is preserved")
 	git(repo, "update-ref", "-d", d.Branch, merged)

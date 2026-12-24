@@ -83,12 +83,13 @@ func protect(fn func()) (err error) {
 }
 
 type App struct {
-	db      *sql.DB
-	dir     string
-	lock    *flock.Flock
-	gate    sync.Mutex
-	workers sync.Map
-	signals sync.Map // ephemeral protocol activity keyed by run id
+	db       *sql.DB
+	dir      string
+	lock     *flock.Flock
+	gate     sync.Mutex
+	workers  sync.Map
+	signals  sync.Map // ephemeral protocol activity keyed by run id
+	ancestry sync.Map // latest confirmed comparison per immutable snapshot, for display only
 }
 
 func open(dir string) *App {

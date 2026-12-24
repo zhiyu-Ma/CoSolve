@@ -39,9 +39,14 @@ func (a *App) compareCommits(ctx context.Context, d Target, s Row, head string) 
 }
 
 func (a *App) relation(d Target, s Row, head string) string {
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 12*time.Second)
 	defer cancel()
 	return a.compareCommits(ctx, d, s, head)
+}
+
+type observedPair struct {
+	target              Target
+	head, oid, relation string
 }
 
 // Receipt history remains immutable. Only undecided writes need live checks.
@@ -50,7 +55,7 @@ func (a *App) observeTargets(out Row, targets map[int64]Target) {
 	if len(targets) == 0 {
 		return
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 12*time.Second)
 	defer cancel()
 	heads := map[int64]string{}
 	for _, s := range out["snapshots"].([]Row) {
@@ -72,7 +77,21 @@ func (a *App) observeTargets(out Row, targets map[int64]Target) {
 		}
 		if oidPattern.MatchString(head) {
 			s["head"] = head
-			s["relation"] = a.compareCommits(ctx, d, s, head)
+			// Always read the live ref. Only memoize ancestry of the two
+			// exact objects. Never reuse this result in apply or delegation.
+			id := s.n("artifact")
+			if prior, ok := a.ancestry.Load(id); ok {
+				pair := prior.(observedPair)
+				if pair.target == d && pair.head == head && pair.oid == s.s("oid") {
+					s["relation"] = pair.relation
+					continue
+				}
+			}
+			relation := a.compareCommits(ctx, d, s, head)
+			s["relation"] = relation
+			if relation != "unavailable" {
+				a.ancestry.Store(id, observedPair{d, head, s.s("oid"), relation})
+			}
 		}
 	}
 }
