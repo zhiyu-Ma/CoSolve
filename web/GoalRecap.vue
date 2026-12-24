@@ -12,7 +12,7 @@ const issues=computed(()=>new Map<number,Item>(all('issues')
   .filter(i=>props.model.byId.get(i.id)?.root===props.root).map(i=>[i.id,i])))
 const requests=computed(()=>all('requests').filter(r=>issues.value.has(r.issue_id)&&
   ['open','processing'].includes(r.stage)))
-const mine=computed(()=>requests.value.filter(r=>r.recipient_id===props.state.me))
+const mine=computed(()=>requests.value.filter(r=>r.recipient_id===props.state.me).reverse())
 const deliveries=computed(()=>all('deliveries').filter(d=>issues.value.has(d.receiver_id)))
 
 const writes=computed(()=>props.follow.filter(f=>issues.value.has(f.executor.id)))
@@ -124,13 +124,21 @@ function confirmBatch(){
     <small>待我决定的请求 {{mine.length}} · {{rows.filter(r=>r.i.state==='active').length}} 个推进中</small>
   </div>
   <div class="attention" v-if="mine.length||nested.length">
-  <button v-for="r in mine" :key="r.id" class="my-request" @click="emit('go',0,r.issue_id,0,r.id)">
-    {{label(r.kind)}} · #{{r.issue_id}} {{issues.get(r.issue_id)?.title}}
-    {{parse(r.details).artifact?' · 成果 #'+parse(r.details).artifact:''}} →
-  </button>
-  <button v-for="n in nested" :key="n.id" class="follow-up" @click="emit('go',1,n.executor.id,0,n.id)">
-    已采用 · 问题 #{{n.executor.id}} · 成果 #{{n.id}} · {{n.step}} →
-  </button>
+   <button v-for="r in mine.slice(0,1)" class="my-request" @click="emit('go',0,r.issue_id,0,r.id)">
+    {{parse(r.details).artifact?'成果 #'+parse(r.details).artifact+' · ':''}}{{label(r.kind)}} · 问题 #{{r.issue_id}} ↗
+   </button>
+   <button v-if="!mine.length&&nested.length" class="follow-up" @click="emit('go',1,nested[0].executor.id,0,nested[0].id)">
+    成果 #{{nested[0].id}} · {{nested[0].step}} ↗
+   </button>
+   <details v-if="mine.length+nested.length>1">
+    <summary>其余 {{mine.length+nested.length-1}} 项{{mine.length&&nested.length?' · 含采用后续':''}}</summary>
+    <button v-for="r in mine.slice(1)" :key="r.id" class="my-request" @click="emit('go',0,r.issue_id,0,r.id)">
+     {{parse(r.details).artifact?'成果 #'+parse(r.details).artifact+' · ':''}}{{label(r.kind)}} · #{{r.issue_id}} {{issues.get(r.issue_id)?.title}}
+    </button>
+    <button v-for="n in nested.slice(mine.length?0:1)" :key="n.id" class="follow-up" @click="emit('go',1,n.executor.id,0,n.id)">
+     成果 #{{n.id}} · 问题 #{{n.executor.id}} · {{n.step}} ↗
+    </button>
+   </details>
   </div>
   <div class="terrain">
    <div class="map">
@@ -225,7 +233,11 @@ strong{font-size:18px;color:#283d9d}
 @media(max-width:1000px){.terrain{display:flex;flex-direction:column;align-items:stretch;padding:9px;gap:2px}.map{display:contents}.jump{order:3}.branches{height:128px}.branches button{padding:6px 3px;font-size:12px}.issues{margin-top:8px}.issues .heading{margin:0}.issues .heading button:first-child{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}}
 .heading{justify-content:space-between;gap:4px 10px}
 .recap button{text-align:left;white-space:normal;overflow-wrap:anywhere}
-.attention{max-height:132px;overflow:auto}
+.attention{margin-bottom:6px}
+.attention details{border:0;padding:0;margin:0}
+.attention details[open]{max-height:128px;overflow:auto}
+.attention>button{display:block;text-align:left;padding:5px 8px;margin:0;background:var(--soft);border:none;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
+@media(max-width:420px){.attention>button{font-size:13px}.attention summary{font-size:12px}}
 .my-request,.follow-up{display:block;margin-top:8px;color:var(--blue);width:100%}
 .changes{margin:10px 0;padding-top:8px}
 .change{border-top:1px solid #dfe5f3;padding:9px 0}
