@@ -85,3 +85,22 @@ func (a *App) includedSources(w Row, oid string, receipts []Row) []Row {
 	}
 	return sources
 }
+
+// Look up one unabridged record without loading the project's history or
+// exposing the original command input, runtime configuration or vault paths.
+func (a *App) evidence(auth Identity, c Row) Row {
+	var r Row
+	a.tx(func(t Tx) {
+		x := t.bind(auth, 0)
+		id := c.n("issue")
+		require(id > 0 && x.run != 0, "请指定项目内的问题")
+		switch {
+		case c.n("event") > 0 && c.n("note") == 0:
+			r = t.one("select id,issue_id,origin_issue_id,actor_id,run_id,kind,reason,result,created_at from activity where project_id=? and issue_id=? and id=?", x.p, id, c.n("event"))
+		case c.n("note") > 0 && c.n("event") == 0:
+			r = t.one("select n.*,s.environment,s.oid,s.diff from note n left join snapshot s on s.artifact=n.id where n.project_id=? and n.issue_id=? and n.id=?", x.p, id, c.n("note"))
+		}
+		require(r != nil, "请核对问题及唯一的事件或认知编号")
+	})
+	return r
+}

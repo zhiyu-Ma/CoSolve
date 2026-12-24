@@ -81,4 +81,9 @@ func TestDelegateFromAgent(t *testing.T) {
 	s.assert(r.n("run") == 2 && s.issue(2).n("owner_id") == 3, "same agent, distinct runs")
 	s.assert(protect(func() { s.command(auth, s.req("delegate_task", 2, args)) }) != nil, "same agent cannot act as child")
 	s.assert(s.one("select * from dependency") == nil, "no implicit dependency")
+	n := s.command(auth, s.req("save_note", 1, Row{"kind": "overview", "key": "overview", "body": "依据"}))
+	s.assert(s.evidence(auth, Row{"issue": 1, "note": n.n("note")}).s("body") == "依据", "specific note")
+	s.assert(protect(func() { s.evidence(auth, Row{"issue": 2, "note": n.n("note")}) }) != nil, "wrong issue denied")
+	event := s.evidence(auth, Row{"issue": 1, "event": n.n("event")})
+	s.assert(event.s("kind") == "save_note" && event["input_ref"] == nil, "event without internal input")
 }
