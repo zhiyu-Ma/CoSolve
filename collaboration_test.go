@@ -60,9 +60,10 @@ func TestCollectArtifact(t *testing.T) {
 	git(w, "fetch", "./"+r.s("file"), r.s("ref"))
 	check(os.Remove(filepath.Join(w, r.s("file"))))
 	s.assert(git(w, "rev-parse", "FETCH_HEAD") == oid && git(w, "rev-parse", "HEAD") == base, "exact sealed version without checkout")
+	s.assert(save(1, base)["sources"] == nil, "receipt alone does not claim inclusion")
 	git(w, "merge", "--ff-only", oid)
 	delivered := save(1, oid)
-	s.assert(delivered["sources"] != nil && s.one("select * from selection") == nil && s.one("select * from apply_operation") == nil, "ancestry recorded without adoption or write")
+	s.assert(len(delivered["sources"].([]Row)) == 1 && delivered["sources"].([]Row)[0].n("artifact") == n && s.one("select * from selection") == nil && s.one("select * from apply_operation") == nil, "ancestry recorded without adoption or write")
 }
 
 func TestDelegateFromAgent(t *testing.T) {
@@ -86,4 +87,43 @@ func TestDelegateFromAgent(t *testing.T) {
 	s.assert(protect(func() { s.evidence(auth, Row{"issue": 2, "note": n.n("note")}) }) != nil, "wrong issue denied")
 	event := s.evidence(auth, Row{"issue": 1, "event": n.n("event")})
 	s.assert(event.s("kind") == "save_note" && event["input_ref"] == nil, "event without internal input")
+}
+
+func TestAgentDeliveryCycle(t *testing.T) {
+	s, base := collaborationRepo(t)
+	s.do("agent", 0, Row{"ref": "test", "name": "general"})
+	s.do("assign", 1, Row{"person": 3})
+	s.do("start", 1, nil)
+	activate := func(run int64, key string) Identity {
+		s.tx(func(tx Tx) {
+			tx.exec("update run set phase='running' where id=? and phase='starting'", run)
+			tx.exec("insert into run_auth values(?,?)", run, digest(key))
+		})
+		return Identity{Key: key}
+	}
+	root := activate(1, "parent")
+	child := s.command(root, s.req("delegate_task", 1, Row{"title": "实现", "scope": "隔离", "criteria": "通过", "person": 3, "environment": 1, "mode": "write"}))
+	id := child.n("issue")
+	s.command(root, s.req("depend", 1, Row{"provider": id}))
+	wait := Row{"provider": id, "kind": "git"}
+	s.assert(s.command(root, s.req("await_provider", 1, wait))["ready"] == false, "pending before child delivery")
+	s.end(s.one("select * from run where id=1"), "", nil, true)
+	provider := activate(child.n("run"), "child")
+	path := s.work(s.one("select folder from workspace where issue=?", id).s("folder"))
+	hash := commitFile(path, "candidate")
+	note := s.command(provider, s.req("save_note", id, Row{"kind": "artifact", "body": "已验证", "key": "code", "git": 1, "evidence": hash}))
+	s.tx(func(tx Tx) { tx.schedule(); tx.schedule() })
+	s.assert(s.one("select count(*) n from run where issue_id=1 and phase='starting'").n("n") == 1, "exactly one continuation")
+	next := activate(3, "resumed")
+	ctx := s.context(next)
+	focus := ctx["focus"].(Row)
+	s.assert(focus.n("previous_exit_event") > 0 && len(focus["recent_event_ids"].([]int64)) > 0 && len(focus["pending_event_ids"].([]int64)) > 0, "wake shows recent changes and pending evidence")
+	notes := ctx["notes"].([]Row)
+	s.assert(len(notes) == 1 && notes[0].s("oid") == hash && len(ctx["deliveries"].([]Row)) > 0 && ctx["snapshots"] == nil, "resume with exact evidence and pending reason")
+	result := s.command(next, s.req("await_provider", 1, wait))
+	s.assert(result["ready"] == true && result.n("artifact") == note.n("note"), "condition now met")
+	receipt := s.command(next, s.req("collect_artifact", 1, Row{"provider": id, "artifact": result.n("artifact"), "expected": hash}))
+	s.assert(receipt.s("base") == base && receipt.s("oid") == hash, "collected in parent")
+	s.command(next, s.req("handle", 1, Row{"event": note.n("event")}))
+	s.assert(s.one("select handled_at from delivery where receiver_id=1 and event_id=?", note.n("event")).n("handled_at") > 0, "handled explicitly")
 }

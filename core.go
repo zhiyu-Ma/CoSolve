@@ -316,6 +316,8 @@ func (x *Action) act(a *App, post *func()) {
 	default:
 		require(owner || (op == "apply" || op == "request_grant") && x.run == 0 && x.writer(c.n("artifact")) == x.me, "仅当前问题负责人可以操作")
 		switch op {
+		case "await_provider":
+			x.awaitProvider()
 		case "collect_artifact":
 			require(x.pre.receipt != nil, "缺少领取记录")
 			x.res = x.pre.receipt

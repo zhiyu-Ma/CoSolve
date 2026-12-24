@@ -1,6 +1,10 @@
 package main
 
 func (a *App) read(id Identity, p int64) Row {
+	return a.readProject(id, p, false)
+}
+
+func (a *App) readProject(id Identity, p int64, brief bool) Row {
 	out := Row{"user": id.User, "version": version}
 	targets := map[int64]Target{}
 	a.tx(func(t Tx) {
@@ -47,7 +51,11 @@ func (a *App) read(id Identity, p int64) Row {
 			}
 		}
 		out["workspaces"] = t.all("select w.issue,w.environment,w.base,w.mode from workspace w join issue i on i.id=w.issue where i.project_id=?", p)
-		out["snapshots"] = t.all("select s.* from snapshot s join note n on n.id=s.artifact where n.project_id=?", p)
+		columns := "s.*"
+		if brief {
+			columns = "s.artifact,s.environment,s.oid"
+		}
+		out["snapshots"] = t.all("select "+columns+" from snapshot s join note n on n.id=s.artifact where n.project_id=?", p)
 		if id.Key == "" {
 			checks := map[int64]bool{}
 			for _, r := range out["selections"].([]Row) {

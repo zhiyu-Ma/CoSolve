@@ -91,6 +91,7 @@ func (t Tx) dispatch() {
 				t.deliver(e, s.n("receiver_id"), s.s("mode"), s.n("id"))
 			}
 		}
+		t.dispatchAwait(a)
 		t.exec("delete from outbox where event=?", e)
 	}
 }

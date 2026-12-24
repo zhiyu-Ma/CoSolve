@@ -12,25 +12,10 @@ func awaitFixture(t *testing.T) *suite {
 	return s
 }
 
-// Exercise the transaction body independently of the parent's action registry.
 func awaitResult(s *suite, kind string) Row {
-	result := Row{}
-	s.tx(func(tx Tx) {
-		tx.dispatch()
-		x := Action{Tx: tx, id: 1, p: 1, me: 1, c: Row{"provider": 2, "kind": kind}, res: result}
-		x.awaitProvider()
-	})
-	return result
+	return s.do("await_provider", 1, Row{"provider": 2, "kind": kind})
 }
-
-func awaitDispatch(s *suite) {
-	s.tx(func(tx Tx) {
-		for _, a := range tx.all("select a.* from activity a join outbox o on o.event=a.id order by a.id") {
-			tx.dispatchAwait(a)
-		}
-		tx.dispatch()
-	})
-}
+func awaitDispatch(s *suite) { s.tx(func(tx Tx) { tx.dispatch() }) }
 
 func TestAwaitResolution(t *testing.T) {
 	s := awaitFixture(t)

@@ -147,28 +147,13 @@ func (a *App) launch(r Row) {
 	session, failed = j.execute(ctx)
 }
 func (a *App) context(auth Identity) Row {
-	data := a.read(auth, 0)
-	origin := data.n("origin")
-	for _, key := range []string{"events", "runs", "notes", "deliveries", "requests", "revisions", "grants", "workspaces", "subscriptions"} {
-		rows := data[key].([]Row)
-		subset := []Row{}
-		for _, r := range rows {
-			if r.n("issue_id") == origin || r.n("issue") == origin || r.n("receiver_id") == origin || r.n("to_issue_id") == origin {
-				subset = append(subset, r)
-			}
-		}
-		if len(subset) > 30 {
-			subset = subset[len(subset)-30:]
-		}
-		data[key] = subset
-	}
-	delete(data, "snapshots")
-	return data
+	return focusContext(a.readProject(auth, 0, true))
 }
 
 var specs = map[string]string{
 	"get_issue": "读取当前问题上下文、版本和待办", "search": "读取项目问题、认知和证据历史",
 	"read_evidence":    "只读，指定来源 issue 和 note 或 event 编号，查一条认知及封存预览或一条事件",
+	"await_provider":   "等待已有依赖 provider，kind=resolved 当前标准已解决或 git 已封存任意提交；ready=false 时可结束本轮，唤醒后重新检查并核对版本",
 	"delegate_task":    "一次创建直接子问题、分配助手并准备独立副本和启动，填写 title scope criteria person environment mode=read/write，返回子题 issue/version 和 run。依赖另用 depend",
 	"collect_artifact": "在自己的可写副本领取同环境直接子题或依赖 provider 的封存成果 artifact，expected=完整提交号。用 git bundle verify、fetch 返回的 file 和 ref 并核对 FETCH_HEAD，移除包，自行合并测试。无采用授权",
 	"child":            "拆分子问题 title criteria scope person", "assign": "指定子问题负责人 person", "withdraw": "撤回邀请 request",
@@ -190,6 +175,12 @@ func schema(name, desc string) Row {
 	fields := "command issue version reason"
 	if name == "get_issue" || name == "search" {
 		fields = ""
+	} else if name == "await_provider" {
+		fields += " provider kind"
+	} else if name == "collect_artifact" {
+		fields += " provider artifact expected"
+	} else if name == "delegate_task" {
+		fields += " title scope criteria person environment mode"
 	} else if name == "read_evidence" {
 		fields = "issue note event"
 	} else if name == "preview" {

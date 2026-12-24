@@ -31,7 +31,7 @@ func focusContext(data Row) Row {
 		return Row{"origin": id, "error": "当前问题不存在"}
 	}
 	omitted := Row{}
-	out["focus"] = Row{"omitted": omitted, "history": "用 search 按问题、事件或认知编号查原文。truncated 标记节选。"}
+	out["focus"] = Row{"omitted": omitted, "history": "用 read_evidence 指定 issue 和 event 或 note 查原文，search 查历史。truncated 标记节选。"}
 	// read orders by the first column. Reserve space per collection so a
 	// burst of events cannot displace notes or the current definition.
 	const (
@@ -120,6 +120,17 @@ func focusContext(data Row) Row {
 		}
 		return recent
 	})
+	// Use event order because several runs can finish within one second.
+	focus := out["focus"].(Row)
+	var cursor int64
+	for _, e := range slices.Backward(rows("events")) {
+		if e.n("issue_id") == id && (e.s("kind") == "run_exited" || e.s("kind") == "run_failed") {
+			cursor = e.n("id")
+			break
+		}
+	}
+	focus["previous_exit_event"] = cursor
+	changes, waiting := []int64{}, []int64{}
 	lastChange := map[int64]bool{}
 	collect("events", 8192, func(r Row) int {
 		i := r.n("issue_id")
@@ -135,6 +146,15 @@ func focusContext(data Row) Row {
 		}
 		return skip
 	})
+	for _, e := range out["events"].([]Row) {
+		if pending[e.n("id")] {
+			waiting = append(waiting, e.n("id"))
+		}
+		if cursor > 0 && e.n("id") > cursor {
+			changes = append(changes, e.n("id"))
+		}
+	}
+	focus["recent_event_ids"], focus["pending_event_ids"] = changes, waiting
 	collect("revisions", 4096, func(r Row) int {
 		i := r.n("issue_id")
 		if related[i] && r.n("rev") == issues[i].n("resolved_rev") && r.n("rev") != issues[i].n("definition_rev") {
@@ -196,6 +216,15 @@ func focusContext(data Row) Row {
 		}
 		return skip
 	})
+	sealed := map[int64]Row{}
+	for _, r := range rows("snapshots") {
+		sealed[r.n("artifact")] = r
+	}
+	for _, n := range out["notes"].([]Row) {
+		if s := sealed[n.n("id")]; s != nil {
+			n["oid"], n["environment"] = s.s("oid"), s.n("environment")
+		}
+	}
 	own := func(r Row) int {
 		if r.n("issue_id") == id {
 			return recent
