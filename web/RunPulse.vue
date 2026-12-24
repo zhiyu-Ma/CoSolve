@@ -13,12 +13,15 @@ watch(()=>run.value?.id&&!run.value?.ended_at,active=>{
 },{immediate:true})
 onUnmounted(()=>window.clearInterval(timer))
 const duration=computed(()=>{
- const sec=Math.max(0,(run.value.ended_at||now.value)-run.value.started_at)
+ const start=run.value.started_at,end=run.value.ended_at??now.value
+ if(!Number.isFinite(start)||!Number.isFinite(end)||end<start)return '时间待核对'
+ const sec=end-start
  return (sec>=3600?Math.floor(sec/3600)+' 小时 ':'')+(sec>=60?Math.floor(sec/60)%60+' 分 ':'')+sec%60+' 秒'
 })
 const latest=computed(()=>events.value.find(e=>['report_progress','save_note','resolve','running','start'].includes(e.kind)))
 const stage=computed(()=>{
  const r=run.value
+ if(r.phase==='stopping')return '停止中'
  if(r.phase==='failed')return '运行失败'
  if(r.phase==='unknown')return '运行状态待核对'
  if(r.ended_at)return r.phase==='exited'?'运行结束':'已停止'

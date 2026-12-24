@@ -14,12 +14,13 @@ const parent=props.issue,project=props.state.project.id,me=props.state.me
 const planned=parent.parent_id&&parent.state==='active'&&parent.owner_id===me&&
  props.state.issues.some((i:Item)=>i.id===parent.parent_id&&i.owner_id===me&&['active','resolved'].includes(i.state))&&
  props.state.events.some((e:Item)=>e.kind==='plan'&&e.issue_id===parent.parent_id&&Object.values(parse(e.result).issues||{}).includes(parent.id))&&
- !props.state.runs.some((r:Item)=>r.issue_id===parent.id)&&!props.state.workspaces.some((w:Item)=>w.issue===parent.id)
+ !props.state.runs.some((r:Item)=>r.issue_id===parent.id&&!r.ended_at)
+const priorWorkspace=props.state.workspaces.find((w:Item)=>w.issue===parent.id)
 const existing=ref(!!planned)
 const agents:Item[]=props.state.members.filter((m:Item)=>m.kind==='agent'&&m.enabled)
 const targets:Item[]=props.state.environments.filter((e:Item)=>!e.retired_at)
 const agent=ref(agents.find(a=>a.is_default)?.id??(agents.length===1?agents[0].id:0))
-const target=ref(targets.length===1?targets[0].id:0)
+const target=ref(planned&&priorWorkspace?priorWorkspace.environment:targets.length===1?targets[0].id:0)
 const selected=computed(()=>targets.find(e=>e.id===target.value))
 const revision=ref(''),unavailable=ref(false)
 let generation=0
@@ -39,7 +40,7 @@ const child=ref(0),stage=ref(0),seconds=ref(0)
 const valid=computed(()=>target.value&&agent.value&&(existing.value||title.value.trim()&&criteria.value.trim()))
 const steps=computed(()=>[existing.value?'转交此项':'创建子问题','准备可写副本','启动开发'])
 const key=makeId()
-let draft:Item|undefined
+let draft:Item|undefined,epoch:number|undefined
 function close(){
  if(busy.value)return
  if(child.value)emit('done',child.value,0)
@@ -51,9 +52,12 @@ async function submit(){
  const timer=window.setInterval(()=>seconds.value++,1000)
  try{
    if(!child.value){
+     if(existing.value&&priorWorkspace&&(priorWorkspace.environment!==target.value||priorWorkspace.mode!=='write'))
+       throw Error('已有副本与开发起点不符，请先核对工作区。')
      const input=existing.value?{action:'assign',project,issue:parent.id,version:parent.version,person:agent.value,reason:'转交已确认的分工，保留原有依赖'}:{action:'child',project,issue:parent.id,version:parent.version,person:agent.value,title:title.value,criteria:criteria.value,scope:scope.value,reason:'委派开发'}
      if(!draft)draft={...input,command:key+'-child'}
      const result=await api('do',draft)
+     epoch=result.epoch
      child.value=existing.value?parent.id:result.issue
      stage.value=1
    }
@@ -62,12 +66,12 @@ async function submit(){
    const parentId=existing.value?parent.parent_id:parent.id
    const upper=current.issues?.find((r:Item)=>r.id===parentId)
    const expected=existing.value?parent:{title:title.value,criteria:criteria.value,scope:scope.value}
-   if(current.me!==me||upper?.owner_id!==me||row?.parent_id!==parentId||row.owner_id!==agent.value||row.state!=='active'||row.title!==expected.title||row.criteria!==expected.criteria||(row.scope||'')!==(expected.scope||''))
+   if(current.me!==me||upper?.owner_id!==me||row?.parent_id!==parentId||row.owner_epoch!==epoch||row.owner_id!==agent.value||row.state!=='active'||row.title!==expected.title||row.criteria!==expected.criteria||(row.scope||'')!==(expected.scope||''))
      throw Error('任务或负责人已发生变化，请进入子问题核对。')
    const base={project,issue:child.value}
    const workspace=current.workspaces?.find((w:Item)=>w.issue===child.value)
-   const previous=current.runs?.find((r:Item)=>r.issue_id===child.value)
-   if(previous){
+   const previous=current.runs?.find((r:Item)=>r.issue_id===child.value&&r.owner_epoch===epoch&&r.agent_id===agent.value)
+   if(previous&&workspace?.environment===target.value&&workspace.mode==='write'){
      emit('done',child.value,previous.id)
      return
    }
@@ -84,7 +88,7 @@ async function submit(){
    emit('done',child.value,result.run)
  }catch(e:any){
    error.value=e.message
-   if(!child.value&&!(e instanceof TypeError||e instanceof SyntaxError))draft=undefined
+   if(!child.value&&e.status&&e.status<500)draft=undefined
  }finally{clearInterval(timer);busy.value=false}
 }
 </script>
@@ -111,8 +115,9 @@ async function submit(){
      <label>开发起点<select v-model="target"><option disabled :value="0">选择从哪里开始</option><option v-for="e in targets" :value="e.id">{{targetName(e)}}</option></select></label>
     </div>
     <div v-if="selected" class="dev-source">
-     <span>{{selected.branch==='refs/heads/main'?'从项目主干创建独立副本':'从指定分支创建独立副本'}}，不直接修改团队共用内容。</span>
-     <small v-if="revision">当前版本 {{revision.slice(0,12)}} · 以创建副本时为准</small>
+     <span>{{existing&&priorWorkspace?'沿用已创建的独立副本':selected.branch==='refs/heads/main'?'从项目主干创建独立副本':'从指定分支创建独立副本'}}，不直接修改团队共用内容。</span>
+     <small v-if="existing&&priorWorkspace">副本起点 {{priorWorkspace.base?.slice(0,12)}}</small>
+     <small v-else-if="revision">当前版本 {{revision.slice(0,12)}} · 以创建副本时为准</small>
      <small v-else-if="unavailable">暂时无法核对版本，请检查目标后<button class="link" type="button" @click="checkTarget">重新读取</button></small>
      <small v-else>正在核对起点…</small>
     </div>

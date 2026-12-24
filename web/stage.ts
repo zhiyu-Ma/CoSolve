@@ -17,7 +17,7 @@ export function deliveryStage(state:Item,issueId:number):string{
  if(!r.decision){
    const v=state.events?.filter((e:Item)=>e.issue_id===issueId&&['verify_result','verify_finished'].includes(e.kind)&&target&&parse(e.result).artifact===proposal.id&&parse(e.result).oid===target.oid).sort((a:Item,b:Item)=>b.id-a.id)[0]
    const check=parse(v?.result).stage
-   return check==='passed'?'复验通过 · 待验收':check==='failed'?'复验未通过':check==='running'?'复验中':'已交接 · 待验收'
+   return check==='passed'?'复验通过 · 待验收':check==='failed'?'复验未通过':check==='running'?'复验中':check==='interrupted'?'复验中断':'已交接 · 待验收'
  }
  if(r.decision!=='adopt')return '已关闭'
  if(!target)return '已采用'
