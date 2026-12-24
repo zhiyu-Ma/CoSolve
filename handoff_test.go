@@ -23,7 +23,18 @@ func TestHandoffAttention(t *testing.T) {
 		v := s.do("await_provider", 1, Row{"kind": "check", "provider": id, "artifact": note.n("note")})
 		s.assert(v.s("stage") == "unconfigured" && v["ready"] == true, "explicit missing configuration")
 	}
-	s.do("save_note", 1, Row{"kind": "artifact", "body": "最终候选", "evidence": "报告", "key": "code"})
+	ready := s.do("await_provider", 1, Row{"kind": "git", "providers": []int64{2, 3}})
+	root := s.work(s.one("select folder from workspace where issue=1").s("folder"))
+	for _, item := range ready["items"].([]Row) {
+		receipt := s.do("collect_artifact", 1, Row{"provider": item.n("provider"), "artifact": item.n("artifact"), "expected": item.s("oid")})
+		s.assert(receipt["imported"] == true && git(root, "rev-parse", receipt.s("ref")) == item.s("oid"), "exact import")
+		if item.n("provider") == 2 {
+			git(root, "merge", "--ff-only", item.s("oid"))
+		}
+	}
+	final := s.do("save_note", 1, Row{"kind": "artifact", "body": "最终候选", "evidence": git(root, "rev-parse", "HEAD"), "git": 1, "key": "code"})
+	sources := final["sources"].([]Row)
+	s.assert(len(sources) == 1 && sources[0].n("provider") == 2, "only included source in final ancestry")
 	s.do("resolve", 1, nil)
 	counts := s.one("select count(*) n,count(distinct " + requestGroup + ") groups_n from pending_request r where kind in ('adoption','evaluation')")
 	t.Log(counts)
@@ -32,7 +43,7 @@ func TestHandoffAttention(t *testing.T) {
 	state := s.read(Identity{User: "lead"}, 1)
 	for _, n := range state["notes"].([]Row) {
 		if n.n("issue_id") != 1 {
-			s.assert(n["handoff"] == true && n.s("check") == "unconfigured", "both unmerged versions retained")
+			s.assert(n["handoff"] == true && n.s("check") == "unconfigured", "included and omitted versions retained")
 		}
 	}
 	s.assert(s.one("select * from selection") == nil, "no implicit selection")
@@ -61,6 +72,8 @@ func TestInternalCheckFeedback(t *testing.T) {
 		note := s.command(Identity{Key: "sample"}, s.req("save_note", id, Row{"kind": "artifact", "body": "模块", "key": "code", "git": 1, "evidence": hash}))
 		args := Row{"provider": id, "kind": "check", "artifact": note.n("note")}
 		wait := s.do("await_provider", 1, args)
+		waits := s.read(Identity{User: "lead"}, 1)["waits"].([]Row)
+		s.assert(len(waits) == 1 && waits[0].s("kind") == "check" && waits[0].s("status") == "waiting", "visible wait")
 		s.assert(wait["ready"] == false && wait.s("stage") == "queued" && wait.n("subscription") > 0, "queued without human request")
 		s.tx(func(tx Tx) { s.assert(tx.nextCheck(s.App) != nil, "starts without adoption") })
 		s.assert(s.do("await_provider", 1, args).n("subscription") == wait.n("subscription"), "one wait")

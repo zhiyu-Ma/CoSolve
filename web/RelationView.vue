@@ -27,6 +27,8 @@ const demo=computed(()=>!!props.sample)
 const data=computed(()=>demo.value?demoData:props.model)
 const focus=computed(()=>data.value.byId.get(props.sample||props.id)||data.value.ordered[0])
 const selected=computed(()=>focus.value?.id||0)
+const waits=computed(()=>demo.value?[]:(props.stateData.waits||[]).filter((w:Item)=>w.receiver_id===selected.value))
+const waitKind:Item={resolved:'解决',git:'交付',check:'复验'}
 const cursor=ref(props.anchor),scope=ref(0)
 watch(()=>props.anchor,id=>{cursor.value=id})
 const history=computed(()=>demo.value?[]:timeline(props.stateData))
@@ -250,6 +252,10 @@ function blurSearch() {
     <div v-if="trail.length>1" class="map-trail"><button v-for="n in trail.slice(0,-1)" @click="select(n.id)">{{n.title}}<ChevronRight/></button></div>
     <h2>{{focus.title}}</h2>
     <p v-if="focus.stage" class="delivery-note">{{focus.stage}}</p>
+    <section v-for="wait in waits" :key="wait.subscription" class="delivery-note">
+     <b>{{wait.status==='blocked'?'等待异常':wait.ready?'可继续':'等待'+waitKind[wait.kind]}}</b>
+     <div v-for="item in wait.items" :key="item.provider">#{{item.provider}} · {{item.ready?'已满足':item.status==='blocked'?'需跟进':'等待中'}} {{item.reason||''}}</div>
+    </section>
     <RunPulse compact v-if="!demo&&focus.running" :key="selected" :state="stateData" :issue="stateData.issues.find((n:Item)=>n.id===selected)"/>
     <div class="map-owner"><span :class="{agent:focus.agent}"><Bot v-if="focus.agent"/><UserRound v-else/></span>
      <div><small>负责人</small><b>{{focus.name}}</b></div><em class="live" v-if="focus.running">{{focus.runLabel}}</em>

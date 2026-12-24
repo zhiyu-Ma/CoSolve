@@ -16,15 +16,22 @@ const checkState = `select n.id artifact,s.oid,a.id provider_event,
 
 func checkTopic(artifact int64) string { return fmt.Sprintf("await:check:%d", artifact) }
 
+func checkStatus(r Row) {
+	r["status"], r["ready"] = "ready", true
+	if r.s("stage") == "queued" || r.s("stage") == "running" {
+		r["status"], r["ready"] = "waiting", false
+	}
+}
 func (x *Action) awaitCheck() {
+	require(x.c["providers"] == nil, "复验等待须指定单个提供方")
 	p, n := x.c.n("provider"), x.c.n("artifact")
 	require(x.owns(x.id) && x.has("select 1 from dependency where project_id=? and consumer_id=? and provider_id=?", x.p, x.id, p), "请先建立依赖")
 	r := x.one(checkState, x.p, p, n)
 	require(r != nil, "请核对提供方和封存成果")
 	x.res = r
 	r["provider"], r["kind"] = p, "check"
-	r["ready"] = true
-	if r.s("stage") != "queued" && r.s("stage") != "running" {
+	checkStatus(r)
+	if r["ready"] == true {
 		return
 	}
 	topic := checkTopic(n)
@@ -42,7 +49,7 @@ func (t Tx) feedbackCheck(start Row, event int64) {
  union select parent_id from issue where project_id=? and id=? and parent_id is not null`, p, i, p, i) {
 		receiver := r.n("id")
 		sub := t.one(`select id from subscription where project_id=? and receiver_id=? and source_kind='issue' and source_id=? and event_kind=? and mode='wake' and once_only=1 and disabled_at is null`, p, receiver, i, checkTopic(start.n("artifact"))).n("id")
-		if sub != 0 {
+		if sub != 0 && t.has("select 1 from issue where id=? and state in ('active','resolved')", receiver) {
 			t.deliver(event, receiver, "wake", sub)
 		} else {
 			t.deliver(event, receiver, "notify", 0)

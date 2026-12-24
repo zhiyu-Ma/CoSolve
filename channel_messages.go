@@ -85,6 +85,18 @@ func (r *connection) Receive(ctx context.Context, m im.Message) error {
 					}
 					state := map[string]string{"active": "推进中", "resolved": "本项责任已完成，采用和应用情况请看网页", "terminated": "已终止", "paused": "已暂停"}
 					reply = fmt.Sprintf("#%d %s\n%s", n, b.s("title"), state[b.s("state")])
+					if h := t.one(`select n.id,json_extract(a.result,'$.handoff') internal from note n join activity a on a.id=n.event_id where n.project_id=? and n.issue_id=? and n.kind='artifact' order by n.id desc limit 1`, r.project, n); h.n("internal") == 1 {
+						reply += "\n项目内交接"
+						stage := t.one(checkState, r.project, n, h.n("id")).s("stage")
+						if label := map[string]string{"queued": "等待复验", "running": "复验中", "passed": "复验通过", "failed": "复验未通过", "interrupted": "复验中断", "unconfigured": "未配置复验"}[stage]; label != "" {
+							reply += " · " + label
+						}
+					}
+					for _, wait := range t.awaitStates(r.project) {
+						if wait.n("receiver_id") == n {
+							reply += "\n" + map[string]string{"ready": "可继续", "blocked": "等待异常", "waiting": "等待中"}[wait.s("status")]
+						}
+					}
 					if b.s("progress") != "" {
 						reply += "\n最近汇报 · " + b.s("progress")
 					}

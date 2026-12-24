@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"slices"
+	"strconv"
 	"strings"
 )
 
@@ -109,7 +110,7 @@ func (t Tx) awaitItem(p, receiver, provider int64, kind string) Row {
 }
 
 const activeAwait = `source_kind='issue' and mode='wake' and once_only=1 and disabled_at is null
- and (event_kind in ('await:resolved','await:git') or event_kind glob 'await:resolved:*' or event_kind glob 'await:git:*')`
+ and (event_kind in ('await:resolved','await:git') or event_kind glob 'await:resolved:*' or event_kind glob 'await:git:*' or event_kind glob 'await:check:*')`
 
 // awaitStates exposes active waits only. A dependency on its own is not a wait.
 func (t Tx) awaitStates(project int64) []Row {
@@ -131,6 +132,19 @@ func (t Tx) awaitGroup(s Row) Row {
 	receiver, p := s.n("receiver_id"), s.n("project_id")
 	ids := []int64{s.n("source_id")}
 	first := s.n("id")
+	if kind == "check" {
+		artifact, err := strconv.ParseInt(strings.TrimPrefix(key, "await:check:"), 10, 64)
+		if err != nil {
+			return nil
+		}
+		item := t.one(checkState, p, ids[0], artifact)
+		if item == nil {
+			return nil
+		}
+		item["provider"] = ids[0]
+		checkStatus(item)
+		return Row{"kind": kind, "receiver_id": receiver, "subscription": first, "ready": item["ready"], "status": item["status"], "items": []Row{item}}
+	}
 	if key != "await:"+kind {
 		ids = nil
 		for _, r := range t.all("select id,source_id from subscription where receiver_id=? and event_kind=? and "+activeAwait+" order by source_id", receiver, key) {

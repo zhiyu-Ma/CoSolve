@@ -57,6 +57,7 @@ func (a *App) readProject(id Identity, p int64, brief bool) Row {
 		}
 		out["snapshots"] = t.all("select "+columns+" from snapshot s join note n on n.id=s.artifact where n.project_id=?", p)
 		annotateHandoffs(out)
+		out["waits"] = t.awaitStates(p)
 		if id.Key == "" {
 			checks := map[int64]bool{}
 			for _, r := range out["selections"].([]Row) {

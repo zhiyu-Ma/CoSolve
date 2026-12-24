@@ -75,6 +75,12 @@ func focusContext(data Row) Row {
 		slices.Reverse(picked)
 		out[key] = picked
 	}
+	collect("waits", 4096, func(r Row) int {
+		if r.n("receiver_id") == id {
+			return keep
+		}
+		return skip
+	})
 	collect("deps", 4096, func(r Row) int {
 		a, b := r.n("consumer_id"), r.n("provider_id")
 		if a == id || b == id {

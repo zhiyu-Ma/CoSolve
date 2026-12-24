@@ -162,7 +162,7 @@ func (a *App) context(auth Identity) Row {
 var specs = map[string]string{
 	"get_issue": "读取当前问题上下文、版本和待办", "search": "读取项目问题、认知和证据历史",
 	"read_evidence":    "只读，指定来源 issue 和 note 或 event 编号，查一条认知及封存预览或一条事件",
-	"await_provider":   "指定 provider 或 providers 数组等待同类依赖，status=blocked 时按 items 跟进异常。仅单项支持 kind=check 需 artifact 等待指定版本复验结束（核对 stage，ready 不代表通过），kind=resolved 当前标准已解决或 git 已封存任意提交；ready=false 时可结束本轮，唤醒后重新检查并核对版本",
+	"await_provider":   "指定 provider 或 providers 数组等待同类依赖，status=blocked 时按 items 跟进异常。仅单项支持 kind=check 需 artifact 等待指定版本复验结束（核对 stage，ready 不代表通过），kind=resolved 当前标准已解决或 git 已封存任意提交。status=waiting 时可结束本轮，唤醒后重新检查并核对版本",
 	"delegate_task":    "一次创建直接子问题、分配助手并准备独立副本和启动，填写 title scope criteria person environment mode=read/write，返回子题 issue/version 和 run。默认项目内交接，须独立人工取舍用 independent=1，依赖另用 depend",
 	"collect_artifact": "在自己的可写副本领取同环境直接子题或依赖 provider 的封存成果 artifact，expected=完整提交号。返回 imported、私有 ref、基线及差异统计，核对来源后自行合并测试。无采用授权",
 	"child":            "拆分子问题 title criteria scope person", "assign": "指定子问题负责人 person", "withdraw": "撤回邀请 request",
