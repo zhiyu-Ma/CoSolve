@@ -43,6 +43,12 @@ try {
   const login=await page.request.post(url+'/api/login',{data:{user:'test',password}})
   assert(login.ok(),await login.text())
   await page.goto(url+'/#1/1/1/0/0')
+  await page.locator('main h1').first().waitFor()
+  const details=page.locator('main details.technical').first()
+  if(await details.count()){
+    assert.equal(await page.locator('main .review').count(),0)
+    await details.locator('summary').first().click()
+  }
   // A patch for the review UI may itself contain all the labels we want.
   // Check rendered text, never the source inside a collapsed diff or log.
   const onScreen=commit=>page.waitForFunction(id=>{

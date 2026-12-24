@@ -74,9 +74,16 @@ try{
    console.log('screenshot',name,size)
    assert(size[0]>=size[1]&&size[2]>=size[3])
  }
+ const showRecap=async()=>{
+   await page.locator('main .recap').waitFor({state:'attached'})
+   const summary=page.locator('details.local-map:not([open]) > summary')
+   if(await summary.count())await summary.click()
+   await page.locator('main .recap').waitFor()
+ }
  const open=async(id,title)=>{
    await page.goto(url+'/#1/1/'+id+'/0/0')
    await page.locator('main h1').filter({hasText:title}).waitFor()
+   await showRecap()
  }
  // One grandchild is waiting, a resolved sibling has a pending result, and another goal is unrelated.
  await login(names[0])
@@ -119,6 +126,7 @@ try{
  await open(root,home)
  await page.reload()
  await page.locator('main h1').filter({hasText:home}).waitFor()
+ await showRecap()
  await shot('return')
  const recap=page.locator('.recap')
  const row=recap.locator('[data-issue="'+waiting+'"]')
@@ -142,7 +150,7 @@ try{
  }
  const reenter=async()=>{
    await page.reload()
-   await recap.waitFor()
+   await showRecap()
    await showWait()
  }
  const verifyWait=async()=>{
@@ -155,8 +163,10 @@ try{
    assert.equal(await recap.locator('[data-issue]').count(),1)
    assert(!(await recap.innerText()).includes('其他目标信息'))
    assert.equal(await mine.count(),1)
-   assert((await mine.innerText()).includes('#'+reviewed))
+   assert((await mine.innerText()).includes('版本切换后已刷新'))
    assert((await row.innerText()).includes(reason))
+   const wake=row.locator('details:not([open]) > summary').filter({hasText:'唤醒条件'})
+   if(await wake.count())await wake.click()
    assert.match(await row.innerText(),/唤醒条件.*双端实测.*baseline_ready.*一次/)
    assert.match(await row.innerText(),/下次反馈 \d/)
  }

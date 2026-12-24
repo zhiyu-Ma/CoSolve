@@ -135,7 +135,7 @@ func (a *App) launch(r Row) {
 			ok = true
 		})
 		if ok {
-			j.Input = "你是项目协同中问题的负责人。请用 collab 的 get_issue 读取最新上下文。仅处理自己负责的问题，其他记录仅作参考。不要读取凭据。先复现再验证。必须用 report_progress 明确报告进展，save_note 保存 overview 和证据，代码用 git commit 后用 save_note 提交 kind=artifact, git=1, evidence=完整提交号, key=code。达到标准时用 resolve 明确解决。取舍、授权和公共写入交给上层。所有变更使用唯一 command、对应 issue 和最新 version，冲突请重新读取。工作目录 /work。运行原因：" + opt.s("reason") + "。当前记录：" + jsonText(a.context(Identity{Key: j.Key}))
+			j.Input = "你是项目协同中问题的负责人。请用 collab 的 get_issue 读取最新上下文。仅处理自己负责的问题，其他记录仅作参考。不要读取凭据。先复现再验证。必须用 report_progress 明确报告进展，save_note 保存 overview 和证据。概览与成果正文首段用简短通俗的中文完整说明用户能做什么、发现及影响，注明尚未落地的建议。命令、提交、日志和测试依据单独放入 detail 与 evidence。代码用 git commit 后用 save_note 提交 kind=artifact, git=1, evidence=完整提交号, key=code。达到标准时用 resolve 明确解决。取舍、授权和公共写入交给上层。所有变更使用唯一 command、对应 issue 和最新 version，冲突请重新读取。工作目录 /work。运行原因：" + opt.s("reason") + "。当前记录：" + jsonText(a.context(Identity{Key: j.Key}))
 		}
 		return ok
 	}
