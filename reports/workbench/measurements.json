@@ -1,0 +1,178 @@
+[
+  {
+    "name": "inbox-1440",
+    "w": 1440,
+    "h": 970,
+    "overflow": 0,
+    "buttons": 18,
+    "scroll": 1097
+  },
+  {
+    "name": "map-1440",
+    "w": 1440,
+    "h": 970,
+    "overflow": 0,
+    "buttons": 23,
+    "scroll": 1652
+  },
+  {
+    "name": "child-1440",
+    "w": 1440,
+    "h": 970,
+    "overflow": 0,
+    "buttons": 24,
+    "scroll": 1102
+  },
+  {
+    "name": "applied-1440",
+    "w": 1440,
+    "h": 970,
+    "overflow": 0,
+    "buttons": 20,
+    "scroll": 962
+  },
+  {
+    "name": "declined-1440",
+    "w": 1440,
+    "h": 970,
+    "overflow": 0,
+    "buttons": 15,
+    "scroll": 948
+  },
+  {
+    "name": "latest-1440",
+    "w": 1440,
+    "h": 970,
+    "overflow": 0,
+    "buttons": 13,
+    "scroll": 954
+  },
+  {
+    "name": "decision-1440",
+    "w": 1440,
+    "h": 970,
+    "overflow": 0,
+    "buttons": 17,
+    "scroll": 1127
+  },
+  {
+    "name": "inbox-390",
+    "w": 390,
+    "h": 844,
+    "overflow": 0,
+    "buttons": 10,
+    "scroll": 1444
+  },
+  {
+    "name": "map-390",
+    "w": 390,
+    "h": 844,
+    "overflow": 0,
+    "buttons": 17,
+    "scroll": 2029
+  },
+  {
+    "name": "child-390",
+    "w": 390,
+    "h": 844,
+    "overflow": 0,
+    "buttons": 13,
+    "scroll": 1265
+  },
+  {
+    "name": "applied-390",
+    "w": 390,
+    "h": 844,
+    "overflow": 0,
+    "buttons": 15,
+    "scroll": 1335
+  },
+  {
+    "name": "declined-390",
+    "w": 390,
+    "h": 844,
+    "overflow": 0,
+    "buttons": 10,
+    "scroll": 1213
+  },
+  {
+    "name": "latest-390",
+    "w": 390,
+    "h": 844,
+    "overflow": 0,
+    "buttons": 9,
+    "scroll": 1115
+  },
+  {
+    "name": "decision-390",
+    "w": 390,
+    "h": 844,
+    "overflow": 0,
+    "buttons": 10,
+    "scroll": 1444
+  },
+  {
+    "name": "inbox-320",
+    "w": 320,
+    "h": 680,
+    "overflow": 0,
+    "buttons": 9,
+    "scroll": 1521
+  },
+  {
+    "name": "map-320",
+    "w": 320,
+    "h": 680,
+    "overflow": 0,
+    "buttons": 14,
+    "scroll": 2097
+  },
+  {
+    "name": "child-320",
+    "w": 320,
+    "h": 680,
+    "overflow": 0,
+    "buttons": 11,
+    "scroll": 1294
+  },
+  {
+    "name": "applied-320",
+    "w": 320,
+    "h": 680,
+    "overflow": 0,
+    "buttons": 14,
+    "scroll": 1402
+  },
+  {
+    "name": "declined-320",
+    "w": 320,
+    "h": 680,
+    "overflow": 0,
+    "buttons": 10,
+    "scroll": 1281
+  },
+  {
+    "name": "latest-320",
+    "w": 320,
+    "h": 680,
+    "overflow": 0,
+    "buttons": 9,
+    "scroll": 1195
+  },
+  {
+    "name": "decision-320",
+    "w": 320,
+    "h": 680,
+    "overflow": 0,
+    "buttons": 9,
+    "scroll": 1521
+  },
+  {
+    "name": "closed-request-320",
+    "w": 320,
+    "h": 680,
+    "overflow": 0,
+    "buttons": 7,
+    "scroll": 498
+  }
+]

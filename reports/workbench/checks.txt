@@ -1,0 +1,77 @@
+CoSolve · 2026-12-24 · #13
+Base e2d7a107a8a92967b8594363fd6b16b9dc08dd04
+Selected #41 7ff2a83a0d438182158732ba4a2b50a22d27cd78
+Independent verification #205 → #206 passed
+PASS CoSolve all
+
+真实自研项目 · 只读页面与首屏测量 [顶部, 底部, 完整可见且可点]
+actual project {"project":2,"issues":10,"runs":9,"requests":3,"apps":[[6,"applied"],[14,"applied"],[17,"applied"],[25,"applied"]],"valid":0} e2d7a107a8a9
+任务地图 [ 131, 168, true ]
+只看决定 [ 131, 168, true ]
+版本回放 [ 131, 168, true ]
+Request 41 [ 354, 385, true ]
+Current #13 [ 480, 537, true ]
+Adopt after navigation [ 432, 471, true ]
+任务地图 [ 179, 215, true ]
+只看决定 [ 179, 215, true ]
+版本回放 [ 179, 215, true ]
+Request 41 [ 397, 426, true ]
+Current #13 [ 477, 525, true ]
+Adopt after navigation [ 560, 599, true ]
+任务地图 [ 179, 215, true ]
+只看决定 [ 179, 215, true ]
+版本回放 [ 179, 215, true ]
+Request 41 [ 422, 451, true ]
+Current #13 [ 502, 550, true ]
+Adopt after navigation [ 573, 612, true ]
+Choose #31 [ 573, 612, true ]
+Choose #37 [ 573, 612, true ]
+Choose #41 [ 573, 612, true ]
+PASS no stale request substituted another open decision
+PASS full archive, history, three viewport widths, role, cross-project, read-only
+PASS no write calls, unchanged selections, grants and applications
+
+Windows · 临时账号与仓库，真实 Git 写入与进程切换
+sealed 7ff2a83a0d438182158732ba4a2b50a22d27cd78 base e2d7a107a8a92967b8594363fd6b16b9dc08dd04
+before any automated scrolling review-390 {"text":"确认采用","top":500,"bottom":539,"height":844,"allVisible":true}
+before any automated scrolling review-320 {"text":"确认采用","top":520,"bottom":559,"height":720,"allVisible":true}
+before any automated scrolling grant-needed {"text":"核对授权与应用","top":408,"bottom":447,"height":970,"allVisible":true}
+before any automated scrolling grant-needed-mobile {"text":"核对授权与应用","top":474,"bottom":513,"height":844,"allVisible":true}
+before any automated scrolling grant-needed-320 {"text":"核对授权与应用","top":496,"bottom":535,"height":720,"allVisible":true}
+before any automated scrolling continue-from-home {"text":"采用后续 1 · 成果 #1 · 待授权 · 林乔 取得目标分支授权 ↗","top":264,"bottom":330,"height":720,"allVisible":true}
+before any automated scrolling application-needed {"text":"核对授权与应用","top":408,"bottom":447,"height":970,"allVisible":true}
+before any automated scrolling application-needed-mobile {"text":"核对授权与应用","top":445,"bottom":484,"height":844,"allVisible":true}
+PASS sealed -> review -> grant -> apply -> next 7ff2a83a0d438182158732ba4a2b50a22d27cd78 refs/heads/bootstrap
+runtime changed while the same page is open e2d7a107a8a9 in review: [ '服务运行版 · e2d7a107a8a9' ]
+PASS live service version refresh
+
+Windows · 跨目标与双账号
+PASS return 7ff2a83a0d43 desktop, mobile, nested progress, one request, one notification, one wake 16
+PASS frozen batch 10 incoming 3 read state member 1 = 0, member 2 = 13 open request unchanged, no runs
+
+Linux · 临时分支与进程切换
+PASS branch updated while service still runs e2d7a107a8a9
+PASS independent transition e2d7a107a8a92967b8594363fd6b16b9dc08dd04 -> 7ff2a83a0d438182158732ba4a2b50a22d27cd78 history preserved, next workspace at selected revision
+Service reports e2d7a107a8a9 after change, selected commit 7ff2a83a0d438182158732ba4a2b50a22d27cd78
+PASS same-page service change with the original receipt intact
+
+Windows · Edge 端到端单独重跑
+320x680 replay to review {
+  top: 572.890625,
+  bottom: 611.890625,
+  height: 39,
+  scrollY: 0,
+  hit: true
+PASS Git review, grant, apply
+PASS replay, exact receipt and grant, 320px
+PASS declined candidate replay, re-entry, grant revocation
+PASS adopted version switch, previous receipt and exact apply form
+PASS exact review, moved and unavailable ref, 390px, access, project and revision isolation
+PASS cross-goal read isolation and project switch
+PASS graphs: tree paths, filtering, folding, pan, zoom, cross-goal links, direction, read-only example and mobile
+PASS delegation: lost child and workspace replies, a single task and checkout, intercepted start
+PASS focus 1440 { x: 745.734375, y: 386.421875, width: 199.21875, height: 57 }
+PASS focus 390 { x: 212.8515625, y: 439.40625, width: 126.578125, height: 48 }
+PASS focus 320 { x: 174.2265625, y: 439.40625, width: 100.921875, height: 48 }
+PASS 320x680 multi-result focus, labeled selection, expired URL and deliberate switch
+PASS browser, two isolated sessions, narrow viewport, invite, adoption, project isolation

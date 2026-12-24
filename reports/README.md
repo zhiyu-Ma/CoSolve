@@ -1,8 +1,14 @@
 # CoSolve V1.0 · 本机验收记录
 
+## 7ff2a83a0d43 · 工作台三视图已上线
+
+**2026-12-24**　[工作台交付记录](workbench/README.md) · [三种视图与三种宽度](workbench/index.html) · [检查结果](workbench/checks.txt) · [发行校验值](workbench/SHA256SUMS)
+
+本机入口为[任务地图](http://127.0.0.1:8181/#2/1/4/0/0)、[只看决定](http://127.0.0.1:8181/#2/0/0/0/0)和[成果 #41 的版本回放](http://127.0.0.1:8181/#2/1/13/4/41)。同一 Codex 在问题 #13 上完成三次运行。负责人采用 #41，关闭 #31 和 #37。应用 #6 已写入自研 main，临时授权已撤回，服务已在离线备份后升级。
+
 ## e2d7a107a8a9 · 两轮自举已交付
 
-**2026-12-23**　[当前报告](bootstrap/README.md) · [图文回顾](bootstrap/index.html) · [22 个开发项](bootstrap/开发清单.csv) · [31 项验收](bootstrap/验收清单.csv) · [发行校验值](bootstrap/SHA256SUMS)。
+**2026-12-23**　[两轮自举报告](bootstrap/README.md) · [图文回顾](bootstrap/index.html) · [22 个开发项](bootstrap/开发清单.csv) · [31 项验收](bootstrap/验收清单.csv) · [发行校验值](bootstrap/SHA256SUMS)。
 
 同一个通用 Codex 配置先完成审核页，再用该页核对第二轮目标速览。两轮都经项目负责人批准、正式快进、离线备份、原地址升级和下一份副本核对。自研 main、运行版和验收副本对应同一提交。真实计费样例使用 Windows 构建，Linux 发行包完成安装、故障、恢复和回退。可从[自研目标](http://127.0.0.1:8181/#2/1/4/0/0)继续开发。
 

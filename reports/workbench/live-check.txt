@@ -1,0 +1,33 @@
+actual project {"project":2,"issues":10,"runs":9,"requests":0,"apps":[[6,"applied"],[14,"applied"],[17,"applied"],[25,"applied"],[41,"applied"]],"valid":0} 7ff2a83a0d43
+PASS #31 + #37 retired, sole write #41, grant revoked 7ff2a83a0d43
+inbox-1440 1440/970/0/6/846
+任务地图 [ 131, 168, true ]
+只看决定 [ 131, 168, true ]
+版本回放 [ 131, 168, true ]
+map-1440 1440/970/0/22/1538
+child-1440 1440/970/0/23/982
+applied-1440 1440/970/0/20/962
+declined-1440 1440/970/0/15/948
+latest-1440 1440/970/0/20/962
+inbox-390 390/844/0/6/423
+任务地图 [ 179, 215, true ]
+只看决定 [ 179, 215, true ]
+版本回放 [ 179, 215, true ]
+map-390 390/844/0/17/1970
+child-390 390/844/0/15/1158
+applied-390 390/844/0/15/1335
+declined-390 390/844/0/10/1213
+latest-390 390/844/0/15/1312
+inbox-320 320/680/0/6/450
+任务地图 [ 179, 215, true ]
+只看决定 [ 179, 215, true ]
+版本回放 [ 179, 215, true ]
+map-320 320/680/0/13/1988
+child-320 320/680/0/10/1187
+applied-320 320/680/0/14/1402
+declined-320 320/680/0/10/1281
+latest-320 320/680/0/14/1379
+closed-request-320 320/680/0/6/445
+PASS no stale request substituted another open decision
+PASS full archive, history, three viewport widths, role, cross-project, read-only
+PASS no write calls, unchanged selections, grants and applications
