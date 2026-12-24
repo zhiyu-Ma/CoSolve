@@ -73,6 +73,7 @@ export async function verifyGraphs({a,b,api,url,shot,confirm}) {
    await a.locator(".clear").waitFor()
    const recap=a.locator('.recap')
    const locate=async id=>{
+     await a.locator('.local-map > summary').click()
      await recap.getByLabel('定位问题',{exact:true}).selectOption(String(id))
      await recap.locator('[data-node="'+id+'"][aria-pressed=true]').waitFor()
    }

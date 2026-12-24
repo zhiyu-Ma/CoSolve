@@ -1,10 +1,20 @@
 import {type Item,recent,find} from './model'
 
-// Only quote a complete, short opening. Mixed or technical text stays intact in the source.
+// Quote verbatim. Only drop a technical suffix at a sentence or line boundary.
 const technical=/[{}`]|(?:^|\s)[$>#]|#\d|\b(?:git|sha\w*|diff|commit|refs|head|npm|node|python\d*|go test|cosolve-check|json|v\d+|[a-f\d]{7,64})\b|\w+_\w+|[\w-]+\.[a-z]{1,10}\b|\/[\w.-]+\/|--\w|分支|提交号|命令|代码差异|日志|复验通过|文件树|版本号|基线|构建|事件号|第\s*\d+\s*版|测试全过|测试通过|回归通过|通过全部测试|[a-z]+:\/\/|\b(?:PASS|FAIL|stderr|stdout|docker|curl|make|pytest|pnpm|yarn)\b/i
+const qualification=/但|仅限|只限|前提|条件|除外|除非|如果|否则|然而|仍|尚|未|无法|不支持|例外|限制|暂时|仅在|只有|失败|不能|不适用|并非|其余|依赖于/
 export function opening(value?:string){
- const first=value?.trim().split(/\r?\n/)[0]||''
- return first.length<=120&&!technical.test(first)&&/[\u3400-\u9fff]/.test(first)?first:''
+ const source=value?.trim()
+ if(!source)return ''
+ const parts=source.split(/(?<=[。！？])|\r?\n/).filter(Boolean)
+ const boundary=parts.findIndex(part=>technical.test(part))
+ const tail=boundary<0?'':parts.slice(boundary).join('')
+ // A technical sentence can itself qualify the claim. In doubt leave it in the original.
+ if(qualification.test(tail))return ''
+ const business=boundary<0?parts:parts.slice(0,boundary)
+ const quote=business.join('\n').replace(/([。！？])\n/g,'$1').trim()
+ if(!quote||quote.length>120||!/[一-鿿]/.test(quote)||/[，、：；]$/.test(quote))return ''
+ return quote
 }
 
 export function knowledge(state:Item,query:string){
@@ -27,12 +37,13 @@ export function knowledge(state:Item,query:string){
    const hits=notes.filter(n=>[issue.title,n.body,n.context,n.evidence_ref,n.note_key].join(' ').toLowerCase().includes(term))
    if(!hits.length)return []
    const overview=notes.find(n=>n.kind==='overview')
-   const proposal=notes.find(n=>n.kind==='artifact')
-   // Never substitute a historical search hit for the current overview.
-   const conclusion=notes.find(n=>n.kind==='conclusion')
-   const current=overview||(issue.state==='resolved'&&conclusion)||proposal||notes[0]
-   return [{issue,current,proposal,hits,notes}]
- })
+   const conclusion=issue.state==='resolved'?notes.find(n=>n.kind==='conclusion'):undefined
+   const adopted=notes.find(n=>n.kind==='artifact'&&state.selections.some((d:Item)=>d.artifact===n.id&&d.decision==='adopt'))
+   // An older overview or an unselected proposal never replaces the latest judgment.
+   const current=[overview,conclusion,adopted].find(n=>opening(n?.body))
+   const text=opening(current?.body)
+   return [{issue,current,text,hits,notes}]
+ }).sort((a,b)=>b.notes[0].event_id-a.notes[0].event_id)
 }
 
 export function statusOf(state:Item,n:Item){

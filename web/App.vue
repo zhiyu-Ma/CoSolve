@@ -71,7 +71,12 @@ watch(pid,()=>{
 },{flush:'sync'})
 function graph(id:number,net=false,sample=0){go(4,id,net?1:0,sample)}
 function goFromGraph(id:number,t=0){go(1,id,t)}
-const groups=computed(()=>knowledge(s.value,search.value))
+const groups=computed(()=>{
+ const rows=knowledge(s.value,search.value)
+ const main=rows.filter(row=>row.text||search.value.trim())
+ const other=rows.filter(row=>!row.text&&!search.value.trim())
+ return [{fold:false,rows:main},{fold:true,rows:other}].filter(group=>group.rows.length)
+})
 const env=(id:number)=>find(all('environments'),id)?.location
 const snap=(id:number):any=>all('snapshots').find(r=>r.artifact===id)
 const artifact=(r:Item):any=>find(all('notes'),parse(r.details).artifact)
@@ -357,7 +362,7 @@ async function submit(){
 }
 const answer:Record<string,string[]>={invite:['accept','reject'],adoption:['adopt','decline_result'],grant:['approve_grant','decline_grant'],reminder:['report_progress'],evaluation:['evaluate'],escalation:['evaluate']}
 const placeholders:Record<string,string>={title:'例如，修复回放中的重复计费',criteria:'怎样判断已解决？写下可验证的结果',scope:'限定可修改的文件、资源或处理范围',reason:'简要说明判断依据或操作原因',context:'在哪些条件下可以复用这个结论？',description:'说明擅长的任务和使用限制'}
-const info:Record<string,string>={child:'选择 Codex 等智能助手后，可进入子问题准备独立环境并启动。',workspace:'修改代码请选择独立可写。这里的修改不会自动进入公共分支。',grant:'授权给当前问题。请核对目标、操作和分支，授权后还需单独应用。',adopt:'仅记录所选版本，不改变状态或公共分支。',approve_grant:'仅授予本次范围内的权限，写入仍须单独操作。',apply:'请核对已采用版本、所选授权和公共分支。确认后将实际执行快进写入。',terminate:'终止后停止订阅和催问，历史记录保留。',recycle:'请先核对差异。回收会移除工作区中尚未保存的内容。',report_progress:'报告进展会重新计算反馈期限。解决问题需要单独操作。',assign:'邀请人后需待本人接受。分配 Agent 后另行启动。',preaccept:'为本项目预先接受发给自己的负责邀请。'}
+const info:Record<string,string>={child:'选择 Codex 等智能助手后，可进入子问题准备独立环境并启动。',workspace:'修改代码请选择独立可写。这里的修改不会自动进入公共分支。',grant:'授权给当前问题。请核对目标、操作和分支，授权后还需单独应用。',adopt:'仅记录选择，不会授权或写入。',approve_grant:'仅授予本次范围内的权限，写入仍须单独操作。',apply:'请核对已采用版本、所选授权和公共分支。确认后将实际执行快进写入。',terminate:'终止后停止订阅和催问，历史记录保留。',recycle:'请先核对差异。回收会移除工作区中尚未保存的内容。',report_progress:'报告进展会重新计算反馈期限。解决问题需要单独操作。',assign:'邀请人后需待本人接受。分配 Agent 后另行启动。',preaccept:'为本项目预先接受发给自己的负责邀请。'}
 </script>
 <template>
 <div v-if="loading" class="empty">正在连接项目…</div>
@@ -409,14 +414,16 @@ const info:Record<string,string>={child:'选择 Codex 等智能助手后，可�
   <div class="expired" v-if="expired">
    <b>{{previous&&!open(previous)?label(previous.stage):'已失效或不可办理'}} · 只读</b>
    <template v-if="previous">
-    <p>{{requestLabel(previous)}} · {{opening(previous.outcome)||label(previous.stage)}}</p>
+    <h2>{{issue(previous.issue_id)?.title}}</h2>
+    <p>{{previous.decision==='adopt'?'已采用':previous.decision==='decline_result'?'已放弃':requestLabel(previous)}}　{{opening(artifact(previous)?.body)||opening(previous.outcome)}}</p>
+    <details v-if="artifact(previous)"><summary>原文与决定依据</summary><p>{{artifact(previous).body}}</p><p>{{previous.outcome}}</p></details>
     <button v-if="snap(artifact(previous)?.id)" @click="playback(artifact(previous).id)">查看成果历史</button>
     <button v-if="previous.decision==='adopt'&&snap(artifact(previous)?.id)" @click="go(1,previous.to_issue_id||previous.issue_id,0,artifact(previous).id)">查看采用后续</button>
     <button v-else @click="go(1,previous.issue_id,2)">查看问题记录</button>
    </template>
    <button @click="go(0)">前往待办</button>
   </div>
-  <p v-if="!req&&!expired" class="clear"><CheckCircle2/> 暂无待你处理的事项，可以离开。</p>
+  <p v-if="!req&&!expired" class="clear"><CheckCircle2/> 暂无待办</p>
  </section>
  <template v-if="page||req">
  <div v-if="!req" class="line crumb"><button class="link" @click="go(1,i.parent_id||i.id)">{{i.parent_id?issue(i.parent_id)?.title:'项目目标'}} <ArrowUpRight/></button><ChevronRight/> #{{i.id}}<em :class="i.state">{{label(i.state)}}</em></div>
@@ -443,7 +450,10 @@ const info:Record<string,string>={child:'选择 Codex 等智能助手后，可�
  <button class="link" v-if="receipt?.stage==='applied'&&outstanding.length" @click="selectedCode=outstanding[0].id">继续核对下一项 →</button>
 
  </section>
- <GoalRecap v-if="page===1&&tab===0&&selectedNode" :key="[s.project.id,me,i.id].join('.')" :state="s" :model="model" :root="selectedNode.root" :focus="i.id" :follow="follow" @go="go"/>
+ <details v-if="page===1&&tab===0&&selectedNode" :key="i.id" class="local-map">
+ <summary>局部关系与进展</summary>
+ <GoalRecap :key="[s.project.id,me,i.id].join('.')" :state="s" :model="model" :root="selectedNode.root" :focus="i.id" :follow="follow" @go="go"/>
+ </details>
  <details v-if="page&&tab===0" :key="[i.id,rid].join('.')" ref="reviewSection" class="technical" @toggle="inspect=($event.target as HTMLDetailsElement).open">
  <summary>技术详情与版本回放</summary>
  <button class="link" @click="playback(chosen?.id||0)">版本回放</button>
@@ -548,22 +558,23 @@ const info:Record<string,string>={child:'选择 Codex 等智能助手后，可�
 <main v-else-if="page===2" class="wide">
 <h1>认知</h1>
 <input type="search" aria-label="搜索认知" v-model="search" placeholder="搜索问题、判断、条件或原始依据">
-<section class="insight" v-for="{issue:q,current:n,proposal,hits,notes:history} in groups" :key="q.id">
- <button class="link hit" @click="go(1,q.id,1)">{{q.title}} <ArrowUpRight/></button>
+<component v-for="group in groups" :is="group.fold?'details':'div'" :key="String(group.fold)" class="readings">
+<summary v-if="group.fold">其他记录（{{group.rows.length}}）</summary>
+<section class="insight" v-for="{issue:q,current:n,text,hits,notes:history} in group.rows" :key="q.id">
  <em v-if="q.state==='terminated'">已终止</em>
  <em v-if="q.resolved_rev&&q.resolved_rev!==q.definition_rev">旧结论需复核</em>
- <p><b>{{statusOf(s,n)}}</b>　{{opening(n.body)||'详见来源原文'}}</p>
- <p v-if="proposal&&proposal!==n"><b>{{statusOf(s,proposal)}}</b>　{{opening(proposal.body)===opening(n.body)?'':opening(proposal.body)||'详见成果原文'}}</p>
+ <p v-if="n"><b>{{n.kind==='artifact'?'已采用的内容':n.kind==='conclusion'?'解决判断':'认知'}}</b>{{text}}</p>
+ <button class="link hit" @click="go(1,q.id,1)">{{q.title}} <ArrowUpRight/></button>
  <details :key="search"><summary>{{search?'匹配 '+hits.length+' 条 · ':''}}历次判断、条件与原文</summary>
  <article v-for="item in history" :key="item.id">
- <b>{{item===n?statusOf(s,item):['overview','conclusion'].includes(item.kind)?'此前判断':statusOf(s,item)}}</b> <em v-if="search&&hits.includes(item)">匹配</em>
+ <b>{{item.kind==='overview'&&history.find(v=>v.kind==='overview')!==item?'此前判断':statusOf(s,item)}}</b> <em v-if="search&&hits.includes(item)">匹配</em>
  <small>{{item.note_key}} · {{dt(notice(item.event_id)?.created_at)}} · {{who(notice(item.event_id)?.actor_id)}}</small>
  <p>{{item.body}}</p><p v-if="item.context">适用条件　{{item.context}}</p><small>{{item.evidence_ref}}</small>
  <button class="link" v-if="snap(item.id)" @click="playback(item.id)">版本回放</button>
  </article>
  <button @click="feedbackOn(q.id)">发送反馈</button>
  </details>
-</section><p v-if="!groups.length">暂无匹配记录</p>
+</section></component><p v-if="!groups.length">暂无匹配记录</p>
 </main>
 <main v-else class="wide"><small class="build">CoSolve · {{s.version}}</small><h1>项目设置</h1>
 <h3>团队与智能助手</h3><p v-if="!all('members').some(m=>m.kind==='agent')">未配置 Agent，可先由人负责问题。</p>
@@ -589,7 +600,10 @@ const info:Record<string,string>={child:'选择 Codex 等智能助手后，可�
  <p v-if="op==='unlink'" class="warn">将解除对 #{{form.provider}} {{issue(form.provider)?.title}} 的依赖，并移除附属订阅。历史记录会保留。</p>
  <p v-if="op==='apply'&&form.artifact">{{issue(find(all('notes'),form.artifact)?.issue_id)?.title}} · {{snap(form.artifact)?.oid}}</p>
  <p v-if="req?.kind==='grant'&&form.request===req.id">{{env(req.environment_id)}} · {{req.operation}} · {{req.resource}}<br>{{req.reason}}<br>{{req.requested_until?'申请至 '+dt(req.requested_until):'未指定结束时间'}}</p>
- <p v-if="req?.kind==='adoption'&&form.request===req.id">成果 #{{artifact(req).id}} · {{artifact(req).note_key}} v{{artifact(req).rev}}<br>{{artifact(req).evidence_ref}}</p>
+ <template v-if="req?.kind==='adoption'&&form.request===req.id">
+ <p>{{opening(artifact(req).body)||option(req)}}</p>
+ <details><summary>核对准确成果与依据</summary>成果 #{{artifact(req).id}} · {{artifact(req).note_key}} v{{artifact(req).rev}}<p>{{artifact(req).body}}</p><p>{{artifact(req).evidence_ref}}</p></details>
+ </template>
  <label v-for="k in keys" :key="k">{{op==='subscribe'&&k==='next'?'触发时间':op==='permission'&&k==='person'?'成员':op==='depend'&&k==='reason'?'依赖原因':fields[k]}}
  <select v-if="opts(k)" v-model="form[k]" @change="change(k)"><option disabled :value="undefined">请选择</option><option v-for="v in opts(k)" :value="v[0]">{{v[1]}}</option></select>
  <textarea v-else-if="['reason','scope','criteria','body','context','description'].includes(k)" v-model="form[k]" :placeholder="op==='depend'?'例如，重试请求需要依靠计费去重，避免重复扣款。':placeholders[k]" rows="3"></textarea>
