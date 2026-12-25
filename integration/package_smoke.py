@@ -1,5 +1,4 @@
 """Exercise a Linux release under an unprivileged account in a fresh directory."""
-from hashlib import sha256
 from http.cookiejar import CookieJar
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -11,8 +10,9 @@ import secrets
 import socket
 import subprocess
 import sys
-import tarfile
 import time
+
+from package_checks import unpack_release
 
 if not __debug__:
     sys.exit("Assertions must be enabled")
@@ -23,34 +23,10 @@ if not sys.platform.startswith("linux") or os.geteuid() == 0:
 
 release = Path(sys.argv[1]).resolve(strict=True)
 version = sys.argv[2]
-prefix = "cosolve-" + version
-package = prefix + "-linux-amd64.tar.gz"
-expected = {package, prefix + "-src.tar.gz", "collab"}
-for line in (release / "SHA256SUMS").read_text(encoding="ascii").splitlines():
-    digest, filename = line.split()
-    expected.remove(filename)
-    assert sha256((release / filename).read_bytes()).hexdigest() == digest, filename
-    print(filename, "OK", digest)
-assert not expected
-
 os.umask(0o077)
 with TemporaryDirectory(prefix="cosolve-install-") as tmp:
     home = Path(tmp)
-    with tarfile.open(release / package) as t:
-        files = set()
-        for member in t:
-            # The installer ships a flat set of regular files under a versioned directory.
-            path = Path(member.name)
-            assert member.isfile() and path.parent == Path(prefix) and path.name not in ("", ".", "..")
-            assert path.name not in files
-            files.add(path.name)
-            dest = home / path.name
-            dest.write_bytes(t.extractfile(member).read())
-            dest.chmod(member.mode & 0o700)
-    assert {"collab", "VERSION", "snapshot.py", "operations.md"} <= files
-    assert (home / "VERSION").read_text().strip() == version
-    exe = home / "collab"
-    assert exe.read_bytes() == (release / "collab").read_bytes()
+    exe = unpack_release(release, version, home)
 
     config = home / "config.json"
     config.write_text("{}", encoding="utf-8")
