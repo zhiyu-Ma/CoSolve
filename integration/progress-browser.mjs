@@ -6,9 +6,9 @@ import {mkdirSync} from 'node:fs'
 
 const origin='http://localhost:33020'
 const clock=Math.floor(Date.now()/1000)
-const project={id:1,name:'文档协作',creator_id:1,feedback_seconds:86400}
-const task={project_id:1,id:1,title:'整理项目使用指南',owner_id:2,owner_epoch:1,
- decision_person_id:1,state:'active',criteria:'交付可以阅读的使用指南',definition_rev:1,version:1}
+const project={id:1,name:'项目协作',creator_id:1,feedback_seconds:86400}
+const task={project_id:1,id:1,title:'补齐优化代码测试',owner_id:2,owner_epoch:1,
+ decision_person_id:1,state:'active',criteria:'补齐自动测试',definition_rev:1,version:1}
 const run={id:1,issue_id:1,agent_id:2,owner_epoch:1,started_at:clock-200,phase:'starting'}
 const s={user:'负责人',me:1,project,projects:[project],issues:[task],server_time:clock,
  members:[{id:1,name:'负责人',kind:'human',enabled:1},{id:2,name:'开发助手',kind:'agent',enabled:1}],
@@ -55,11 +55,22 @@ try{
  await shot('in-progress')
  run.ended_at=clock;run.phase='exited'
  s.events.push({id:2,issue_id:1,run_id:1,actor_id:2,kind:'save_note',created_at:clock-10})
- s.notes.push({id:40,event_id:2,issue_id:1,kind:'artifact',body:'新版指南增加了试用说明。'})
- s.snapshots.push({artifact:40,oid:'a'.repeat(40),environment:1,diff:'diff --git a/README.md b/README.md\n+++ b/README.md\n'})
+ s.notes.push({id:40,event_id:2,issue_id:1,kind:'artifact',body:'已补充自动测试。'})
+ s.snapshots.push({artifact:40,oid:'a'.repeat(40),environment:1,diff:'diff --git a/test.go b/test.go\n+++ b/test.go\ndiff --git a/README.md b/README.md\n+++ b/README.md\n'})
+ s.events.push({id:3,issue_id:1,kind:'verify_finished',created_at:clock-5,result:JSON.stringify({artifact:40,oid:'a'.repeat(40),stage:'passed'})},
+   {id:4,issue_id:1,run_id:1,actor_id:2,kind:'resolve',reason:'后端测试覆盖率达到 90%。外部接入未测。',created_at:clock-2})
  await button('查看结果').waitFor()
  assert.equal(await pulse.locator('details').evaluate(e=>e.open),true)
  await button('查看结果').click()
+ const reader=p.getByRole('dialog',{name:'查看结果'})
+ await reader.waitFor()
+ assert.deepEqual(calls,[],'opening a result must not fetch any document')
+ assert.match(await reader.innerText(),/补齐优化代码测试/)
+ assert.match(await reader.innerText(),/覆盖率达到 90%/)
+ assert.match(await reader.innerText(),/独立复验通过/)
+ assert.equal(await reader.locator('.document').count(),0)
+ await shot('result')
+ await button('首页指南').click()
  await p.getByRole('heading',{name:'首页指南'}).waitFor()
  assert.equal(await p.locator('dialog img').count(),0)
  await button('关闭预览').click()
@@ -73,6 +84,9 @@ try{
  await pulse.locator('summary').click()
  await shot('history')
  await button('查看结果').click()
+ await reader.waitFor()
+ assert.deepEqual(calls,['README.md'])
+ await button('首页指南').click()
  await p.getByRole('heading',{name:'首页指南'}).waitFor()
  await p.keyboard.press('Escape')
  await p.getByRole('dialog').waitFor({state:'hidden'})

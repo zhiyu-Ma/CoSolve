@@ -4,6 +4,22 @@ const boundary=/未部署|未实测|未接|未连|未上|未验证|未在|尚未
 const technical=/\b(?:git|npm|diff|sha|commit|refs|node|docker|curl|go test|pytest|python|PASS|FAIL|[a-f0-9]{7,64})\b|[{}\x60]|[\w-]+\.[a-z]{1,9}\b|--\w|https?:\/\/|[\\/][\w.-]+[\\/]|日志|命令|提交号|文件树|基线/i
 const historical=/^(原来|以前|此前|过去|之前|原先|旧版|原本)/
 const human=(p:string)=>/[一-鿿]/.test(p)&&!technical.test(p)
+
+// A run's closing statement has no artifact ID. Show it only if the run
+// submitted just this result. Older versions keep their own summary.
+export function resultWrapUp(state:Item,note:Item){
+ const events:Item[]=(state.events||[]).filter((e:Item)=>e.issue_id===note.issue_id)
+ const source=events.find(e=>e.id===note.event_id)
+ if(!source?.run_id||!source.actor_id)return
+ const run=events.filter(e=>e.run_id===source.run_id&&e.actor_id===source.actor_id)
+ const end=run.filter(e=>e.kind==='resolve'&&e.id>note.event_id).sort((a,b)=>b.id-a.id)[0]
+ if(!end)return
+ const ids=new Set(run.map(e=>e.id))
+ const notes:Item[]=state.notes.filter((n:Item)=>n.issue_id===note.issue_id&&ids.has(n.event_id))
+ if(notes.some(n=>n.kind==='artifact'&&n.id!==note.id))return
+ const details=notes.filter(n=>n.kind==='detail'&&n.event_id>note.event_id&&n.event_id<end.id)
+ return {conclusion:end.reason?.trim(),details}
+}
 function shorten(s:string,max:number){
  const chars=Array.from(s)
  return chars.length<=max?s:chars.slice(0,max-1).join('')+'…'

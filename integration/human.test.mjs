@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {decision} from '../web/brief.ts'
+import {decision,resultWrapUp} from '../web/brief.ts'
 import {deliveryStage,targetName,handoffsFor} from '../web/stage.ts'
 import {invalidPlan,template} from '../web/plan.ts'
 
@@ -12,6 +12,20 @@ function fixture(){
  return {issues:[{id:1},{id:2,parent_id:1,state:'resolved',resolved_rev:1,definition_rev:1}],notes,events,requests:[{issue_id:2,to_issue_id:1,kind:'adoption',details:'{"artifact":7}'}],
  snapshots:[{artifact:7,environment:9,oid:'selected',diff:'diff --git a/web/sample.vue b/web/sample.vue'}],environments:[{id:9,branch:'refs/heads/main',location:'team'}],applications:[],grants:[]}
 }
+test('closing statement belongs to a single delivery from the same run',()=>{
+ const s=fixture(), note=s.notes[6]
+ const end={id:9,issue_id:2,run_id:2,actor_id:2,kind:'resolve',reason:'已完成。'}
+ s.events.push({...end,id:3},{...end,id:10,issue_id:8},{...end,id:11,actor_id:5},{...end,id:12,run_id:3})
+ assert.equal(resultWrapUp(s,note),undefined)
+ s.events.push(end)
+ s.notes[7].kind='detail'
+ assert.deepEqual(resultWrapUp(s,note),{conclusion:'已完成。',details:[s.notes[7]]})
+ assert.equal(resultWrapUp(s,s.notes[1]),undefined)
+ assert.equal(resultWrapUp(s,{...note,event_id:99}),undefined)
+ s.notes.push({...note,id:13,event_id:13})
+ s.events.push({...end,id:13,kind:'save_note'})
+ assert.equal(resultWrapUp(s,note),undefined)
+})
 test('summary reads the right run, includes the last limitation, and cannot inherit a different check',()=>{
  const s=fixture()
  s.events.push({id:9,kind:'verify_finished',issue_id:2,result:JSON.stringify({artifact:7,oid:'old',stage:'passed'})})
