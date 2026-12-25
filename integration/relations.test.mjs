@@ -1,11 +1,15 @@
-import './blocking.test.mjs'
-import './human.test.mjs'
-import './progress.test.mjs'
+import {globSync} from 'node:fs'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {indexProject,matches,network,pathTo,treeRows} from '../web/relations.ts'
 import {drawNetwork,drawTree,overlayLinks} from '../web/layout.ts'
 import {example} from '../web/example.ts'
+
+// Existing offline images invoke this file directly. Keep a single suite
+// entry point so they also pick up new regression files.
+for(const file of globSync('*.test.mjs',{cwd:import.meta.dirname}).sort()){
+  if(file!=='relations.test.mjs')await import('./'+file)
+}
 
 const data=indexProject(example)
 const ids=nodes=>nodes.map(n=>n.id)
@@ -85,4 +89,14 @@ test('collapsed cross-goal endpoints keep identity and point to the visible ance
       assert.ok(vertical ? y===root.y+root.height+3 : x===root.x+root.width+3)
     }
   }
+})
+
+test('a dependency spanning three ranks routes around the middle card',()=>{
+ for(const vertical of [false,true]){
+  const tree=drawTree(treeRows(data,new Set()).rows,vertical)
+  const [wire]=overlayLinks(tree,[{consumer_id:1,provider_id:4}],vertical)
+  assert.deepEqual(pair(wire),[1,4])
+  assert.doesNotMatch(wire.path,/NaN|Infinity/)
+  assert.ok(wire.path.length>0)
+ }
 })

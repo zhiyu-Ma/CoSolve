@@ -14,9 +14,11 @@ const s={user:'负责人',me:1,project,projects:[project],issues:[task],server_t
  members:[{id:1,name:'负责人',kind:'human',enabled:1},{id:2,name:'开发助手',kind:'agent',enabled:1}],
  notes:[],requests:[],runs:[run],events:[],selections:[],snapshots:[],environments:[],permissions:[],deps:[],
  grants:[],applications:[],workspaces:[],subscriptions:[],deliveries:[],revisions:[]}
+const coverage=process.argv.includes('--merge-coverage') ? await (await import('./desktop-coverage.mjs')).desktopCoverage(true) : null
 const browser=await chromium.launch(process.platform==='win32'?{channel:'msedge'}:{})
 try{
  const p=await browser.newPage({viewport:{width:1440,height:910},serviceWorkers:'block'})
+ if(coverage)await coverage.start(p)
  p.setDefaultTimeout(30000)
  const calls=[],errors=[]
  p.on('pageerror',e=>errors.push(e.message))
@@ -76,5 +78,6 @@ try{
  await p.getByRole('dialog').waitFor({state:'hidden'})
  assert.deepEqual(calls,['README.md','README.md'])
  assert.deepEqual(errors,[])
+ if(coverage)await coverage.finish(p)
  console.log('PASS automatic progress, timeline, previous delivery, escaped document text, zero writes')
 }finally{await browser.close()}

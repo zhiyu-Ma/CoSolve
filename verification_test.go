@@ -2,6 +2,7 @@ package main
 
 import (
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -78,5 +79,34 @@ func TestCheckLimits(t *testing.T) {
 		if strings.Contains(command, arg) {
 			t.Fatal("unnecessary input", arg)
 		}
+	}
+}
+
+func TestOfflineCheckUsesSealedArchive(t *testing.T) {
+	s, _ := collaborationRepo(t)
+	work := s.work(s.one("select folder from workspace where issue=1").s("folder"))
+	oid := commitFile(work, "sealed")
+	s.do("save_note", 1, Row{"kind": "artifact", "key": "code", "body": "待复验", "git": 1, "evidence": oid})
+	commitFile(work, "changed")
+	// The test runner consumes a real Git tar stream but never runs its contents.
+	dir := t.TempDir()
+	check(os.WriteFile(filepath.Join(dir, "docker"), []byte(`#!/bin/sh
+set -eu
+[ "$1" = run ]
+tar -xOf - design.txt
+exit "$TEST_EXIT"
+`), 0700))
+	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+	for _, tc := range []struct{ code, stage string }{{"0", "passed"}, {"1", "failed"}, {"125", "interrupted"}} {
+		t.Setenv("TEST_EXIT", tc.code)
+		var tail checkTail
+		stage, reason := s.offlineCheck(1, oid, "fixture", "check", &tail)
+		if stage != tc.stage || string(tail) != "sealed\n" {
+			t.Fatalf("exit %s: %s %s %q", tc.code, stage, reason, tail)
+		}
+	}
+	var tail checkTail
+	if stage, _ := s.offlineCheck(1, strings.Repeat("0", 40), "fixture", "check", &tail); stage != "interrupted" || len(tail) > 0 {
+		t.Fatal("missing snapshot must not reach the runner")
 	}
 }

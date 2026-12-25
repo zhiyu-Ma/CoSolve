@@ -9,6 +9,7 @@ import {randomUUID,randomBytes} from 'node:crypto'
 import {strict as assert} from 'node:assert'
 import net from 'node:net'
 import {once} from 'node:events'
+const coverage=process.argv.includes('--merge-coverage') ? await (await import('./desktop-coverage.mjs')).desktopCoverage(true) : null
 const dir=mkdtempSync(join(tmpdir(),'cosolve-browser-'))
 const binary=process.env.COLLAB_BIN||resolve('collab')
 const portServer=net.createServer()
@@ -42,6 +43,7 @@ try{
  const errors=[]
  async function login(name){
   const p=await browser.newPage({viewport:{width:1360,height:920}})
+  if(coverage)await coverage.start(p)
   p.setDefaultTimeout(90000)
   p.on('pageerror',e=>errors.push(e.message))
   await p.goto(url)
@@ -69,7 +71,7 @@ try{
   const version=state.issues?.find(i=>i.id===issue)?.version||0
   return api(p,'do',{project:1,command:randomUUID(),action,issue,version,reason:'核对回放证据',...params})
  }
- const reload=async p=>{await p.reload();await p.locator('header').waitFor()}
+ const reload=async p=>{await (coverage?coverage.reload(p):p.reload());await p.locator('header').waitFor()}
  const cancel=p=>click(p,'取消')
  const confirm=async p=>{await p.locator('dialog .primary').click();await p.locator('dialog').waitFor({state:'hidden'})}
  await shot(a,'00-empty')
@@ -713,7 +715,7 @@ try{
  console.log('PASS adopted version switch, previous receipt and separate scoped authorization')
  await a.setViewportSize({width:1360,height:920})
  console.log('PASS exact review, moved and unavailable ref, 390px, access, project and revision isolation')
- await verifyGraphs({a,b,api,url,shot,confirm})
+ await verifyGraphs({a,b,api,url,shot,confirm,reload})
  await verifyDelegation({a,url,act,api,shot})
  const root=(await act(a,'goal',0,{title:'协作任务总览',criteria:'验证末项',person:1,decision:1})).issue
  let last
@@ -910,6 +912,7 @@ try{
  console.log('PASS simulated original issue delegation, lost workspace/start replies and elapsed time')
  }
  assert.deepEqual(errors,[])
+ if(coverage)await coverage.finish(a,b)
  console.log('PASS browser, two isolated sessions, narrow viewport, invite, adoption, project isolation')
 }catch(error){
  console.error('Browser fixture failed',error)

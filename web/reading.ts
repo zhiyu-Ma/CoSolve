@@ -1,5 +1,5 @@
-import {type Item,recent,find,covers} from './model'
-import {handoffStage,publication} from './stage'
+import {type Item,recent,find,covers} from './model.ts'
+import {handoffStage,publication} from './stage.ts'
 
 // Quote verbatim. Only drop a technical suffix at a sentence or line boundary.
 const technical=/[{}`]|(?:^|\s)[$>#]|#\d|\b(?:git|sha\w*|diff|commit|refs|head|npm|node|python\d*|go test|cosolve-check|json|v\d+|[a-f\d]{7,64})\b|\w+_\w+|[\w-]+\.[a-z]{1,10}\b|\/[\w.-]+\/|--\w|分支|提交号|命令|代码差异|日志|复验通过|文件树|版本号|基线|构建|事件号|第\s*\d+\s*版|测试全过|测试通过|回归通过|通过全部测试|[a-z]+:\/\/|\b(?:PASS|FAIL|stderr|stdout|docker|curl|make|pytest|pnpm|yarn)\b/i

@@ -50,6 +50,7 @@ await once(sock,'listening')
 const addr='127.0.0.1:'+sock.address().port
 await new Promise(resolve=>sock.close(resolve))
 const url='http://'+addr
+const reportCoverage=desktop&&revision==='--coverage' ? await (await import('./desktop-coverage.mjs')).desktopCoverage() : null
 const service=spawn(bin,[...args,'-listen',addr],{cwd:temp,env,windowsHide:true,stdio:'inherit'})
 let browser,page
 try{
@@ -63,6 +64,8 @@ try{
  assert(healthy,'Test service did not report its expected version')
  browser=await chromium.launch({headless:true,executablePath,timeout:120000})
  page=await browser.newPage({viewport:{width:1440,height:970}})
+ if(reportCoverage)await reportCoverage.start(page)
+ const reload=()=>reportCoverage?reportCoverage.reload(page):page.reload()
  page.setDefaultTimeout(60000)
  const failures=[]
  page.on('pageerror',e=>failures.push(e.message))
@@ -93,7 +96,7 @@ try{
  }
  const home=async()=>{
    await page.goto(url+'/#1/0/0/0/0')
-   await page.reload()
+   await reload()
    await page.locator('main .priority').waitFor()
  }
  const badge=async n=>{
@@ -203,7 +206,7 @@ try{
  await page.locator('dialog').waitFor({state:'hidden'})
  await badge(1)
  await page.goto(stale)
- await page.reload()
+ await reload()
  await page.locator('.expired').waitFor()
  assert.equal(await page.getByRole('button',{name:'确认采用',exact:true}).count(),0)
  const after=await state()
@@ -222,7 +225,7 @@ try{
    const edge=(from,to)=>page.locator('.wire.dependency[data-consumer="'+from+'"][data-provider="'+to+'"]')
    const loadGraph=async(id,all=false)=>{
      await page.goto(url+'/#1/4/'+id+'/'+Number(all)+'/0')
-     await page.reload()
+     await reload()
      await node(id).waitFor()
      assert.equal(await node(id).getAttribute('aria-pressed'),'true')
      assert.equal(await page.locator('.map-node').count(),(await state()).issues.length)
@@ -293,7 +296,7 @@ try{
  if(desktop){
    const target=(await act('goal',0,{title:'支持接入各种 IM',criteria:'在测试租户完成收发并核对身份。',person:1})).issue
    await page.goto(url+'/#1/1/'+target+'/0/0')
-   await page.reload()
+   await reload()
    const button=name=>page.getByRole('button',{name,exact:true})
    await button('拆解目标').click()
    await page.getByLabel('首批渠道或对象').fill('飞书、企业微信')
@@ -354,7 +357,7 @@ try{
      return r.fulfill({status:409,json:{error:'演练在准备环境前结束'}})
    })
    await page.goto(url+'/#1/1/'+chosen.id+'/0/0')
-   await page.reload()
+   await reload()
    await button('委派开发').click()
    await page.locator('.dev-dialog').getByText('转交此项',{exact:true}).waitFor()
    await shot('handoff')
@@ -369,6 +372,7 @@ try{
    console.log('PASS assigned existing plan item, no nested duplicates, dependency ids retained, stopped before workspace')
  }
  assert.deepEqual(failures,[])
+ if(reportCoverage)await reportCoverage.finish(page)
  console.log('PASS mixed human and technical text, no repeated history, search by prior evidence, context and terminated issue')
  console.log('PASS two users, stale conclusion + decision = two tasks, no side effects, recheck removes only its own task, closed link read-only')
 } catch(e){

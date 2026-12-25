@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {dependencyStatus} from '../web/relations.ts'
+import {dependencyStatus,indexProject,progressAction,providerOptions} from '../web/relations.ts'
 
 const a = {id:1, owner_id:4, state:'active', project_id:7}
 const b = {...a, id:2, definition_rev:2}
@@ -41,4 +41,14 @@ test('明确阻塞仅限指定方向和对端，保留依据',()=>{
   assert.equal(read(1,2).reason,'等待验收结果')
   assert.equal(read(1,3).kind,'pending')
   assert.equal(read(2,1).kind,'pending')
+})
+
+test('only the active consumer owner can report or update this edge',()=>{
+ const model=indexProject(base)
+ assert.deepEqual(providerOptions(model,model.byId.get(1)),[])
+ assert.deepEqual(providerOptions(model,model.byId.get(2)).map(n=>n.id),[1])
+ assert.equal(progressAction(model,4,1,2),'更新进展')
+ assert.equal(progressAction(model,5,1,2),'')
+ assert.equal(progressAction(model,4,2,1),'')
+ assert.equal(progressAction(indexProject({...base,events:[link]}),4,1,2),'报告阻塞')
 })

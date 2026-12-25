@@ -61,6 +61,21 @@ make test-release
 
 GitHub Actions 的 Check 并行运行应用和发行包两组检查。应用组覆盖进展与关系图、数据库、Go 竞态检测、桌面和端到端场景。浏览器失败时保留测试截图 5 天。发行组以 Linux 普通账号运行，`make test-release` 可在相同条件下重现打包、校验、双人登录和故障恢复检查。故障测试使用临时 Git 仓库和模拟的容器命令，验证每一版成果必须单独复验后才能采用。
 
+### 复查覆盖率
+
+在 Linux 上运行 `make test`。Go 竞态测试会把其他包调用到的代码也计入覆盖率，语句覆盖率至少为 80%。查看 `.local/go-functions.txt` 中的函数明细，或用 `go tool cover -html=.local/go.cover` 查看未执行的代码。前端单测沿用离线镜像的入口，自动加载 `integration` 下的其他 `*.test.mjs`。Node 对加载的 TypeScript 模块分别检查行、函数、分支，最低为 90%、85%、80%。部署脚本用独立的功能用例验证。
+
+浏览器另外统计 Vue 组件与 TypeScript 入口。安装 Chromium 后，在同一份源码上依次执行以下步骤。
+
+```bash
+make build
+node integration/attention.mjs --desktop --coverage
+SHOTS="$(mktemp -d)" npm run e2e -- --merge-coverage
+node integration/progress-browser.mjs --merge-coverage
+```
+
+第一步浏览器检查重建 `.local/desktop-lines.json`，后两步合并同一构建的结果并检查 80% 的下限。统计范围是生产包中能映射回项目源码的行。每行至少有一个映射点执行就计为命中，未加载的分包也在分母中。第三方库、样式和构建后没有映射的行不计入。源码映射只在内存中生成。浏览器数据与单测分开解读。
+
 ## 真实接入与随包样例
 
 按手册配置 test 引用与隔离账号。在**独立验收机**执行下列命令，使用真实模型会消耗该账号用量。服务端口须允许本机容器通过 host.docker.internal 访问。测试程序创建临时仓库并分配随机端口，请用入站规则限制可达范围。

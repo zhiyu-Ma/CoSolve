@@ -23,14 +23,18 @@ jobs:
           cache: npm
       - name: Frontend, schema and Go race tests
         run: make test build
+      - name: Backup and restore with the same build
+        run: python3 integration/restore.py ./collab ./collab
       - name: Install Chromium
         run: npx --no-install playwright install --with-deps --only-shell chromium
       - name: Desktop workflows
-        run: node integration/attention.mjs --desktop
+        run: node integration/attention.mjs --desktop --coverage
       - name: End-to-end collaboration
         env:
           SHOTS: ${{ runner.temp }}/cosolve-shots
-        run: npm run e2e
+        run: npm run e2e -- --merge-coverage
+      - name: Delegations and result previews
+        run: node integration/progress-browser.mjs --merge-coverage
       - name: Collect browser screenshots on failure
         if: failure()
         uses: actions/upload-artifact@v4

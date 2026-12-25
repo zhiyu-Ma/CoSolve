@@ -3,7 +3,7 @@ import {randomUUID} from 'node:crypto'
 
 // Run only in the disposable browser fixture. The same accounts have different
 // permissions here and in the original project.
-export async function verifyGraphs({a,b,api,url,shot,confirm}) {
+export async function verifyGraphs({a,b,api,url,shot,confirm,reload}) {
  const {project}=await api(a,'do',{command:randomUUID(),action:'project',name:'结算体验升级'})
  const state=p=>api(p,'state',{project})
  const act=async(p,action,issue=0,params={})=>{
@@ -70,7 +70,7 @@ export async function verifyGraphs({a,b,api,url,shot,confirm}) {
    assert.equal(await a.getByRole('button',{name:'确认复核'}).count(),0)
    const shared=await act(a,'send_feedback',side,{origin:focus,reason:'跨目标核对结算样本'})
    // The home visit above loaded this project before the new event. Refresh before freezing the unread batch.
-   await a.reload()
+   await reload(a)
    await a.locator(".clear").waitFor()
    const recap=a.locator('.recap')
    const locate=async id=>{
@@ -250,7 +250,7 @@ export async function verifyGraphs({a,b,api,url,shot,confirm}) {
    await selected(first).waitFor()
    assert.equal(await button('建立依赖').count(),0)
    await act(a,'resume',first)
-   await a.reload()
+   await reload(a)
    await area.locator('.provider-list button').first().click()
    assert.match(await a.locator('.link-preview').innerText(),/验证超时场景[\s\S]*提升支付稳定性/)
    await a.getByLabel('筛选提供方').fill('#'+side)
@@ -297,7 +297,7 @@ export async function verifyGraphs({a,b,api,url,shot,confirm}) {
        assert.equal(await hasEdge(),true)
      }
      await a.goto(path(focus))
-     await a.reload()
+     await reload(a)
      await selected(focus).waitFor()
      await button('建立依赖').click()
      await a.locator('dialog select').selectOption(String(dest))
@@ -356,7 +356,7 @@ export async function verifyGraphs({a,b,api,url,shot,confirm}) {
      await line.waitFor({state:'detached'})
      assert.equal(await hasEdge(),false)
      assert.equal((await state(a)).deps.length,3)
-     await a.reload()
+     await reload(a)
      await selected(focus).waitFor()
      await wire(focus,left).waitFor()
      assert.equal(await row.count(),0)
@@ -369,7 +369,7 @@ export async function verifyGraphs({a,b,api,url,shot,confirm}) {
      await depend(a,first,two,'完成时刻')
      await depend(b,two,one,'核对截止时间')
      await a.goto(path(first,1))
-     await a.reload()
+     await reload(a)
      await selected(first).waitFor()
      await fit()
      await verifyPaths()

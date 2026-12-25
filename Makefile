@@ -6,9 +6,13 @@ web:
 build: web
 	go build -trimpath -ldflags "-X main.version=$(VERSION)" -o collab .
 test: web
-	node --experimental-strip-types --test integration/relations.test.mjs
+	npm test
 	python3 checks/schema.py
-	go test -race -v ./...
+	python3 -m unittest integration.deploy_test
+	mkdir -p .local
+	go test -race -v -coverpkg=./... -coverprofile=.local/go.cover ./...
+	go tool cover -func=.local/go.cover > .local/go-functions.txt
+	awk '/^total:/ {print; ok = ($$3 + 0 >= 80)} END {exit !ok}' .local/go-functions.txt
 test-e2e: build
 	npm run e2e
 test-live: build
