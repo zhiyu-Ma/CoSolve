@@ -96,7 +96,7 @@ set -eu
 tar -xOf - design.txt
 exit "$TEST_EXIT"
 `), 0700))
-	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+	fixtureDockerPath(t, dir, true)
 	for _, tc := range []struct{ code, stage string }{{"0", "passed"}, {"1", "failed"}, {"125", "interrupted"}} {
 		t.Setenv("TEST_EXIT", tc.code)
 		var tail checkTail

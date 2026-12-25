@@ -216,6 +216,7 @@ func (x *Action) decide() {
 			artifact := d.n("artifact")
 			if x.op == "adopt" {
 				x.verified(artifact)
+				x.confirmGoal(r)
 				x.closeEarlier(r.n("id"))
 			}
 			x.exec("insert into selection values(?,?,?,?)", x.p, artifact, x.op, x.event)

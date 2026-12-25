@@ -19,12 +19,23 @@ test('closing statement belongs to a single delivery from the same run',()=>{
  assert.equal(resultWrapUp(s,note),undefined)
  s.events.push(end)
  s.notes[7].kind='detail'
- assert.deepEqual(resultWrapUp(s,note),{conclusion:'已完成。',details:[s.notes[7]]})
+ assert.deepEqual(resultWrapUp(s,note),{conclusion:'已完成。',details:[s.notes[7]],overview:undefined})
  assert.equal(resultWrapUp(s,s.notes[1]),undefined)
  assert.equal(resultWrapUp(s,{...note,event_id:99}),undefined)
  s.notes.push({...note,id:13,event_id:13})
  s.events.push({...end,id:13,kind:'save_note'})
  assert.equal(resultWrapUp(s,note),undefined)
+})
+test('a late overview and untested scope stay with this delivery',()=>{
+ const s=fixture(), note=s.notes[6]
+ s.notes[7].body='可以打开随包指南。尚未应用到项目。'
+ s.events.push({id:9,issue_id:2,run_id:2,actor_id:2,kind:'resolve',reason:'普通账号登录未测。'})
+ const d=decision(s,note)
+ assert.equal(d.overview.id,8)
+ assert.match(d.text,/随包指南/)
+ assert.match(d.warning,/普通账号登录未测/)
+ assert.ok(d.more)
+ assert.ok(d.warnings.includes('未连接真实租户。'))
 })
 test('summary reads the right run, includes the last limitation, and cannot inherit a different check',()=>{
  const s=fixture()

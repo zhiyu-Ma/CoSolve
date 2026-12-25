@@ -107,7 +107,7 @@ try{
  }
  const text=()=>page.locator('main').innerText()
  const knowledge=async()=>{
-   await page.locator('header nav button').nth(1).click()
+   await page.getByRole('button',{name:'关系图',exact:true}).click()
    await page.getByRole('button',{name:'查找依据'}).click()
    await page.getByLabel('搜索依据').waitFor()
  }
@@ -147,7 +147,7 @@ try{
  assert.equal(when.requests.filter(q=>q.stage==='open').length,1)
  await home()
  await badge(2)
- assert.equal(await page.locator('header nav button').count(),2)
+ assert.equal(await page.locator('header nav button').count(),3)
  assert.doesNotMatch(await text(),/收到，谢谢|Q-6280|撤回依据|npm test/)
  assert.match(await text(),/拟开放最近七天/)
  await shot('personal')

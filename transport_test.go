@@ -6,7 +6,9 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -131,10 +133,64 @@ func TestAgentToolTransport(t *testing.T) {
 	send("{}", 401)
 }
 
+// Windows cannot execute the extensionless shell fixtures directly. Reuse
+// this test binary as a launcher only in the fixture's temporary directory.
+func TestMain(m *testing.M) {
+	exe, _ := os.Executable()
+	if runtime.GOOS == "windows" && filepath.Base(exe) == "docker.exe" && os.Getenv("COSOLVE_TEST_SH") != "" {
+		shell := os.Getenv("COSOLVE_TEST_SH")
+		script := filepath.Join(filepath.Dir(exe), "docker")
+		cmd := exec.Command(shell, append([]string{script}, os.Args[1:]...)...)
+		cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
+		if err := cmd.Run(); err != nil {
+			if e, ok := err.(*exec.ExitError); ok {
+				os.Exit(e.ExitCode())
+			}
+			panic(err)
+		}
+		os.Exit(0)
+	}
+	os.Exit(m.Run())
+}
+
+func fixtureDockerPath(t *testing.T, dir string, keepPath bool) {
+	t.Helper()
+	if runtime.GOOS == "windows" {
+		shell, err := exec.LookPath("sh.exe")
+		if err != nil {
+			git, err := exec.LookPath("git.exe")
+			if err != nil {
+				t.Fatal(err)
+			}
+			shell = filepath.Join(filepath.Dir(git), "..", "usr", "bin", "sh.exe")
+			if _, err := os.Stat(shell); err != nil {
+				t.Fatal(err)
+			}
+		}
+		t.Setenv("COSOLVE_TEST_SH", shell)
+		exe, err := os.Executable()
+		if err != nil {
+			t.Fatal(err)
+		}
+		b, err := os.ReadFile(exe)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "docker.exe"), b, 0700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	path := dir
+	if keepPath {
+		path += string(os.PathListSeparator) + os.Getenv("PATH")
+	}
+	t.Setenv("PATH", path)
+}
+
 // Stand in for the Docker CLI on PATH. Only the JSON stream crosses the pipe.
 func TestAgentProtocol(t *testing.T) {
 	dir := t.TempDir()
-	t.Setenv("PATH", dir)
+	fixtureDockerPath(t, dir, false)
 	script := `#!/bin/sh
 set -eu
 request(){
@@ -213,7 +269,7 @@ echo '{"id":4,"result":{}}'`, "failed", 3},
 			run := s.one("select * from run")
 			dir := t.TempDir()
 			check(os.WriteFile(filepath.Join(dir, "docker"), []byte("#!/bin/sh\nif [ \"$1\" = ps ]; then exit 0; fi\n"+tc.script+"\n"), 0700))
-			t.Setenv("PATH", dir)
+			fixtureDockerPath(t, dir, false)
 			s.launch(run)
 			finished := s.one("select * from run")
 			s.assert(finished.s("phase") == tc.phase && finished.n("ended_at") > 0, "run ended")

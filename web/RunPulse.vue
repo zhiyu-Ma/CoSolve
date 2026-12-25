@@ -37,6 +37,13 @@ const message=computed(()=>{
  if(['failed','unknown'].includes(r.phase))return r.phase==='failed'?'这次运行未正常完成。请在活动记录核对原因。':'暂时无法确认助手是否还在运行，请先核查，不要重复启动。'
  return info.value.report||info.value.overview?.body||info.value.results[0]?.body||(active.value?'助手已连接，等待第一条进展说明。':'本次没有留下进展说明。')
 })
+// A timeline of recorded events, never an estimate of how much work remains.
+const milestones=computed(()=>{
+ const rows=info.value.rows
+ const report=rows.find(row=>row.title==='进展')
+ const delivery=rows.filter(row=>row.title==='已交付结果').at(-1)
+ return rows.filter((row,k)=>k===0||row===report||row===delivery||!!run.value.ended_at&&k===rows.length-1)
+})
 const time=(n:number)=>new Date(n*1000).toLocaleTimeString('zh-CN',{hour12:false})
 </script>
 <template>
@@ -49,6 +56,11 @@ const time=(n:number)=>new Date(n*1000).toLocaleTimeString('zh-CN',{hour12:false
   </select>
  </div>
  <h3 v-if="home">{{issue.title}}</h3>
+ <ol v-if="home&&milestones.length>1" class="moments" aria-label="本次关键进展">
+  <li v-for="(row,k) in milestones" :key="k"><time :title="dt(row.time)">{{time(row.time)}}</time>
+   <span>{{row.title==='进展'?'首次汇报':row.title==='已交付结果'?'提交结果':k&&k===milestones.length-1&&row.title==='已交付'?'运行结束':row.title}}</span>
+  </li>
+ </ol>
  <p class="pulse-message">{{message}}</p>
  <small v-if="active" :title="dt(info.lastAt)">{{starting?'提交于':'最近活动'}} {{time(info.lastAt)}}<template v-if="info.activity"> · {{info.activity}}</template><template v-if="!starting&&age>=60"> · 已有 {{elapsed(age)}} 没有新记录</template></small>
  <small v-else>{{dt(run.ended_at)}} 结束</small>
@@ -83,6 +95,13 @@ li:last-child{border-color:transparent;padding-bottom:0}
 li:before{content:'';position:absolute;left:-5px;top:6px;width:8px;height:8px;border-radius:50%;background:#b0c1e5}
 li:last-child:before{background:var(--accent);box-shadow:0 0 0 4px var(--wash)}
 li p{grid-column:2;margin:4px 0 0;color:#475971;white-space:pre-line}
+.moments{display:flex;margin:17px 0;padding:13px 20px 11px;background:linear-gradient(108deg,#f2f5ff,#eff9f9);border-radius:14px;overflow:auto}
+.moments li{display:flex;flex-direction:column;gap:3px;min-width:76px;padding:0;flex:1;border:0;font-size:13px;color:#475470}
+.moments li:before{position:relative;left:0;top:0;background:#6d6ae9;margin:4px 0 7px;box-shadow:0 0 0 4px #756cf51a}
+.moments li:not(:last-child):after{position:absolute;content:"";height:2px;background:#bdc6f4;top:7px;left:13px;right:5px}
+.moments time{color:#273557;font-weight:600;letter-spacing:.3px}
+.moments li:last-child{flex:0 0 80px}
+.moments li:last-child:before{background:var(--accent);box-shadow:0 0 0 4px var(--wash)}
 .compact{padding:10px 12px;margin:8px 0;background:#f8faff}.compact .pulse-message{font-size:14px;max-height:5em}
 @media(max-width:660px){.pulse{padding:12px}li p{grid-column:1/3}.pulse-head select{margin:0}}
 </style>

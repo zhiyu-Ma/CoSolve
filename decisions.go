@@ -72,12 +72,40 @@ func (x *Action) closeEarlier(current int64) {
 	require(json.Unmarshal([]byte(jsonText(x.c["closeEarlier"])), &ids) == nil && len(ids) <= 100, "请重新选择旧成果")
 	for _, id := range ids {
 		require(id > 0 && id < current && x.has(`select 1 from pending_request where id=? and issue_id=? and project_id=? and kind='adoption' and recipient_id=?`, id, x.id, x.p, x.me), "旧成果状态已变化，请重新核对")
-		y := *x
-		y.op = "decline_result"
-		y.c = Row{"action": y.op, "request": id, "reason": "采用新版时明确选择不再采用此版", "command": token(), "batch": x.event}
-		y.res = Row{}
-		y.event, _ = x.record(x.p, x.me, 0, x.origin, x.id, y.c)
-		y.decide()
-		x.finish(y.event, y.res)
+		x.recordChoice("decline_result", id, "采用新版时明确选择不再采用此版")
 	}
+}
+
+// The optional goal judgment must refer to the same version of the goal
+// and the same delivery. Keep a separate human decision in the audit trail.
+func (x *Action) confirmGoal(r Row) {
+	if x.c["confirmGoal"] == nil {
+		return
+	}
+	id := x.c.n("confirmGoal")
+	require(x.run == 0 && x.has(`select 1 from pending_request q
+ join issue i on i.id=q.issue_id
+ join activity done on done.id=q.source_event_id
+ join activity delivered on delivered.id=?
+ where q.id=? and q.project_id=? and q.issue_id=? and q.recipient_id=?
+ and q.kind='evaluation' and i.parent_id is null and i.state='resolved'
+ and i.resolved_rev=i.definition_rev and json_extract(q.details,'$.revision')=i.definition_rev
+ and done.kind='resolve' and done.id>delivered.id and done.actor_id=delivered.actor_id
+ and done.run_id is delivered.run_id
+ and not exists(select 1 from note n where n.issue_id=q.issue_id and n.kind='artifact' and n.event_id>delivered.id)
+ and not exists(select 1 from activity a where a.issue_id=q.issue_id and a.kind in ('assign','reopen','redefine') and a.id between delivered.id and done.id)
+ and not exists(select 1 from activity a where a.issue_id=q.issue_id and a.kind in ('resolve','reopen','confirm_resolution') and a.id>done.id)
+ and (select count(*) from request t where t.issue_id=q.issue_id and t.kind='adoption' and t.stage in ('open','processing'))=1`,
+		r.n("source_event_id"), id, x.p, x.id, x.me), "目标或交付已变化，请分别核对")
+	x.recordChoice("evaluate", id, "确认本次交付达到目标要求")
+}
+
+func (x *Action) recordChoice(op string, id int64, reason string) {
+	y := *x
+	y.op = op
+	y.c = Row{"action": op, "request": id, "reason": reason, "command": token(), "batch": x.event}
+	y.res = Row{}
+	y.event, _ = x.record(x.p, x.me, 0, x.origin, x.id, y.c)
+	y.decide()
+	x.finish(y.event, y.res)
 }

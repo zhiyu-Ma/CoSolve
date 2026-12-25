@@ -264,7 +264,7 @@ test('变化在图中定位，历史阻塞与当前状态分开，查看原文�
   await open(4,1)
   const rail=p.locator('.change-rail'),past=p.locator('.past-change')
   await rail.waitFor()
-  assert.equal(await p.locator('header nav button').count(),2)
+  assert.equal(await p.locator('header nav button').count(),3)
   await button(rail,'当前任务').click()
   await rail.getByText('暂无可展示的变化').waitFor()
   await button(rail,'全项目').click()

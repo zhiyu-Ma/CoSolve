@@ -43,6 +43,9 @@ try{
   if(process.env.SHOTS){mkdirSync(process.env.SHOTS,{recursive:true});await p.screenshot({path:resolve(process.env.SHOTS,name+'.png')})}
  }
  await p.goto(origin+'/#1/0/0/0/0')
+ await p.getByText('暂无待办',{exact:true}).waitFor()
+ assert.equal(await pulse.count(),0)
+ await button('我的委派').click()
  await pulse.getByText('等待启动',{exact:true}).waitFor()
  assert.equal(await p.locator('header nav em').count(),0)
  assert.match(await pulse.innerText(),/无需重复委派/)
@@ -95,6 +98,27 @@ try{
  await p.keyboard.press('Escape')
  await p.getByRole('dialog').waitFor({state:'hidden'})
  assert.deepEqual(calls,['README.md','README.md'])
+ // A resolved root can be evaluated separately, or explicitly alongside
+ // its single matching delivery. Browsing and cancelling must stay read-only.
+ task.state='resolved'
+ task.resolved_rev=1
+ s.runs.pop()
+ const request={project_id:1,issue_id:1,stage:'open',recipient_id:1,actor_id:2}
+ s.requests.push({...request,id:7,kind:'adoption',source_event_id:2,details:'{"artifact":40}'},
+   {...request,id:8,kind:'evaluation',source_event_id:4,details:'{"revision":1}'})
+ await p.goto(origin+'/#1/0/0/0/0')
+ await p.reload()
+ await p.locator('.decision').filter({hasText:'是否采用这一版'}).waitFor()
+ assert.equal(await pulse.count(),0)
+ assert.match(await p.locator('.decision').innerText(),/外部接入未测/)
+ await button('确认采用').click()
+ const goal=p.getByLabel('同时确认目标已达成')
+ assert.equal(await goal.isChecked(),false)
+ await goal.check()
+ await button('确认采用并验收目标').waitFor()
+ await button('取消').click()
+ await p.getByLabel('切换待办').selectOption('8')
+ await button('提交评价').waitFor()
  assert.deepEqual(errors,[])
  if(coverage)await coverage.finish(p)
  console.log('PASS automatic progress, timeline, previous delivery, escaped document text, zero writes')

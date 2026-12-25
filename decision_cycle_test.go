@@ -37,6 +37,43 @@ func TestHumanHandoffAndGroupedChoice(t *testing.T) {
 	s.assert(s.one("select count(*) n from selection").n("n") == 2 && s.one("select * from pending_request").n("id") == proposals[1], "only explicitly chosen older version declined")
 }
 
+func TestExplicitGoalAcceptance(t *testing.T) {
+	for _, mode := range []string{"confirm", "separate", "stale", "wrong", "multiple"} {
+		t.Run(mode, func(t *testing.T) {
+			s := setup(t)
+			note := Row{"kind": "artifact", "evidence": "test", "key": "proposal", "body": "已交付"}
+			r := s.do("save_note", 1, note)
+			if mode == "multiple" {
+				s.do("save_note", 1, Row{"kind": "artifact", "evidence": "test", "key": "more", "body": "另一版"})
+			}
+			q := s.do("resolve", 1, nil).n("request")
+			s.assert(q > 0, "goal evaluation")
+			args := Row{"request": r.n("request"), "confirmGoal": q}
+			switch mode {
+			case "separate":
+				delete(args, "confirmGoal")
+				s.do("adopt", 1, args)
+				s.assert(s.one("select id from pending_request where id=?", q) != nil, "evaluation remains open")
+				return
+			case "stale":
+				s.do("reopen", 1, nil)
+			case "wrong":
+				args["confirmGoal"] = r.n("request")
+			case "confirm":
+				cmd := s.req("adopt", 1, args)
+				s.command(Identity{User: "lead"}, cmd)
+				s.command(Identity{User: "lead"}, cmd)
+				s.assert(s.one("select count(*) n from request where stage='closed'").n("n") == 2, "both closed")
+				s.assert(s.one("select count(*) n from activity where kind in ('adopt','evaluate') and actor_id=1").n("n") == 2, "separate decisions")
+				s.assert(s.one("select * from access_grant") == nil && s.one("select * from apply_operation") == nil, "no permission or write")
+				return
+			}
+			s.deny("adopt", 1, args)
+			s.assert(s.one("select * from selection") == nil, "invalid pair must roll back")
+		})
+	}
+}
+
 func TestCheckExit(t *testing.T) {
 	for code, want := range map[int]string{1: "failed", 124: "interrupted", 125: "interrupted", 137: "interrupted"} {
 		if stage, reason := checkExit(code); stage != want || reason == "" {

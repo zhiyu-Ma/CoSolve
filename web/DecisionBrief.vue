@@ -14,7 +14,7 @@ const sources=computed(()=>handoffsFor(p.state,p.note))
    <span v-if="d.verification" :class="d.check?.stage">{{d.verification}}</span>
    <span v-if="d.warning||d.more" class="limited">使用限制</span>
   </div>
-  <p v-if="d.warning||d.more" class="limits">{{d.warning}}<strong v-if="d.more"> 另有条件，决定前请展开核对。</strong></p>
+  <p v-if="d.warning||d.more" class="limits">{{d.warning}}<strong v-if="d.more"> 更多条件见下方验证依据。</strong></p>
   <details v-if="sources.length">
    <summary>项目内交接 · {{sources.length}} 份，{{sources.filter(s=>!s.included).length}} 份未确认纳入</summary>
    <p>按本次候选的领取记录和提交历史核对。未确认的版本仍保留在原问题中。</p>

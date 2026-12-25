@@ -104,7 +104,7 @@ try{
    await click(p,'版本回放')
  }
  const nav=async p=>{
-   assert.deepEqual(await p.locator('header nav button').evaluateAll(els=>els.map(e=>e.textContent.replace(/\d/g,'').trim())),['待我处理','关系图'])
+   assert.deepEqual(await p.locator('header nav button').evaluateAll(els=>els.map(e=>e.textContent.replace(/\d/g,'').trim())),['待我处理','我的委派','关系图'])
    assert.equal(await p.locator('.modes,aside').count(),0)
    assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
  }
@@ -131,7 +131,7 @@ try{
  assert.equal((await api(a,'state')).issues[0].state,'active')
  const b=await login('周然')
  await b.locator('.decision').waitFor()
- assert.doesNotMatch(await b.locator('.priority').innerText(),/成果取舍/)
+ assert.doesNotMatch(await b.locator('.priority').innerText(),/是否采用这一版/)
  await shot(b,'01-invite')
  await click(b,'接受负责')
  await b.locator('dialog textarea').fill('由我负责长上下文的隔离回放')
@@ -282,7 +282,7 @@ try{
  await act(a,'report_progress',1,{next:Math.floor(Date.now()/1000)+2})
  await process('上层取舍','提交评价','12-escalation')
  await act(a,'resolve',1)
- await process('根问题评价','提交评价','13-evaluation')
+ await process('目标达到了吗','提交评价','13-evaluation')
  // Keep the accelerated reminder clock scoped to the preceding scenario.
  // A slow checkout must not create new reminders that take focus in the map.
  await act(a,'settings',0,{seconds:normalFeedback})
@@ -372,7 +372,7 @@ try{
  await act(a,'decline_result',2,{request:earlier.request,reason:'保留新版本供审核'})
  await a.setViewportSize({width:1360,height:920})
  await goal(a)
- await desktop.locator('.my-request').filter({hasText:'成果取舍'}).click()
+ await desktop.locator('.my-request').filter({hasText:'是否采用这一版'}).click()
  await a.waitForURL(url+'/#1/0/2/0/'+result.request)
  await reload(a)
  await a.setViewportSize({width:1440,height:970})

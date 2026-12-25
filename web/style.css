@@ -275,3 +275,61 @@ header nav button,.inbox button,.layout .actions button{min-height:42px;font-siz
 .insight>details>summary,.local-map>summary,.readings>summary{min-height:42px;padding:9px 0}
 .insight>details>summary{font-size:14px;color:var(--muted)}
 .readings .insight{padding:12px 0 6px}
+
+/* Desktop workspace. Keep status and actions on separate routes. */
+:root{--blue:#5046de;--soft:#eeefff;--muted:#596a88;--line:#e2e7f2}
+.shell{min-height:100dvh;background:radial-gradient(ellipse at 10% 0,#e5eaff85,transparent 48%),#f5f7fc}
+.shell>header{background:#fff;border-color:#e0e5f2}
+.top .mark,.shell .primary{background:linear-gradient(118deg,#6055f3,#4338c8);box-shadow:0 3px 9px #4133c529}
+.shell .primary:hover{background:#372ea9}
+.top nav{background:#f3f5fa;padding:4px;border-radius:14px}
+.top nav button{border-radius:11px;padding-inline:17px}
+.top nav .selected{color:#4337ca;background:white;box-shadow:0 2px 8px #24285814,0 0 0 1px #32406a09}
+.work-desk{width:min(94%,1120px);margin:30px auto 0;padding:0 0 30px;background:none;box-shadow:none;border:0;min-height:0}
+.layout .inbox{--inset:clamp(20px,3vw,40px);margin:30px auto;max-width:930px;padding:var(--inset);border-radius:22px;border:1px solid #e2e6f2;box-shadow:0 18px 60px #2c365d0a}
+.inbox .priority .desk-heading{position:relative;isolation:isolate;overflow:hidden;justify-content:space-between;border-radius:21px 21px 0 0;background:radial-gradient(ellipse at right top,#16648a,transparent 60%),linear-gradient(108deg,#141c3f,#302b71);margin:calc(-1 * var(--inset)) calc(-1 * var(--inset)) 26px;padding:22px var(--inset)}
+.desk-heading:before{content:"";position:absolute;inset:-180px -130px -250px 16%;z-index:-1;background:repeating-radial-gradient(ellipse at right bottom,transparent 0 15px,#7cebf42b 16px,transparent 17px 20px);transform:rotate(-13deg)}
+.inbox .desk-heading strong{color:white;letter-spacing:.5px;font-size:18px;display:flex;align-items:center;gap:12px}
+.desk-heading strong svg{color:#8bfff3;width:22px;height:22px}
+.inbox .priority select{max-width:min(100%,390px);padding:9px 14px;color:#252953;border:0}
+.inbox .heading h1{font-size:28px}
+.inbox .decision h3{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:8px 0 14px;font-size:14px}
+.inbox .decision h3 strong{font-size:17px;color:#493dc8}
+.goal-line{border-left:3px solid #8075ff;background:#f5f6ff;color:#394667;border-radius:0 10px 10px 0;padding:10px 16px;font-size:14px}
+.goal-line b{color:#554bc3;margin-right:14px}
+.inbox .decision>.buttons{gap:10px;margin:18px 0 22px}
+.inbox .decision>.buttons .primary{order:-1}
+.inbox .technical{padding-bottom:0}
+.also-confirm{background:#f2f3ff;border-radius:12px;padding:14px 16px}
+.also-confirm label{display:flex;gap:8px;align-items:center;margin:0;cursor:pointer}
+.also-confirm label input{margin:0;width:17px;height:17px;accent-color:var(--blue)}
+.also-confirm p{font-size:14px;margin:5px 0}
+.desk-empty{text-align:center;padding:60px 18px}
+.desk-empty>svg{width:60px;height:60px;color:#3b9a89;stroke-width:1.4;padding:12px;background:#e0f9f3;border-radius:20px;margin-bottom:20px}
+.desk-empty p{font-size:15px;color:#5a6e8b;margin:5px 0 24px}
+@media(max-width:1030px){.top nav button{padding-inline:9px}.top nav{margin-left:0}}
+@media(max-width:740px){.layout .inbox{--inset:16px;margin:12px auto}.top nav button{padding-inline:5px;font-size:13px}.inbox .priority .desk-heading{padding-block:13px;margin-bottom:14px}.inbox .heading h1{font-size:21px}.goal-line{padding:6px 9px}.inbox .decision>.buttons{gap:6px;margin:10px 0}.inbox .decision h3{margin:6px 0}.work-desk{margin-top:12px}}
+@media(max-width:650px){
+ .top nav{padding:2px;gap:2px}.top nav button{min-height:36px;flex:1;padding-inline:2px}
+ .top nav button svg{display:none}
+ .layout .inbox{--inset:12px;margin-block:6px}
+ .inbox .priority .desk-heading{display:flex;flex-wrap:nowrap;gap:8px;padding:10px 12px;margin-bottom:10px}
+ .inbox .priority .desk-heading strong{white-space:nowrap;font-size:14px;letter-spacing:0}
+ .inbox .priority .desk-heading strong svg{display:none}
+ .inbox .priority .desk-heading select{min-width:0;padding:6px;font-size:13px}
+ .inbox .heading h1{font-size:18px}
+ .inbox .decision h3{display:block;line-height:1.4;font-size:13px}
+ .inbox .decision h3 strong{font-size:14px}
+ .inbox .goal-line{margin:5px 0;max-height:4.4em;overflow:auto;font-size:13px;line-height:1.5}
+ .inbox .decision>small{display:block;line-height:1.45}
+ .inbox .decision>.buttons{margin-block:7px}
+}
+@media(min-width:900px){
+ .layout .inbox:has(.technical[open]){margin-top:16px;max-width:1024px}
+ .inbox:has(.technical[open]) .desk-heading{padding-block:12px;margin-bottom:14px}
+ .inbox:has(.technical[open]) .decision h3{margin:4px 0}
+ .inbox:has(.technical[open]) .goal-line{padding-block:5px;margin:4px 0}
+ .inbox:has(.technical[open]) .read-decision{margin:6px 0}
+ .inbox:has(.technical[open]) .decision>.buttons{margin:8px 0}
+ .inbox .technical[open]{padding-top:8px}
+}

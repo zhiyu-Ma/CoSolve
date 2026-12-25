@@ -21,7 +21,7 @@ import {Bot,ArrowRight,ChevronDown,Waypoints,ClipboardCheck,Inbox,Settings2,Laye
 import {applicationStep,covers,matchingGrants,writerFor,type Item,api,makeId,label,dt,parse,find,recent,permissions,forms,fields} from './model'
 import './style.css'
 const RelationView=defineAsyncComponent(()=>import('./RelationView.vue'))
-const nav=[{page:0,name:'待我处理',icon:Inbox},{page:4,name:'关系图',icon:Waypoints}]
+const nav=[{page:0,name:'待我处理',icon:Inbox},{page:5,name:'我的委派',icon:Activity},{page:4,name:'关系图',icon:Waypoints}]
 const tabs=['当前进展','说明与依据','活动记录','环境与订阅'],tabIcons=[Activity,BookOpen,History,FolderGit2]
 const page=ref(0),tab=ref(0),sel=ref(0),rid=ref(0),pid=ref(0),search=ref(''),busy=ref(false),loading=ref(true)
 const s=ref<Item>({}),auth=ref({user:'',password:''}),err=ref(''),msg=ref(''),op=ref(''),form=ref<Item>({}),hint=ref('')
@@ -46,7 +46,7 @@ const decisionGroups=computed(()=>{
    if(!sets.has(key))sets.set(key,[])
    sets.get(key)!.push(r)
  }
- return [...sets.values()]
+ return [...sets.values()].map(group=>group.sort((a,b)=>Number(a.kind==='evaluation')-Number(b.kind==='evaluation')))
 })
 const earlier=computed(()=>pending.value.filter(r=>r.kind==='adoption'&&r.issue_id===req.value?.issue_id&&r.id<req.value?.id))
 const batch=computed(()=>decisionGroups.value.find(g=>g.some(r=>r.id===req.value?.id))||[])
@@ -66,11 +66,11 @@ function seeResult(id:number){inspecting.value=id}
 watch([pid,()=>s.value.me],()=>{inspecting.value=0})
 const projectMenu=ref<HTMLDetailsElement>()
 const inspect=ref(false)
-const req=computed(()=>page.value===0?(rid.value?find(pending.value,rid.value):pending.value[0]):undefined)
+const req=computed(()=>page.value===0?(rid.value?find(pending.value,rid.value):decisionGroups.value[0]?.[0]):undefined)
 const expired=computed(()=>page.value===0&&!!rid.value&&!req.value)
 const previous=computed(()=>all('requests').find(r=>r.id===rid.value&&r.recipient_id===me.value))
 const requestLabel=(r:Item)=>({
- recheck:'复核旧结论',incident:'运行异常',continuation:r.follow?.title,adoption:'成果取舍'
+ recheck:'复核旧结论',incident:'运行异常',continuation:r.follow?.title,adoption:'是否采用这一版？',evaluation:'目标达到了吗？'
 } as Item)[r.kind]||label(r.kind)
 function option(r:Item){
  const n=r.follow?.note||artifact(r)
@@ -92,7 +92,7 @@ async function followDevelopment(id:number,run:number){
    await refresh()
    if(project!==pid.value||from!==location.hash||!issue(id))return
    goFromGraph(id,0)
-   if(run)msg.value='已委派。离开后可在「待我处理」查看进展。'
+   if(run)msg.value='已委派。可在「我的委派」查看进展。'
  }
  catch{err.value='已创建子问题 #'+id+'，请刷新核对。'}
 }
@@ -227,6 +227,16 @@ watch(()=>req.value?.id,id=>{
  if(page.value===0&&form.value.issue&&op.value)op.value=''
 })
 watch([pid,()=>i.value.id,()=>req.value?.id,rid,page],resetSelection,{immediate:true})
+const pairedGoal=computed(()=>{
+ if(!review.value||i.value.parent_id||i.value.state!=='resolved'||i.value.definition_rev!==i.value.resolved_rev)return
+ if(batch.value.filter(r=>r.kind==='adoption').length!==1)return
+ const events=related('events'),event=events.find(e=>e.id===review.value.event_id)
+ if(!event||related('notes').some(n=>n.kind==='artifact'&&n.event_id>event.id))return
+ const done=events.find(e=>['resolve','reopen','confirm_resolution'].includes(e.kind))
+ if(done?.kind!=='resolve'||done.id<=event.id||done.actor_id!==event.actor_id||done.run_id!==event.run_id)return
+ if(events.some(e=>e.id>event.id&&e.id<done.id&&['assign','reopen','redefine'].includes(e.kind)))return
+ return batch.value.find(r=>r.kind==='evaluation'&&r.source_event_id===done.id&&parse(r.details).revision===i.value.definition_rev)
+})
 const taskNote=computed(()=>req.value?.follow?.note||review.value||(req.value?.kind==='grant'&&artifact(req.value)))
 const summary=computed(()=>{
  const r=req.value!
@@ -244,7 +254,7 @@ function feedbackOn(id:number){
  window.addEventListener('hashchange',()=>nextTick(()=>{if(page.value===1&&i.value.id===id)show('send_feedback')}),{once:true})
 }
 const impact:Record<string,string>={
- invite:'接受后由你负责推进这个问题。',adoption:'取舍只记录选择，写入还需单独授权和应用。',grant:'授予后可在指定范围内执行操作。',reminder:'报告后更新反馈期限，问题仍需单独解决。',evaluation:'评价将记录对根问题的判断。',escalation:'你的判断会作为上层意见留档。'
+ invite:'接受后由你负责推进这个问题。',adoption:'采用后，后续工作以这版为候选。放弃会关闭这条待办，保留记录。',grant:'授予后可在指定范围内执行操作。',reminder:'报告后更新反馈期限，问题仍需单独解决。',evaluation:'只记录目标是否达成。即使认可目标，采用和写入也要另行确认。',escalation:'你的判断会作为上层意见留档。'
 }
 const reviewSection=ref<HTMLElement>()
 function viewResult(){
@@ -574,6 +584,9 @@ const info:Record<string,string>={child:'选择 Codex 等智能助手后，可�
  <span v-else role="status">正在打开项目…</span>
 </section>
 <section v-else-if="!s.project" class="empty"><Layers/><h2>创建第一个项目</h2><p>在项目中邀请成员、设定目标和共享证据。</p><button class="primary" @click="show('project')">新建项目</button></section>
+<main v-else-if="page===5" class="work-desk">
+ <Delegations :key="pid" :state="s" @open="go(1,$event)" @result="seeResult" @graph="graph($event)"/>
+</main>
 <div v-else-if="page<2" class="layout">
 <main v-if="page?current:all('issues').length||expired" :class="{inbox:!page}">
  <template v-if="tab===4&&page===1">
@@ -587,7 +600,7 @@ const info:Record<string,string>={child:'选择 Codex 等智能助手后，可�
  </template>
  <template v-else>
  <section v-if="!page" class="priority">
-  <div class="heading" v-if="pending.length"><strong>待我处理 · {{decisionGroups.length}} 项</strong>
+  <div class="heading desk-heading" v-if="pending.length"><strong><Inbox/> 待我处理 · {{decisionGroups.length}} 项</strong>
    <select v-if="pending.length>1||expired&&pending.length" aria-label="切换待办" :value="req?.id||0" @change="go(0,0,0,Number(($event.target as HTMLSelectElement).value))">
     <option v-if="expired" disabled value="0">选择其他待办</option>
     <template v-for="g in decisionGroups" :key="g[0].id">
@@ -610,7 +623,10 @@ const info:Record<string,string>={child:'选择 Codex 等智能助手后，可�
    </template>
    <button @click="go(0)">前往待办</button>
   </div>
-  <p v-if="!req&&!expired" class="clear" :class="{following:delegated.length}"><CheckCircle2/> 暂无待办</p>
+  <div v-if="!req&&!expired" class="clear desk-empty"><CheckCircle2/><h2>暂无待办</h2><p>需要你决定的事情会出现在这里。</p>
+   <button v-if="delegated.length" @click="go(5)">查看委派进展 <ArrowRight/></button>
+   <button v-else-if="can('manage_goals')" class="primary" @click="show('goal')"><Plus/>新建目标</button>
+  </div>
  </section>
  <template v-if="page||req">
  <div v-if="!req" class="line crumb"><button class="link" @click="go(1,i.parent_id||i.id)">{{i.parent_id?issue(i.parent_id)?.title:'项目目标'}} <ArrowUpRight/></button><ChevronRight/> #{{i.id}}<em :class="i.state">{{label(i.state)}}</em></div>
@@ -666,12 +682,13 @@ const info:Record<string,string>={child:'选择 Codex 等智能助手后，可�
  </section>
  </details>
  <div class="decision" :class="{audit:reviewSnapshot,continuation:req.follow}" v-if="req" :key="req.id">
-  <h3><strong>{{requestLabel(req)}}</strong> · {{req.actor_id?who(req.actor_id):req.follow?who(issue(taskNote.issue_id)?.owner_id):who(i.owner_id)}} <small v-if="batch.length>1">同一任务 · {{batch.length}} 个选择</small></h3>
+  <h3><strong>{{requestLabel(req)}}</strong> · {{req.actor_id?who(req.actor_id):req.follow?who(issue(taskNote.issue_id)?.owner_id):who(i.owner_id)}} <small v-if="batch.length>1">同一任务 · {{batch.length}} 项判断</small></h3>
+  <p class="goal-line" v-if="i.criteria&&['evaluation','adoption'].includes(req.kind)"><b>你的要求</b>{{i.criteria}}</p>
   <DecisionBrief v-if="taskNote" :key="taskNote.id" :state="s" :note="taskNote"/>
   <p v-else class="brief">{{summary}}</p>
   <small v-if="req.follow?.live">{{req.follow.live.text}}{{req.follow.live.kind==='diverged'&&!canDevelop?'请先配置可用助手。':''}}</small>
   <small v-else-if="req.follow">{{req.follow.writing?'正在写入，请等待回执':req.follow.title==='写入待核查'?'请先核对实际结果，勿重复写入。':req.follow.title==='待授权'?'授权后仍需单独确认写入。':'确认写入会改变团队共用的内容。'}}</small>
-  <small v-else>{{adoptionWait||impact[req.kind]}}</small>
+  <small v-else>{{adoptionWait||impact[req.kind]}}<template v-if="reviewSnapshot&&!adoptionWait"> 写入项目还要单独授权和确认。</template></small>
   <p v-if="req.kind==='grant'&&parse(req.details).artifact" class="scope-explain">仅授权成果 #{{parse(req.details).artifact}} 写入一次，不可下放，使用后自动收回。</p>
   <p v-if="req.kind==='recheck'">{{opening(notes.find(n=>n.kind==='overview')?.body)||opening(related('events').find(e=>e.kind==='resolve')?.reason)}}</p>
   <p v-if="req.stage==='processing'">邀请已逾期，请及时处理。</p>
@@ -751,7 +768,7 @@ const info:Record<string,string>={child:'选择 Codex 等智能助手后，可�
  </template>
 
 </template></template></template>
-<Delegations v-if="page===0&&!expired&&delegated.length" :key="pid" :state="s" @open="go(1,$event)" @result="seeResult"/>
+
 </main>
 <main v-else class="empty"><CheckCircle2/><h2>{{all('issues').length?'暂无待处理请求':'先创建一个目标'}}</h2><p>目标与根问题共用一个工作页，可以直接推进，也可以继续拆分。</p><button v-if="can('manage_goals')" class="primary" @click="show('goal')">新建目标</button><button v-else @click="go(1)">查看管理树</button></main>
 </div>
@@ -826,6 +843,10 @@ const info:Record<string,string>={child:'选择 Codex 等智能助手后，可�
  <p v-if="req?.kind==='grant'&&form.request===req.id">{{env(req.environment_id)}} · {{req.operation}} · {{req.resource}}<br>{{req.reason}}<br>{{req.requested_until?'申请至 '+dt(req.requested_until):'未指定结束时间'}}</p>
  <template v-if="req?.kind==='adoption'&&form.request===req.id">
  <DecisionBrief :state="s" :note="artifact(req)" :key="artifact(req).id"/>
+ <div class="also-confirm" v-if="op==='adopt'&&pairedGoal">
+   <label><input type="checkbox" v-model="form.confirmGoal" :true-value="pairedGoal.id" :false-value="null"/>同时确认目标已达成</label>
+   <p>{{i.criteria}}</p><small>不勾选可稍后单独评价。两项决定均不会授权或写入。</small>
+ </div>
  <div v-if="op==='adopt'&&earlier.length" class="older-choices">
    <b>一起放弃旧版（可选）</b><small>未勾选的版本仍待处理。保留完整历史。</small>
    <label v-for="r in earlier" :key="r.id"><input type="checkbox" v-model="form.closeEarlier" :value="r.id"/>#{{artifact(r).id}}　{{opening(artifact(r).body)||'查看原文后决定'}}</label>
@@ -841,7 +862,7 @@ const info:Record<string,string>={child:'选择 Codex 等智能助手后，可�
  <pre v-if="hint">{{hint}}</pre><p class="error" v-if="err">{{err}}</p>
  <div class="buttons">
  <button class="primary" :disabled="busy||checking||blocked||(op==='adopt'&&!!adoptionWait)||(graphProgress&&!form.reason?.trim())||(op==='apply'&&!form.expected)||(op==='depend'&&(!form.provider||!form.reason?.trim()))">
- <span v-if="checking||busy" class="spin"/>{{checking?'正在核对分支…':busy?'正在处理…':op==='preview'?'读取差异':'确认'+label(op).replace('确认','')}}
+ <span v-if="checking||busy" class="spin"/>{{checking?'正在核对分支…':busy?'正在处理…':op==='preview'?'读取差异':op==='adopt'&&form.confirmGoal?'确认采用并验收目标':'确认'+label(op).replace('确认','')}}
  </button>
  <button v-if="op==='apply'&&!checking&&!form.expected" type="button" @click="preview">重新核对</button>
  <button type="button" @click="op='';err=''">取消</button></div>

@@ -14,7 +14,7 @@ const conclusion=computed(()=>{
  const text=details.value.text
  return wrapUp.value?.conclusion || (text===task.value?.title && props.note.body ? props.note.body : text)
 })
-const records=computed(()=>[props.note,details.value.overview,...details.value.details,...(wrapUp.value?.details||[])].filter((n):n is Item=>!!n))
+const records=computed(()=>[props.note,details.value.overview,...details.value.details].filter((n):n is Item=>!!n))
 const files=computed(()=>{
  const diff=props.state.snapshots.find((s:Item)=>s.artifact===props.note.id)?.diff||''
  const names=new Set<string>()
